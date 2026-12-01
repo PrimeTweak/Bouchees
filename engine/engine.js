@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  /* ---------- utilitaires ---------- */
+  /* ---------- helpers ---------- */
 
   function roleDe(usage, def) {
     return usage.role || (def && def.roles && def.roles[0]) || "autre";
@@ -34,51 +34,46 @@
     return allergenesDe(recipe.ingredients, catalogue);
   }
 
-  /* Texture stage that applies to a given age. */
-  /* Replace each swapped ingredient's name with its replacement, wherever the
-   * step text mentions it. Case-insensitive, whole-word, longest name first so
-   * "cow's milk" is matched before "milk". */
-  function reecrireEtapes(etapes, ingredients) {
-    if (!etapes || !etapes.length) return etapes;
+  /* Brings the step text in line with the adapted ingredient list: a swapped
+   * ingredient takes its replacement's name, an omitted one is marked as
+   * left out. Longest name first, so "cow's milk" is matched before "milk". */
+  function rewriteSteps(steps, ingredients) {
+    if (!steps || !steps.length) return steps;
 
-    var swaps = ingredients
-      .filter(function (i) { return i.status === "swapped" && i.toName; })
+    var changed = ingredients
+      .filter(function (i) { return (i.status === "swapped" && i.toName) || i.status === "omitted"; })
       .sort(function (a, b) { return b.name.length - a.name.length; });
+    if (!changed.length) return steps;
 
-    if (!swaps.length) return etapes;
+    return steps.map(function (step) {
+      var text = typeof step === "string" ? step : step.text;
+      if (!text) return step;
 
-    return etapes.map(function (step) {
-      var texte = typeof step === "string" ? step : step.text;
-      if (!texte) return step;
-
-      swaps.forEach(function (i) {
-        /* A step says "milk" where the catalogue says "Cow's milk". Try the
-         * full name first, then the last significant word — that is how the
-         * corpus actually writes them. */
-        var motif = new RegExp("\\b" + echapper(i.name) + "s?\\b", "gi");
-        if (!motif.test(texte)) {
-          var court = nomCourt(i.name);
-          if (!court) return;
-                    /* Match the WHOLE noun phrase, not the last word alone: so any
-           * leading words from the ingredient's own name are consumed too,
-           * and the plural is allowed. */
-          var prefixes = motsAvant(i.name, court);
-          motif = new RegExp("\\b(?:" + prefixes + "\\s+)?" + echapper(court) + "s?\\b", "gi");
-        } else {
-          motif.lastIndex = 0;
-        }
-        texte = texte.replace(motif, function (trouve) {
-          /* Keep the original capitalisation: a name at the start of a
-           * sentence stays capitalised. */
-          return trouve[0] === trouve[0].toUpperCase()
+      changed.forEach(function (i) {
+        var mention = mentionOf(i.name, text);
+        if (!mention) return;
+        text = text.replace(mention, function (found) {
+          if (i.status === "omitted") return found + " (left out)";
+          /* A name that opens a sentence stays capitalised. */
+          return found[0] === found[0].toUpperCase()
             ? i.toName.charAt(0).toUpperCase() + i.toName.slice(1)
             : i.toName.charAt(0).toLowerCase() + i.toName.slice(1);
         });
       });
 
-      return typeof step === "string" ? texte
-        : Object.assign({}, step, { text: texte });
+      return typeof step === "string" ? text : Object.assign({}, step, { text: text });
     });
+  }
+
+  /* How a step names an ingredient: the full catalogue name when the text has
+   * it, otherwise its head noun with any leading words of the name, so
+   * "peanut butter" is matched whole. Plurals are allowed. */
+  function mentionOf(name, text) {
+    var full = new RegExp("\\b" + echapper(name) + "s?\\b", "gi");
+    if (full.test(text)) { full.lastIndex = 0; return full; }
+    var head = nomCourt(name);
+    if (!head) return null;
+    return new RegExp("\\b(?:" + motsAvant(name, head) + "\\s+)?" + echapper(head) + "s?\\b", "gi");
   }
 
   /* "Cow's milk" -> "milk". Skips words that are too generic to match safely. */
@@ -190,6 +185,7 @@
     return "other";
   }
 
+  /* Texture stage that applies to a given age. */
   function stadePour(ageMois, base) {
     for (var i = 0; i < base.stages.length; i++) {
       var s = base.stages[i];
@@ -236,7 +232,7 @@
     return null;
   }
 
-  /* ---------- fonction principale ---------- */
+  /* ---------- main function ---------- */
 
     /* adapterRecette(recipe, { allergens: [...], ageMois: n }, data)
    * data = { catalogue, substitutions, base } Returns a complete object:
@@ -250,7 +246,7 @@
     var result = {
       id: recipe.id,
       name: recipe.name,
-      status: "as_is",          /* telle_quelle | adaptee | non_adaptable */
+      status: "as_is",          /* as_is | adapted | not_adaptable */
       swapCount: 0,
       ingredients: [],
       alerts: [],
@@ -377,11 +373,9 @@
     /* Checkable invariant: the allergens derived from the result never
      * intersect the avoided list, except when status is not_adaptable. */
     result.remainingAllergens = allergenesDe(result.ingredients, catalogue);
-        /* The step text names the ingredient that was removed: step 2 of the
-     * banana muffins reads "Mix the banana, egg, milk and oil" — but the
-     * engine has just replaced the egg with applesauce and the milk with soy. */
+    /* The steps as written stay available beside the adapted ones. */
     result.stepsOriginal = recipe.steps;
-    result.steps = reecrireEtapes(recipe.steps, result.ingredients);
+    result.steps = rewriteSteps(recipe.steps, result.ingredients);
 
     return result;
   }

@@ -1207,29 +1207,29 @@ test("images: a manifest outliving its file publishes nothing", () => {
 test("entitlement: a late payment keeps access briefly, then loses it", () => {
   const hier = new Date(Date.now() - 864e5).toISOString();
   const vieux = new Date(Date.now() - 30 * 864e5).toISOString();
-  assert.equal(Server.subscriptionActive({ subscription: { status: "en_retard", periodEnd: hier } }), true);
-  assert.equal(Server.subscriptionActive({ subscription: { status: "en_retard", periodEnd: vieux } }), false);
-  assert.equal(Server.subscriptionActive({ subscription: { status: "annule" } }), false);
+  assert.equal(Server.subscriptionActive({ subscription: { status: "past_due", periodEnd: hier } }), true);
+  assert.equal(Server.subscriptionActive({ subscription: { status: "past_due", periodEnd: vieux } }), false);
+  assert.equal(Server.subscriptionActive({ subscription: { status: "ended" } }), false);
 });
 
 test("stripe: a valid signature passes, a tampered or stale one does not", () => {
   const body = Buffer.from('{"type":"checkout.session.completed"}');
   const t = Math.floor(Date.now() / 1000);
   const sig = crypto2.createHmac("sha256", "whsec_x").update(t + "." + body.toString()).digest("hex");
-  assert.equal(Stripe.verifierSignature(body, "t=" + t + ",v1=" + sig, "whsec_x"), true);
-  assert.equal(Stripe.verifierSignature(Buffer.from('{"type":"autre"}'), "t=" + t + ",v1=" + sig, "whsec_x"), false);
-  assert.equal(Stripe.verifierSignature(body, "t=" + (t - 9999) + ",v1=" + sig, "whsec_x"), false);
-  assert.equal(Stripe.verifierSignature(body, "t=" + t + ",v1=" + sig, "mauvais_secret"), false);
+  assert.equal(Stripe.verifySignature(body, "t=" + t + ",v1=" + sig, "whsec_x"), true);
+  assert.equal(Stripe.verifySignature(Buffer.from('{"type":"autre"}'), "t=" + t + ",v1=" + sig, "whsec_x"), false);
+  assert.equal(Stripe.verifySignature(body, "t=" + (t - 9999) + ",v1=" + sig, "whsec_x"), false);
+  assert.equal(Stripe.verifySignature(body, "t=" + t + ",v1=" + sig, "mauvais_secret"), false);
 });
 
 test("stripe: subscription statuses translate correctly", () => {
-  const e = (type, o) => Stripe.evenementPertinent({ type, data: { object: o } });
+  const e = (type, o) => Stripe.relevantEvent({ type, data: { object: o } });
   const base = { customer_email: "a@b.ca", customer: "cus_1" };
-  assert.equal(e("customer.subscription.updated", Object.assign({ status: "active" }, base)).status, "actif");
-  assert.equal(e("customer.subscription.updated", Object.assign({ status: "trialing" }, base)).status, "actif");
-  assert.equal(e("customer.subscription.updated", Object.assign({ status: "past_due" }, base)).status, "en_retard");
-  assert.equal(e("customer.subscription.deleted", base).status, "annule");
-  assert.equal(e("invoice.payment_failed", base).status, "en_retard");
+  assert.equal(e("customer.subscription.updated", Object.assign({ status: "active" }, base)).status, "active");
+  assert.equal(e("customer.subscription.updated", Object.assign({ status: "trialing" }, base)).status, "active");
+  assert.equal(e("customer.subscription.updated", Object.assign({ status: "past_due" }, base)).status, "past_due");
+  assert.equal(e("customer.subscription.deleted", base).status, "ended");
+  assert.equal(e("invoice.payment_failed", base).status, "past_due");
   assert.equal(e("customer.discount.created", base), null);
   assert.equal(e("checkout.session.completed", { customer_email: null }), null);
 });
@@ -1363,42 +1363,64 @@ test("engines: the model JSON is extracted even when buried in prose", () => {
 /* ---------- iOS : StoreKit et pont natif (v0.6) ---------- */
 
 const Apple = require(path.join(__dirname, "..", "server", "apple.js"));
+/* Receipts signed under a throwaway root by tools/apple-fixtures.js. */
+const receipts = lire2("tests/fixtures/apple-receipts.json");
+const testRoot = { rootSha256: receipts.rootSha256 };
+const b64url = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
 
-test("apple: without the Apple root everything is refused", () => {
-  const r = Apple.verifierJWS("a.b.c", { racine: null });
-  assert.equal(r.ok, false);
+test("apple: a receipt is read once verified, and only an unexpired one is active", () => {
+  const state = (name) => {
+    const v = Apple.verifyJWS(receipts.receipts[name], testRoot);
+    assert.equal(v.ok, true, name + ": " + v.reason);
+    return Apple.subscriptionFrom(v.payload);
+  };
+  assert.equal(state("active").status, "active");
+  assert.equal(state("expired").status, "ended");
+  assert.equal(state("revoked").status, "ended", "a refund ends access inside the paid period");
+  assert.equal(state("otherBundle").ok, false, "another app's receipt");
+  assert.equal(state("otherProduct").ok, false, "a product this app does not sell");
+  assert.equal(state("noExpiry").ok, false, "a purchase with no expiry is not a subscription");
 });
 
-test("apple: a malformed JWS or a non-ES256 algorithm is refused", () => {
-  assert.equal(Apple.verifierJWS("pas-un-jws", { racine: null }).ok, false);
-  const entete = Buffer.from(JSON.stringify({ alg: "HS256", x5c: ["x"] })).toString("base64url");
-  assert.equal(Apple.verifierJWS(entete + ".e30.c2ln", { racine: null }).ok, false);
+test("apple: the root is pinned, so a well-formed chain under any other root is refused", () => {
+  const v = Apple.verifyJWS(receipts.receipts.active);
+  assert.equal(v.ok, false);
+  assert(/Apple root/.test(v.reason), v.reason);
+  assert.equal(Apple.readNotification(receipts.notifications.renewed).ok, false, "notifications too");
 });
 
-test("apple: an absent or short x5c chain is refused", () => {
-  assert.equal(Apple.verifierChaine(null, null).ok, false);
-  assert.equal(Apple.verifierChaine(["un-seul"], null).ok, false);
+test("apple: a chain that is not Apple's receipt chain is refused", () => {
+  const parts = receipts.receipts.active.split(".");
+  const x5c = JSON.parse(Buffer.from(parts[0], "base64url").toString()).x5c;
+  const withHeader = (h) => [b64url(h), parts[1], parts[2]].join(".");
+  const refused = (jws, why) => assert.equal(Apple.verifyJWS(jws, testRoot).ok, false, why);
+  refused(receipts.receipts.unmarkedLeaf, "a leaf without the receipt-signing marker");
+  refused(receipts.receipts.signedBeforeIssue, "signed before its certificates existed");
+  refused(withHeader({ alg: "ES256", x5c: x5c.slice(0, 2) }), "two certificates");
+  refused(withHeader({ alg: "ES256", x5c: [x5c[0], x5c[1], x5c[1]] }), "no root at the top");
+  refused(withHeader({ alg: "none", x5c: x5c }), "an unsigned algorithm");
+  refused([parts[0], receipts.receipts.expired.split(".")[1], parts[2]].join("."),
+    "a payload swapped under a valid signature");
+  const early = { rootSha256: receipts.rootSha256, now: new Date(Date.UTC(2020, 0, 1)) };
+  assert.equal(Apple.verifyJWS(receipts.receipts.active, early).ok, false, "signed in the future");
 });
 
-test("apple: transaction statuses translate the same way Stripe does", () => {
-  const futur = Date.now() + 30 * 864e5, passe = Date.now() - 864e5;
-  const base = { bundleId: "ca.bouchees.app", productId: "abo.mensuel", originalTransactionId: "1" };
-  const o = { bundleId: "ca.bouchees.app", produits: ["abo.mensuel"] };
-  assert.equal(Apple.etatDepuisTransaction(Object.assign({ expiresDate: futur }, base), o).status, "actif");
-  assert.equal(Apple.etatDepuisTransaction(Object.assign({ expiresDate: passe }, base), o).status, "annule");
-  assert.equal(Apple.etatDepuisTransaction(Object.assign({ expiresDate: futur, revocationDate: Date.now() }, base), o).status, "annule");
-  assert.equal(Apple.etatDepuisTransaction(Object.assign({ expiresDate: futur, bundleId: "autre.app" }, base, { bundleId: "autre.app" }), o).ok, false);
-  assert.equal(Apple.etatDepuisTransaction(Object.assign({ expiresDate: futur, productId: "unknown" }, base, { productId: "unknown" }), o).ok, false);
+test("apple: no input makes the verifier throw", () => {
+  ["", null, undefined, 42, "a.b.c", "..", "bnVsbA.x.y", b64url([1]) + "." + b64url({}) + ".x",
+   b64url({ alg: "ES256", x5c: ["AAAA", "AAAA", "AAAA"] }) + "." + b64url({}) + ".x",
+   b64url({ alg: "ES256", x5c: "no" }) + "." + b64url(null) + ".x"].forEach((jws) => {
+    assert.equal(Apple.verifyJWS(jws, testRoot).ok, false, JSON.stringify(jws));
+  });
+  assert.equal(Apple.subscriptionFrom(null).ok, false);
+  assert.equal(Apple.readNotification("x.y.z", testRoot).ok, false);
 });
 
-test("apple: the DER and raw signature forms round-trip", () => {
-  const crypto3 = require("crypto");
-  const { privateKey } = crypto3.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
-  const der = crypto3.createSign("SHA256").update("test").sign(privateKey);
-  assert(der.length > 64, "a DER signature is longer than 64 bytes");
-  const brute = Buffer.alloc(64);
-  assert.equal(Apple.bruteVersDER(brute).length > 64 || Apple.bruteVersDER(brute).length >= 8, true);
-  assert.equal(Apple.bruteVersDER(Buffer.alloc(63)), null, "a signature of the wrong size is rejected");
+test("apple: a notification is read through both signatures, and its type outranks the expiry", () => {
+  const n = (name) => Apple.readNotification(receipts.notifications[name], testRoot);
+  assert.equal(n("renewed").status, "active");
+  assert.equal(n("renewed").transaction, "2000000000000001");
+  assert.equal(n("refunded").status, "ended", "refunded with years left on the period");
+  assert.equal(n("test").ignored, "TEST", "a type that changes nothing is acknowledged, not refused");
 });
 
 /* --- the JS bridge Swift calls, pulled out of the template and exercised here --- */
@@ -1691,18 +1713,18 @@ test("server: a body over the ceiling is refused with 413, not swallowed as bad 
 
 test("server: a token older than the TTL no longer authenticates, a fresh one does, and the store holds hashes only", async () => {
   const S0 = require("../server/server.js");
-  const h = S0._empreinteJeton;
+  const h = S0._hashToken;
   const t = await serveurDeTest({
     accounts: { "x@y.z": { email: "x@y.z", subscription: null } },
     tokens: {
-      [h("vieux")]: { email: "x@y.z", cree: Date.now() - S0._TOKEN_TTL_MS - 1000 },
-      [h("neuf")]: { email: "x@y.z", cree: Date.now() },
+      [h("vieux")]: { email: "x@y.z", issuedAt: Date.now() - S0._TOKEN_TTL_MS - 1000 },
+      [h("neuf")]: { email: "x@y.z", issuedAt: Date.now() },
       /* A token written in clear, from before hashing, must NOT authenticate:
        * a copy of the file is no longer a copy of every session. */
-      clair: { email: "x@y.z", cree: Date.now() }
+      clair: { email: "x@y.z", issuedAt: Date.now() }
     }
   });
-  async function me(tok) { return (await t.call("GET", "/api/me", null, { authorization: "Bearer " + tok })).json.connecte; }
+  async function me(tok) { return (await t.call("GET", "/api/me", null, { authorization: "Bearer " + tok })).json.signedIn; }
   assert.equal(await me("vieux"), false, "expired");
   assert.equal(await me("neuf"), true, "fresh");
   assert.equal(await me("clair"), false, "a clear-text token from before hashing still authenticates");
@@ -1809,8 +1831,8 @@ test("wall: a free body goes to anyone, a paid body never leaves without a subsc
 
 test("wall: a subscriber reads every body", async () => {
   const t = await serveurDeTest({
-    accounts: { "s@b.co": { email: "s@b.co", subscription: { status: "actif" } } },
-    tokens: { [require("../server/server.js")._empreinteJeton("tok")]: { email: "s@b.co", cree: Date.now() } }
+    accounts: { "s@b.co": { email: "s@b.co", subscription: { status: "active" } } },
+    tokens: { [require("../server/server.js")._hashToken("tok")]: { email: "s@b.co", issuedAt: Date.now() } }
   });
   const cat = (await t.call("GET", "/api/catalogue")).json.catalogue;
   const paid = cat.find((c) => !c.free);
@@ -2431,6 +2453,206 @@ test("vision: a smooth dish with no thing to name passes when the dish itself is
   assert.equal(ok.ok, true, "an empty list with the dish recognised was rejected: " + ok.erreurs.join(" / "));
   const rien = await Vision.verifier(Buffer.from("x"), r, data, { moteur: stub([], null) });
   assert.equal(rien.ok, false, "nothing identified at all passed");
+});
+
+/* ---------- the profile and the label, through the bridge the app calls ---------- */
+
+function nativeBridge() {
+  const vm = require("vm");
+  const ctx = { module: { exports: {} }, console, JSON };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "engine", "engine.js"), "utf8"), ctx);
+  vm.runInContext("var Engine = module.exports;", ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "engine", "native-bridge.js"), "utf8"), ctx);
+  ctx.d = JSON.stringify({ ingredients: read("ingredients.json"), substitutions: read("substitutions.json"),
+                           base: read("base.json"), lexicon: read("label-lexicon.json") });
+  vm.runInContext("PONT.load(d);", ctx);
+  return function (name, ...args) {
+    ctx.args = args;
+    return JSON.parse(vm.runInContext("PONT." + name + ".apply(null, args);", ctx));
+  };
+}
+
+test("bridge: the age the app sends reaches the engine, at every stage", () => {
+  const call = nativeBridge();
+  [6, 9, 12, 24].forEach((age) => {
+    const pool = recettes.filter((r) => r.minAgeMonths <= age);
+    const profile = JSON.stringify({ ageMonths: age, allergens: [] });
+    const viaBridge = call("adaptBatch", JSON.stringify(pool), profile);
+    const direct = pool.map((r) => Engine.adapterRecette(r, { allergens: [], ageMois: age }, data));
+    assert.deepStrictEqual(viaBridge, JSON.parse(JSON.stringify(direct)),
+      "the bridge and the engine disagree at " + age + " months");
+    assert.deepStrictEqual(call("adapt", JSON.stringify(pool[0]), profile), viaBridge[0]);
+  });
+  const bars = JSON.stringify([parId["chewy-granola-bars"]]);
+  const at9 = call("adaptBatch", bars, JSON.stringify({ ageMonths: 9, allergens: [] }))[0];
+  assert.equal(at9.ingredients.find((i) => i.id === "honey").status, "swapped", "honey before twelve months");
+  assert(at9.alerts.some((a) => a.level === "safety"), "no choking alert reached a nine-month-old");
+  assert.equal(at9.texture.min <= 9 && at9.texture.max >= 9, true, "the texture stage is not the child's");
+});
+
+test("bridge: a profile without an age is refused, never adapted without the age rules", () => {
+  const call = nativeBridge();
+  const one = JSON.stringify(recettes.slice(0, 1));
+  [{ allergens: [] }, { ageMois: 9, allergens: [] }, { ageMonths: "9", allergens: [] }, { ageMonths: null }]
+    .forEach((profile) => {
+      const p = JSON.stringify(profile);
+      assert.throws(() => call("adaptBatch", one, p), /ageMonths/, p);
+      assert.throws(() => call("adapt", JSON.stringify(recettes[0]), p), /ageMonths/, p);
+      assert.throws(() => call("shoppingList", one, p), /ageMonths/, p);
+    });
+});
+
+test("label: every allergen in a fragment is read, not only the longest word", () => {
+  const status = (text, avoided) => evaluerEtiquette(text, avoided).status;
+  assert.equal(status("Farine de blé et de soya, sucre, sel.", ["soy"]), "avoid");
+  assert.equal(status("Contains wheat and soy.", ["soy"]), "avoid");
+  assert.equal(status("Contains: milk and egg ingredients.", ["egg"]), "avoid");
+  assert.equal(status("Sucre, blancs d'œufs, amidon.", ["egg"]), "avoid", "the ligature in œufs");
+  assert.equal(status("Ingredients: oats, sugar, salt. May contain peanuts and tree nuts.", ["tree_nut"]), "caution");
+  assert.equal(status("Ingrédients : avoine, sucre, sel. Peut contenir des arachides et des noix.", ["tree_nut"]), "caution");
+});
+
+test("label: a declaration after a warning is a declaration again", () => {
+  const status = (text, avoided) => evaluerEtiquette(text, avoided).status;
+  assert.equal(status("Oats, sugar, salt, may contain peanuts, contains milk", ["milk"]), "avoid");
+  assert.equal(status("Avoine, sucre. Peut contenir: arachides Contient: lait", ["milk"]), "avoid");
+  assert.equal(status("Oats, sugar. Made in a facility that also contains tree nuts.", ["tree_nut"]), "caution",
+    "a 'contains' inside the warning's own clause stays a warning");
+});
+
+test("label: a facility statement is a warning, whichever allergen it names", () => {
+  const r = evaluerEtiquette("Ingredients: oats, sugar, salt. Made in a facility that also processes " +
+    "milk, eggs and peanuts.", ["egg"]);
+  assert.equal(r.status, "caution");
+  assert.deepStrictEqual(r.mayContain, ["eggs"]);
+  assert.deepStrictEqual(r.unknownIngredients, [], "a word of the warning was read as an ingredient");
+});
+
+test("steps: an ingredient left out of the list is marked as left out in the steps", () => {
+  const res = adapter("turkey-and-apple-meatballs", ["mustard"], 12);
+  const step = res.steps.find((s) => /mustard/i.test(s));
+  assert(step && /mustard \(left out\)/i.test(step), "the step still asks for the mustard: " + step);
+  assert(res.stepsOriginal.every((s) => !/left out/.test(s)), "the original steps were touched");
+});
+
+/* ---------- the server under malformed and abusive requests ---------- */
+
+test("server: a malformed request is answered, and the next one still is", async () => {
+  const t = await serveurDeTest();
+  /* Raw sockets: an HTTP client would tidy these paths before sending them. */
+  const raw = (line, header) => new Promise((res) => {
+    const s = require("net").connect(t.port, "127.0.0.1", () =>
+      s.write(line + "\r\nHost: x\r\n" + (header || "") + "Connection: close\r\n\r\n"));
+    let d = "";
+    s.on("data", (c) => d += c); s.on("close", () => res(d)); s.on("error", () => res(d));
+  });
+  const status = (answer) => Number((answer.match(/^HTTP\/1\.1 (\d+)/) || [])[1]);
+  assert.equal(status(await raw("GET /%E0%A4%A HTTP/1.1")), 400, "a path that cannot be decoded");
+  assert.equal(status(await raw("GET // HTTP/1.1")), 400, "a path that is not a URL");
+  assert.equal(status(await raw("GET /images/%00.png HTTP/1.1")), 404, "a null byte in a file name");
+  assert.equal(status(await raw("GET /api/manifest HTTP/1.1", "Authorization: Bearer bnVsbA.x.y\r\n")), 200,
+    "a receipt whose header decodes to null");
+  for (const body of ["null", "[]", "42", "{"]) {
+    assert.equal((await t.call("POST", "/api/webhook/apple", body)).status, 400, "body " + body);
+  }
+  assert.equal((await t.call("GET", "/api/catalogue")).status, 200, "the server stopped answering");
+  t.close();
+});
+
+test("server: an internal error is logged here and answered without detail", async () => {
+  /* No token table: looking a bearer up throws. */
+  const t = await serveurDeTest({ accounts: {} });
+  const realError = console.error;
+  const logged = [];
+  console.error = function () { logged.push(Array.from(arguments).join(" ")); };
+  let r;
+  try { r = await t.call("GET", "/api/me?key=secret", null, { authorization: "Bearer tok" }); }
+  finally { console.error = realError; }
+  assert.equal(r.status, 500);
+  assert.deepStrictEqual(r.json, { error: "internal error" });
+  assert.equal(logged.length, 1, "the failure is logged once");
+  assert(!/secret/.test(logged[0]), "the query string reached the log");
+  t.close();
+});
+
+test("server: one address cannot spend the shared lookup budget alone", async () => {
+  const t = await serveurDeTest();
+  t.S._OffBudget._reset(); t.S._ProductCache._reset();
+  const realFetch = global.fetch;
+  global.fetch = async function () {
+    return { status: 200, headers: { get: function () { return "application/json"; } },
+             json: async function () { return { status: 0 }; } };
+  };
+  const code = (i) => { const twelve = "59012341" + (1000 + i); return twelve + Barcode2.checkDigit(twelve); };
+  const from = (address, i) =>
+    t.call("GET", "/api/product?code=" + code(i), null, { "x-forwarded-for": address });
+  try {
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await from("203.0.113.7", i)).status, 404, "lookup " + (i + 1) + " goes through");
+    }
+    assert.equal((await from("203.0.113.7", 10)).status, 429, "the eleventh uncached lookup in a minute");
+    assert.equal((await from("203.0.113.7", 3)).status, 404, "an answer already cached is never limited");
+    assert.equal((await from("198.51.100.9", 11)).status, 404, "another address is not held back");
+  } finally { global.fetch = realFetch; }
+  t.close();
+});
+
+test("wall: a receipt Apple signed opens a paid body, and stops once it has expired", async () => {
+  const t = await serveurDeTest(null, { allowInsecureLogin: false, apple: testRoot });
+  const paid = read("../dist/catalogue.json").find((c) => !c.free);
+  const as = (name) => ({ authorization: "Bearer " + receipts.receipts[name] });
+  const open = await t.call("GET", "/api/recipes?ids=" + paid.id, null, as("active"));
+  assert.equal(open.status, 200);
+  assert(open.json.recipes[0].steps.length > 0);
+  for (const name of ["expired", "revoked", "otherBundle", "otherProduct", "noExpiry", "unmarkedLeaf"]) {
+    const r = await t.call("GET", "/api/recipes?ids=" + paid.id, null, as(name));
+    assert.equal(r.status, 402, name + " opened a paid body");
+  }
+  const link = (name) => t.call("POST", "/api/apple/transaction",
+    JSON.stringify({ signedTransaction: receipts.receipts[name] }), as(name));
+  assert.equal((await link("active")).json.subscribed, true, "the app is not told its purchase counts");
+  assert.equal((await link("expired")).json.subscribed, false);
+  t.close();
+});
+
+test("wall: a receipt signed under another root opens nothing on a default instance", async () => {
+  const t = await serveurDeTest();
+  const paid = read("../dist/catalogue.json").find((c) => !c.free);
+  const r = await t.call("GET", "/api/recipes?ids=" + paid.id, null,
+    { authorization: "Bearer " + receipts.receipts.active });
+  assert.equal(r.status, 402);
+  t.close();
+});
+
+test("server: an Apple notification is verified before it is believed", async () => {
+  const t = await serveurDeTest(null, { allowInsecureLogin: false, apple: testRoot });
+  const post = (signedPayload) => t.call("POST", "/api/webhook/apple", JSON.stringify({ signedPayload }));
+  assert.equal((await post(receipts.notifications.test)).json.ignored, "TEST");
+  assert.equal((await post(receipts.notifications.renewed)).json.pendingLink, "2000000000000001");
+  const signed = receipts.notifications.renewed, at = signed.length - 20;
+  const forged = signed.slice(0, at) + (signed[at] === "A" ? "B" : "A") + signed.slice(at + 1);
+  assert.equal((await post(forged)).status, 400, "a notification with a broken signature");
+  assert.equal((await post(receipts.receipts.active)).status, 400, "a transaction is not a notification");
+  t.close();
+});
+
+test("ratings: the ranking shows the caller their own rating", async () => {
+  const t = await serveurDeTest(null, { allowInsecureLogin: true });
+  const recipe = read("../dist/catalogue.json")[0].id;
+  let first = null;
+  for (let i = 0; i < 5; i++) {
+    const login = await t.call("POST", "/api/login", JSON.stringify({ email: "parent" + i + "@example.com" }));
+    const auth = { authorization: "Bearer " + login.json.token };
+    first = first || auth;
+    const r = await t.call("POST", "/api/rating", JSON.stringify({ recipe: recipe, rating: 5, ageMonths: 9 }), auth);
+    assert.equal(r.status, 200);
+  }
+  const top = await t.call("GET", "/api/top-rated?age=9", null, first);
+  const mine = top.json.recipes.find((r) => r.id === recipe);
+  assert(mine, "five votes did not put the recipe in its age band's ranking");
+  assert.equal(mine.myRating, 5, "the caller's own rating was looked up under the wrong key");
+  t.close();
 });
 
 Promise.all(enAttente).then(function () { console.log("\n" + n + " tests."); });

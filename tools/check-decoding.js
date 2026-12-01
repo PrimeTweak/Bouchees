@@ -149,6 +149,31 @@ called.forEach(function (nameCalled) {
   }
 });
 
+/* The profile crosses the bridge as JSON: the keys Swift encodes must be the
+ * keys the bridge reads, or an age rule is skipped without any error. */
+const profileSent = ((engineSwift.match(/struct ProfilPourMoteur[^{]*\{([^}]*)\}/) || [])[1] || "")
+  .split("\n").map(function (l) { return (l.match(/^\s*let\s+(\w+)\s*:/) || [])[1]; }).filter(Boolean);
+const profileRead = Array.from(new Set(
+  (((bridge.match(/function engineProfile\([^)]*\)\s*\{([\s\S]*?)\n  \}/) || [])[1] || "")
+    .match(/\bp\.(\w+)/g) || []).map(function (k) { return k.slice(2); })
+));
+if (!profileSent.length) problems.push("struct ProfilPourMoteur not found in RecipeEngine.swift");
+if (!profileRead.length) problems.push("engineProfile() not found in native-bridge.js");
+if (profileSent.length && profileRead.length) {
+  profileRead.forEach(function (k) {
+    if (profileSent.indexOf(k) === -1) {
+      problems.push('profile: the bridge reads "' + k + '", which Swift does not send' +
+        "  (it sends: " + profileSent.join(", ") + ")");
+    }
+  });
+  profileSent.forEach(function (k) {
+    if (profileRead.indexOf(k) === -1) {
+      problems.push('profile: Swift sends "' + k + '", which the bridge never reads' +
+        "  (it reads: " + profileRead.join(", ") + ")");
+    }
+  });
+}
+
 /* ---------- the scanner verdict, nested inside a struct ------------------- */
 /* The enum walk above only finds TOP-LEVEL enums, so ProductVerdict.Statut
  * escaped it — and it had drifted exactly like the others: the bridge emits

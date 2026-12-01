@@ -121,6 +121,19 @@ if (w && Number(w) < 1320) {
     "needs, so every card would be upscaled on screen");
 }
 
+/* ---------- 8. purchases: the app sells, the server accepts --------------- */
+const Apple = require(path.join(root, "server/apple.js"));
+const sold = ((read("ios/App/App/Services/Subscription.swift")
+  .match(/static let identifiants\s*=\s*\[([^\]]*)\]/) || [])[1] || "").match(/"([^"]+)"/g) || [];
+if (!sold.length) problems.push("purchases: no product identifiers found in Subscription.swift");
+agree("purchases", sold.map(function (s) { return s.replace(/"/g, ""); }), Apple.PRODUCT_IDS,
+  "server/apple.js");
+const bundleId = (read("ios/project.yml").match(/PRODUCT_BUNDLE_IDENTIFIER:\s*(\S+)/) || [])[1];
+if (bundleId !== Apple.BUNDLE_ID) {
+  problems.push('purchases: the app is built as "' + bundleId + '" while server/apple.js accepts ' +
+    'receipts for "' + Apple.BUNDLE_ID + '" only');
+}
+
 /* ---------- report -------------------------------------------------------- */
 
 /* The scanner promised eleven families and the recipe catalogue was the only

@@ -1,179 +1,176 @@
-/* It is NOT trusted: the signature is verified, the certificate chain is
- * walked up to the pinned Apple root, and only then is the entitlement
- * granted. Same rule as Stripe — the server decides, never the client. */
+/* Apple's signed data: StoreKit 2 transactions and App Store Server
+ * Notifications V2. Nothing is believed before the signature and the
+ * certificate chain up to Apple Root CA - G3 have been verified. */
 "use strict";
 const crypto = require("crypto");
-const fs = require("fs");
-const path = require("path");
 
-/* SHA-256 fingerprint of the expected Apple root. A mismatch refuses
- * everything, which blocks a substituted root. Empty disables pinning;
- * the chain is still checked. */
-const EMPREINTE_RACINE = process.env.APPLE_ROOT_SHA256 || "";
+/* SHA-256 of Apple Root CA - G3, as Apple publishes it. */
+const APPLE_ROOT_G3_SHA256 = "63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179";
+const BUNDLE_ID = "ca.bouchees.app";
+const PRODUCT_IDS = ["ca.bouchees.abo.mensuel", "ca.bouchees.abo.annuel"];
 
-function base64urlVersBuffer(s) {
-  return Buffer.from(String(s).replace(/-/g, "+").replace(/_/g, "/"), "base64");
+/* The extensions that mark Apple's receipt-signing leaf (1.2.840.113635.100.6.11.1)
+ * and its intermediate (1.2.840.113635.100.6.2.1), as the hex of the DER OID. */
+const LEAF_MARKER = "2a864886f76364060b01";
+const INTERMEDIATE_MARKER = "2a864886f76364060201";
+const CLOCK_SKEW_MS = 60 * 1000;
+
+function refuse(reason) { return { ok: false, reason: reason }; }
+function isObject(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+function readJson(base64url) {
+  return JSON.parse(Buffer.from(String(base64url), "base64url").toString("utf8"));
 }
-function lireJSONb64(s) {
-  return JSON.parse(base64urlVersBuffer(s).toString("utf8"));
-}
+function sha256(buffer) { return crypto.createHash("sha256").update(buffer).digest("hex"); }
 
-/* An ES256 JWS signature is raw (r||s, 64 bytes); verification wants DER. */
-function bruteVersDER(sig) {
-  if (sig.length !== 64) return null;
-  const entier = function (b) {
-    let i = 0;
-    while (i < b.length - 1 && b[i] === 0) i++;
-    let v = b.slice(i);
-    if (v[0] & 0x80) v = Buffer.concat([Buffer.from([0]), v]);
-    return Buffer.concat([Buffer.from([0x02, v.length]), v]);
-  };
-  const r = entier(sig.slice(0, 32));
-  const s = entier(sig.slice(32));
-  const body = Buffer.concat([r, s]);
-  return Buffer.concat([Buffer.from([0x30, body.length]), body]);
-}
-
-function certDepuisB64(b64) {
-  const pem = "-----BEGIN CERTIFICATE-----\n" +
-    String(b64).replace(/(.{64})/g, "$1\n").replace(/\n$/, "") +
-    "\n-----END CERTIFICATE-----\n";
-  return new crypto.X509Certificate(pem);
-}
-
-function empreinteCert(cert) {
-  return crypto.createHash("sha256").update(cert.raw).digest("hex");
-}
-
-function chargerRacine(cheminRacine) {
-  const p = cheminRacine || process.env.APPLE_ROOT_CER || path.join(__dirname, "AppleRootCA-G3.cer");
-  if (!fs.existsSync(p)) return null;
-  const raw = fs.readFileSync(p);
-  const txt = raw.toString("utf8");
-  return new crypto.X509Certificate(txt.indexOf("-----BEGIN") !== -1 ? txt : raw);
-}
-
-/* Verifies the x5c chain: leaf -> intermediate(s) -> expected root. Each
- * certificate must be signed by the next, and all must be valid today. */
-function verifierChaine(x5c, racine, maintenant) {
-  if (!Array.isArray(x5c) || x5c.length < 2) return { ok: false, reason: "chaîne x5c absente ou trop courte" };
-  let certs;
-  try { certs = x5c.map(certDepuisB64); }
-  catch (e) { return { ok: false, reason: "certificat illisible : " + e.message }; }
-
-  const now = maintenant || new Date();
-  for (const c of certs) {
-    if (new Date(c.validFrom) > now || new Date(c.validTo) < now)
-      return { ok: false, reason: "certificat hors de sa période de validité" };
+/* One DER element: its tag and the bounds of its content. */
+function derElement(der, at) {
+  if (at + 2 > der.length) throw new Error("truncated DER");
+  let length = der[at + 1], start = at + 2;
+  if (length & 0x80) {
+    const count = length & 0x7f;
+    if (count < 1 || count > 3 || start + count > der.length) throw new Error("unsupported DER length");
+    length = der.readUIntBE(start, count);
+    start += count;
   }
-  for (let i = 0; i < certs.length - 1; i++) {
-    if (!certs[i].verify(certs[i + 1].publicKey))
-      return { ok: false, reason: "maillon " + i + " non signé par le suivant" };
+  if (start + length > der.length) throw new Error("truncated DER");
+  return { tag: der[at], start: start, end: start + length };
+}
+function derChildren(der, parent) {
+  const out = [];
+  for (let at = parent.start; at < parent.end;) {
+    const child = derElement(der, at);
+    out.push(child);
+    at = child.end;
   }
-  const sommet = certs[certs.length - 1];
-  if (!racine) return { ok: false, reason: "racine Apple absente — impossible de vérifier (refuse out of caution)" };
-  if (empreinteCert(sommet) !== empreinteCert(racine)) {
-    if (!sommet.verify(racine.publicKey))
-      return { ok: false, reason: "the chain does not reach the provided root" };
-  }
-  if (EMPREINTE_RACINE && empreinteCert(racine) !== EMPREINTE_RACINE.toLowerCase())
-    return { ok: false, reason: "la racine fournie ne correspond pas à l'empreinte épinglée" };
-  return { ok: true, feuille: certs[0] };
+  return out;
 }
 
-/* Verifies a JWS signed by Apple and returns its payload. */
-function verifierJWS(jws, options) {
+/* The OIDs of a certificate's extensions, each as the hex of its DER content. */
+function extensionOids(certificate) {
+  const der = certificate.raw;
+  const tbs = derChildren(der, derElement(der, 0))[0];
+  const holder = derChildren(der, tbs).find(function (e) { return e.tag === 0xa3; });
+  if (!holder) return [];
+  return derChildren(der, derChildren(der, holder)[0]).map(function (extension) {
+    const oid = derChildren(der, extension)[0];
+    return der.subarray(oid.start, oid.end).toString("hex");
+  });
+}
+
+/* The x5c chain, checked the way Apple's own library does: exactly a leaf,
+ * an intermediate and the root; each signed by the next and carrying its
+ * marker; all valid on the day the data was signed. */
+function verifyChain(x5c, signedAt, rootSha256) {
+  if (!Array.isArray(x5c) || x5c.length !== 3) return refuse("the certificate chain is not three certificates");
+  let leaf, intermediate, root, marked;
+  try {
+    const chain = x5c.map(function (c) {
+      return new crypto.X509Certificate(Buffer.from(String(c), "base64"));
+    });
+    leaf = chain[0]; intermediate = chain[1]; root = chain[2];
+    marked = extensionOids(leaf).indexOf(LEAF_MARKER) !== -1 &&
+             extensionOids(intermediate).indexOf(INTERMEDIATE_MARKER) !== -1;
+  } catch (e) { return refuse("unreadable certificate"); }
+
+  if (sha256(root.raw) !== rootSha256) return refuse("the chain does not end at the Apple root");
+  if (!intermediate.ca || intermediate.issuer !== root.subject || !intermediate.verify(root.publicKey))
+    return refuse("the intermediate was not issued by the root");
+  if (leaf.issuer !== intermediate.subject || !leaf.verify(intermediate.publicKey))
+    return refuse("the leaf was not issued by the intermediate");
+  if (!marked) return refuse("the certificates were not issued for App Store receipts");
+  const valid = [leaf, intermediate, root].every(function (c) {
+    return new Date(c.validFrom).getTime() <= signedAt + CLOCK_SKEW_MS &&
+           new Date(c.validTo).getTime() >= signedAt - CLOCK_SKEW_MS;
+  });
+  if (!valid) return refuse("a certificate was not valid on the signing date");
+  return { ok: true, key: leaf.publicKey };
+}
+
+/* Verifies a JWS signed by Apple and returns its payload. Any input, however
+ * malformed, gets an answer: this never throws. */
+function verifyJWS(jws, options) {
   options = options || {};
-  const parties = String(jws || "").split(".");
-  if (parties.length !== 3) return { ok: false, reason: "JWS mal formé" };
+  try {
+    const parts = String(jws || "").split(".");
+    if (parts.length !== 3) return refuse("malformed JWS");
+    const header = readJson(parts[0]), payload = readJson(parts[1]);
+    if (!isObject(header) || !isObject(payload)) return refuse("malformed JWS");
+    if (header.alg !== "ES256") return refuse("algorithm refused");
 
-  let entete;
-  try { entete = lireJSONb64(parties[0]); }
-  catch (e) { return { ok: false, reason: "entête illisible" }; }
-  if (entete.alg !== "ES256") return { ok: false, reason: "algorithme refusé : " + entete.alg };
+    const now = options.now ? options.now.getTime() : Date.now();
+    const signedAt = typeof payload.signedDate === "number" ? payload.signedDate : now;
+    if (signedAt > now + CLOCK_SKEW_MS) return refuse("signed in the future");
 
-  const racine = options.racine !== undefined ? options.racine : chargerRacine(options.cheminRacine);
-  const chain = verifierChaine(entete.x5c, racine, options.maintenant);
-  if (!chain.ok) return { ok: false, reason: chain.reason };
+    const chain = verifyChain(header.x5c, signedAt, options.rootSha256 || APPLE_ROOT_G3_SHA256);
+    if (!chain.ok) return chain;
 
-  const der = bruteVersDER(base64urlVersBuffer(parties[2]));
-  if (!der) return { ok: false, reason: "signature de taille inattendue" };
-  const valide = crypto.createVerify("SHA256")
-    .update(parties[0] + "." + parties[1])
-    .verify(chain.feuille.publicKey, der);
-  if (!valide) return { ok: false, reason: "signature invalide" };
-
-  let charge;
-  try { charge = lireJSONb64(parties[1]); }
-  catch (e) { return { ok: false, reason: "charge utile illisible" }; }
-  return { ok: true, charge: charge };
+    const signature = Buffer.from(parts[2], "base64url");
+    const curve = (chain.key.asymmetricKeyDetails || {}).namedCurve;
+    if (chain.key.asymmetricKeyType !== "ec" || curve !== "prime256v1" || signature.length !== 64)
+      return refuse("signature refused");
+    const signed = crypto.verify("sha256", Buffer.from(parts[0] + "." + parts[1]),
+      { key: chain.key, dsaEncoding: "ieee-p1363" }, signature);
+    if (!signed) return refuse("invalid signature");
+    return { ok: true, payload: payload };
+  } catch (e) { return refuse("unreadable JWS"); }
 }
 
-/* Translates a verified StoreKit transaction into subscription state. Same
- * statuses as Stripe: the rest of the server sees no difference. */
-function etatDepuisTransaction(charge, options) {
+/* Turns a verified transaction into subscription state. Only this app's own
+ * subscriptions count, and a transaction with no expiry is not one. */
+function subscriptionFrom(payload, options) {
   options = options || {};
-  const expected = options.bundleId || process.env.APPLE_BUNDLE_ID;
-  if (expected && charge.bundleId && charge.bundleId !== expected)
-    return { ok: false, reason: "bundleId inattendu : " + charge.bundleId };
-  const produits = options.produits || (process.env.APPLE_PRODUITS || "").split(",").filter(Boolean);
-  if (produits.length && charge.productId && produits.indexOf(charge.productId) === -1)
-    return { ok: false, reason: "produit inconnu : " + charge.productId };
+  if (!isObject(payload)) return refuse("no transaction");
+  if (payload.bundleId !== (options.bundleId || BUNDLE_ID)) return refuse("unexpected bundle");
+  if ((options.productIds || PRODUCT_IDS).indexOf(payload.productId) === -1) return refuse("unknown product");
+  const expires = payload.expiresDate;
+  if (typeof expires !== "number" || !(expires > 0)) return refuse("no expiry date");
 
-  const now = options.maintenant ? options.maintenant.getTime() : Date.now();
-  const finish = charge.expiresDate || null;
-  const revoque = !!charge.revocationDate;
-  let status;
-  if (revoque) status = "annule";
-  else if (!finish) status = "actif";                       /* achat non renouvelable */
-  else if (finish > now) status = "actif";
-  else status = "annule";
-
+  const now = options.now ? options.now.getTime() : Date.now();
   return {
     ok: true,
-    status: status,
-    periodEnd: finish ? new Date(finish).toISOString() : null,
-    produit: charge.productId || null,
-    transaction: charge.originalTransactionId || charge.transactionId || null,
-    environnement: charge.environment || null
+    status: !payload.revocationDate && expires > now ? "active" : "ended",
+    periodEnd: new Date(expires).toISOString(),
+    product: payload.productId,
+    transaction: payload.originalTransactionId || payload.transactionId || null,
+    environment: payload.environment || null
   };
 }
 
-/* Notifications V2 : Apple pousse les changements d'subscription.
- * signedPayload -> signedTransactionInfo/signedRenewalInfo, each signed. */
-function lireNotification(signedPayload, options) {
-  const ext = verifierJWS(signedPayload, options);
-  if (!ext.ok) return { ok: false, reason: ext.reason };
-  const d = ext.charge.data || {};
-  const tx = d.signedTransactionInfo ? verifierJWS(d.signedTransactionInfo, options) : null;
-  if (d.signedTransactionInfo && (!tx || !tx.ok))
-    return { ok: false, reason: "transaction imbriquée invalide : " + (tx && tx.reason) };
+/* What each notification does to access. The type outranks the expiry date:
+ * a refund ends access inside a paid period. Null follows the transaction. */
+const STATUS_BY_NOTIFICATION = {
+  SUBSCRIBED: "active", DID_RENEW: "active", OFFER_REDEEMED: "active",
+  DID_CHANGE_RENEWAL_STATUS: null, DID_CHANGE_RENEWAL_PREF: null,
+  DID_FAIL_TO_RENEW: "past_due",
+  GRACE_PERIOD_EXPIRED: "ended", EXPIRED: "ended", REFUND: "ended", REVOKE: "ended"
+};
 
-  const type = ext.charge.notificationType;
-  const sousType = ext.charge.subtype;
-  const base = tx ? etatDepuisTransaction(tx.charge, options) : { ok: true, status: null };
-  if (!base.ok) return { ok: false, reason: base.reason };
+/* Reads a Notifications V2 payload: the envelope and the transaction inside
+ * it are each signed, and each is verified. */
+function readNotification(signedPayload, options) {
+  const envelope = verifyJWS(signedPayload, options);
+  if (!envelope.ok) return envelope;
+  const type = envelope.payload.notificationType;
+  if (typeof type !== "string") return refuse("not a notification");
+  if (!Object.prototype.hasOwnProperty.call(STATUS_BY_NOTIFICATION, type))
+    return { ok: true, ignored: type };
 
-  /* The notification type outranks the expiry date: a refund ends access
-  * even inside a paid period. */
-  const carte = {
-    SUBSCRIBED: "actif", DID_RENEW: "actif", OFFER_REDEEMED: "actif",
-    DID_CHANGE_RENEWAL_STATUS: base.status || "actif",
-    DID_FAIL_TO_RENEW: "en_retard", GRACE_PERIOD_EXPIRED: "annule",
-    EXPIRED: "annule", REFUND: "annule", REVOKE: "annule",
-    DID_CHANGE_RENEWAL_PREF: base.status || "actif"
-  };
-  if (!(type in carte)) return { ok: true, ignore: type };
+  const data = isObject(envelope.payload.data) ? envelope.payload.data : {};
+  if (!data.signedTransactionInfo) return refuse("notification without a transaction");
+  const inner = verifyJWS(data.signedTransactionInfo, options);
+  if (!inner.ok) return refuse("nested transaction refused: " + inner.reason);
+  const state = subscriptionFrom(inner.payload, options);
+  if (!state.ok) return state;
+
   return {
-    ok: true, type: type, sousType: sousType || null,
-    status: carte[type], periodEnd: base.periodEnd,
-    produit: base.produit, transaction: base.transaction,
-    environnement: ext.charge.data && ext.charge.data.environment || base.environnement
+    ok: true, type: type, subtype: envelope.payload.subtype || null,
+    status: STATUS_BY_NOTIFICATION[type] || state.status,
+    periodEnd: state.periodEnd, product: state.product,
+    transaction: state.transaction, environment: data.environment || state.environment
   };
 }
 
 module.exports = {
-  verifierJWS: verifierJWS, verifierChaine: verifierChaine, chargerRacine: chargerRacine,
-  etatDepuisTransaction: etatDepuisTransaction, lireNotification: lireNotification,
-  empreinteCert: empreinteCert, bruteVersDER: bruteVersDER
+  verifyJWS: verifyJWS, subscriptionFrom: subscriptionFrom, readNotification: readNotification,
+  APPLE_ROOT_G3_SHA256: APPLE_ROOT_G3_SHA256, BUNDLE_ID: BUNDLE_ID, PRODUCT_IDS: PRODUCT_IDS
 };

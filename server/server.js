@@ -1,5 +1,5 @@
-/* Un mur payant on the client is one Ctrl+U away. What is sold is the stream
- * of new recipes, never the answer to "can my child eat this". */
+/* A paywall in the client can be read around, so the server decides who
+ * receives a paid recipe. The safety tables are never behind it. */
 "use strict";
 
 const Barcode = require("../engine/barcode.js");
@@ -7,7 +7,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { verifierSignature, evenementPertinent, creerSession } = require("./stripe.js");
+const { verifySignature, relevantEvent, createSession } = require("./stripe.js");
 const Apple = require("./apple.js");
 const { TERMS_EN, PRIVACY_EN, TERMS_FR, PRIVACY_FR } = require("./legal-pages.js");
 const Ratings = require("./ratings.js");
@@ -19,7 +19,7 @@ const ACCOUNTS_FILE = process.env.BOUCHEES_COMPTES || path.join(__dirname, "acco
 const SECRET_WEBHOOK = process.env.STRIPE_WEBHOOK_SECRET || "";
 const GRACE_DAYS = 3;   /* access is not cut the second a payment fails */
 
-/* ---------- petite base sur fichier ---------- */
+/* ---------- accounts, kept in one file ---------- */
 function readAccounts() {
   try { return JSON.parse(fs.readFileSync(ACCOUNTS_FILE, "utf8")); }
   catch (e) { return { accounts: {}, tokens: {} }; }
@@ -108,28 +108,31 @@ const ProductCache = (function () {
   };
 })();
 
+/* Uncached product lookups one address may start in a minute. */
+const LOOKUPS_PER_CLIENT = 10;
+
 /* A sliding minute, kept below Open Food Facts' fifteen per address. */
 const OffBudget = (function () {
-  const PAR_MINUTE = Number(process.env.OFF_BUDGET_PER_MINUTE) || 12;
+  const PER_MINUTE = Number(process.env.OFF_BUDGET_PER_MINUTE) || 12;
   let marks = [];
   function prune() {
-    const seuil = Date.now() - 60000;
-    marks = marks.filter(function (t) { return t > seuil; });
+    const cutoff = Date.now() - 60000;
+    marks = marks.filter(function (t) { return t > cutoff; });
   }
   return {
     available: function () {
       prune();
-      return marks.length < PAR_MINUTE;
+      return marks.length < PER_MINUTE;
     },
     take: function () {
       prune();
-      if (marks.length >= PAR_MINUTE) return false;
+      if (marks.length >= PER_MINUTE) return false;
       marks.push(Date.now());
       return true;
     },
     secondsUntilFree: function () {
       prune();
-      if (marks.length < PAR_MINUTE) return 0;
+      if (marks.length < PER_MINUTE) return 0;
       return Math.max(1, Math.ceil((marks[0] + 60000 - Date.now()) / 1000));
     },
     _reset: function () { marks = []; }
@@ -146,11 +149,11 @@ function missing(raw, forms, via) {
   };
 }
 
-/* ---------- droits ---------- */
+/* ---------- entitlement ---------- */
 function activeFrom(a) {
   if (!a) return false;
-  if (a.status === "actif") return true;
-  if (a.status === "en_retard" && a.periodEnd)
+  if (a.status === "active") return true;
+  if (a.status === "past_due" && a.periodEnd)
     return Date.now() < new Date(a.periodEnd).getTime() + GRACE_DAYS * 864e5;
   return false;
 }
@@ -158,7 +161,7 @@ function activeFrom(a) {
  * account may hold both; either one is enough, and nobody is charged twice. */
 function subscriptionActive(account) {
   if (!account) return false;
-  return activeFrom(account.subscription) || activeFrom(account.abonnementApple);
+  return activeFrom(account.subscription) || activeFrom(account.appleSubscription);
 }
 /* Entitlement in the pool model: a free recipe goes to everyone, any other
  * body goes to a subscriber only. The catalogue itself is public. */
@@ -189,8 +192,8 @@ function loadBody(id) {
 }
 
 /* ---------- HTTP ---------- */
-function json(res, code, corps) {
-  const s = JSON.stringify(corps);
+function json(res, code, body) {
+  const s = JSON.stringify(body);
   res.writeHead(code, {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(s),
@@ -223,14 +226,31 @@ function rawBody(req) {
     req.on("error", rej);
   });
 }
-/* A token entry is either the bare email (the old shape, treated as issued
- * now on first sight so nothing already installed is logged out) or an object
- * with the email and the issue time. */
+/* The JSON object a request carries. Anything else is the caller's error. */
+async function jsonBody(req) {
+  const raw = await rawBody(req);
+  let value = null;
+  try { value = JSON.parse(raw.toString("utf8")); } catch (e) { value = null; }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    const e = new Error("invalid JSON");
+    e.status = 400;
+    throw e;
+  }
+  return value;
+}
+/* The caller's address. Behind the host's proxy the socket is the proxy, so
+ * the first X-Forwarded-For entry is used when there is one. */
+function clientAddress(req) {
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim().slice(0, 64);
+  return forwarded || req.socket.remoteAddress || "unknown";
+}
+/* A token is stored under its hash, with the email and the issue time.
+ * Past its lifetime it is deleted on sight. */
 function validToken(db, token) {
   const key = hashToken(token);
   const entry = db.tokens[key];
   if (!entry) return null;
-  if (Date.now() - (entry.cree || 0) > TOKEN_TTL_MS) {
+  if (Date.now() - (entry.issuedAt || 0) > TOKEN_TTL_MS) {
     delete db.tokens[key];
     return null;
   }
@@ -239,22 +259,22 @@ function validToken(db, token) {
 
 /* The receipt is the key: a bearer with two dots is a signed Apple
  * transaction, verified up to Apple's root. */
-function accountFromRequest(req, db) {
+function accountFromRequest(req, db, apple) {
   const auth = req.headers.authorization || "";
   const token = auth.replace(/^Bearer\s+/i, "").trim();
   if (!token) return null;
-  if ((token.match(/\./g) || []).length === 2) return accountFromReceipt(token);
+  if ((token.match(/\./g) || []).length === 2) return accountFromReceipt(token, apple);
   const email = validToken(db, token);
   return email ? db.accounts[email] || null : null;
 }
 
-function accountFromReceipt(jws) {
-  const v = Apple.verifierJWS(jws);
+function accountFromReceipt(jws, apple) {
+  const v = Apple.verifyJWS(jws, apple);
   if (!v.ok) return null;
-  const etat = Apple.etatDepuisTransaction(v.charge);
-  if (!etat.ok) return null;
+  const state = Apple.subscriptionFrom(v.payload, apple);
+  if (!state.ok) return null;
   return { email: null, fromReceipt: true,
-           abonnementApple: { status: etat.status, periodEnd: etat.periodEnd || null } };
+           appleSubscription: { status: state.status, periodEnd: state.periodEnd } };
 }
 
 /* One lookup in flight per code: twenty parents scanning the same Cheerios
@@ -292,6 +312,12 @@ async function lookupProductOnce(ctx) {
     return { status: 404, body: missing(raw, forms, "cache") };
   }
 
+  /* One caller cannot spend the shared budget alone: its uncached lookups
+   * are counted per address. Answers from the cache are never limited. */
+  if (!rateLimit("product:" + ctx.client, LOOKUPS_PER_CLIENT)) {
+    return { status: 429, body: { error: "too many requests", scanned: raw } };
+  }
+
   /* The budget stops us before the ban does: twelve a minute, under their
    * fifteen: when it is spent, the answer is "try again shortly", not eight
    * requests that will all be refused. */
@@ -314,14 +340,14 @@ async function lookupProductOnce(ctx) {
   /* Food only: the sibling databases hold nothing edible and each miss
    * cost a call. */
   const steps = forms.slice().sort(function (a, b) { return b.length - a.length; })
-    .map(function (forme) { return { hote: "world.openfoodfacts.org", genre: "food", forme: forme }; });
+    .map(function (form) { return { host: "world.openfoodfacts.org", kind: "food", form: form }; });
 
   let unavailable = false;
   for (const step of steps) {
     if (!OffBudget.take()) { unavailable = true; break; }
     let r;
     try {
-    r = await fetch("https://" + step.hote + "/api/v2/product/" + step.forme +
+    r = await fetch("https://" + step.host + "/api/v2/product/" + step.form +
                     "?fields=" + fields, { headers: headers });
     } catch (e) { unavailable = true; continue; }
 
@@ -338,9 +364,9 @@ async function lookupProductOnce(ctx) {
 
     const p = d.product;
     const payload = {
-    code: step.forme,
+    code: step.form,
     scanned: raw,
-    source: step.genre,
+    source: step.kind,
     name: p.product_name_fr || p.product_name || null,
     brand: p.brands || null,
     ingredientsText: p.ingredients_text_fr || p.ingredients_text || null,
@@ -397,11 +423,8 @@ const routes = {
     json(res, 200, { catalogue: c.list });
   },
 
-  /* Legal pages. Apple requires public, working URLs:
-   * un lien mort fait rejeter la soumission. */
-  /* Legal pages in both languages: /fr/... is explicit; the bare path
-   * follows Accept-Language, so a French phone lands on the French text.
-   * Vary tells caches the answer depends on that header. */
+  /* Legal pages, public as Apple requires. /fr/... and /en/... are explicit;
+   * the bare path follows Accept-Language, and Vary tells caches so. */
   "GET /terms": function (req, res) { legalPage(req, res, TERMS_EN, TERMS_FR); },
   "GET /privacy": function (req, res) { legalPage(req, res, PRIVACY_EN, PRIVACY_FR); },
   "GET /fr/terms": function (req, res) { legalPage(req, res, TERMS_FR, TERMS_FR); },
@@ -438,22 +461,18 @@ const routes = {
     json(res, 200, { subscribed: subscriptionActive(ctx.account), recipes: out, unknown: unknown });
   },
 
-    /* A rating, 1 to 5: an account is required — otherwise nothing stops one
-   * personne de voter cent fois. */
+  /* A rating, 1 to 5. An account is required, so one person votes once. */
   "POST /api/rating": async function (req, res, ctx) {
     if (!ctx.account || !ctx.account.email) return json(res, 401, { error: "sign-in required to rate" });
-        /* One rating per second per account: authentication stops a stranger
-     * writing, not a signed-in client looping. */
+    /* Sixty a minute per account: authentication stops a stranger writing,
+     * not a signed-in client looping. */
     if (!rateLimit(ctx.account.email)) {
       return json(res, 429, { error: "too many requests" });
     }
-    let corps;
-    try { corps = JSON.parse((await rawBody(req)).toString("utf8")); }
-    catch (e) { if (e.status === 413) throw e; return json(res, 400, { error: "invalid JSON" }); }
-
-    const r = corps.rating === null
-      ? Ratings.removeRating(corps.recipe, hashEmail(ctx.account.email))
-      : Ratings.rate(corps.recipe, hashEmail(ctx.account.email), corps.rating, corps.ageMonths);
+    const body = await jsonBody(req);
+    const r = body.rating === null
+      ? Ratings.removeRating(body.recipe, hashEmail(ctx.account.email))
+      : Ratings.rate(body.recipe, hashEmail(ctx.account.email), body.rating, body.ageMonths);
     if (!r.ok) return json(res, 400, { error: r.reason });
     json(res, 200, { ok: true, aggregate: r.aggregate });
   },
@@ -470,8 +489,9 @@ const routes = {
    * on merit, and for good. Full content is returned even outside the window —
    * otherwise the ranking would show titles nobody can open. */
   "GET /api/top-rated": function (req, res, ctx) {
-    const limit = Math.min(Number(ctx.url.searchParams.get("limit")) || 10, 50);
-    const ranked = Ratings.ranking(limit || Ratings.TOP, ctx.url.searchParams.get("age"));
+    const asked = Number(ctx.url.searchParams.get("limit"));
+    const limit = asked > 0 ? Math.min(asked, Ratings.TOP) : Ratings.TOP;
+    const ranked = Ratings.ranking(limit, ctx.url.searchParams.get("age"));
     if (!ranked.length) {
       return json(res, 200, { threshold: Ratings.MIN_VOTES, recipes: [],
         progress: Ratings.progress() });
@@ -483,96 +503,91 @@ const routes = {
       if (!card) return;
       /* The card always; the body only where entitled. A ranked recipe a
        * free account cannot open still shows, locked, with its name. */
-      const copie = JSON.parse(JSON.stringify(card));
+      const copy = JSON.parse(JSON.stringify(card));
       if (canReadBody(card, ctx.account)) {
         const body = loadBody(r.recipeId);
-        if (body) Object.assign(copie, body);
+        if (body) Object.assign(copy, body);
       }
-      copie.votes = r.votes;
-      copie.average = r.average;
-      if (ctx.account && ctx.account.email) copie.myRating = Ratings.ratingBy(r.recipeId, ctx.account.email);
-      out.push(copie);
+      copy.votes = r.votes;
+      copy.average = r.average;
+      if (ctx.account && ctx.account.email) copy.myRating = Ratings.ratingBy(r.recipeId, hashEmail(ctx.account.email));
+      out.push(copy);
     });
     json(res, 200, { threshold: Ratings.MIN_VOTES, recipes: out, progress: Ratings.progress() });
   },
 
   "GET /api/me": function (req, res, ctx) {
-    if (!ctx.account) return json(res, 200, { connecte: false, subscribed: false });
+    if (!ctx.account) return json(res, 200, { signedIn: false, subscribed: false });
     json(res, 200, {
-      connecte: true, email: ctx.account.email, subscribed: subscriptionActive(ctx.account),
+      signedIn: true, email: ctx.account.email, subscribed: subscriptionActive(ctx.account),
       subscription: ctx.account.subscription || null,
-      abonnementApple: ctx.account.abonnementApple || null,
-      source: activeFrom(ctx.account.abonnementApple) ? "apple"
+      appleSubscription: ctx.account.appleSubscription || null,
+      source: activeFrom(ctx.account.appleSubscription) ? "apple"
             : activeFrom(ctx.account.subscription) ? "stripe" : null
     });
   },
 
-  /* The iOS app sends its signed StoreKit transaction. It is verified in
-   * full before anything is granted — the client is never
-   * cru sur parole, pas plus qu'un navigateur. */
+  /* The app posts its signed StoreKit transaction. It is verified in full
+   * before anything is granted; the client is never taken at its word. */
   "POST /api/apple/transaction": async function (req, res, ctx) {
     if (!ctx.account) return json(res, 401, { error: "sign-in required" });
-    let corps;
-    try { corps = JSON.parse((await rawBody(req)).toString("utf8")); }
-    catch (e) { if (e.status === 413) throw e; return json(res, 400, { error: "invalid JSON" }); }
-    const v = Apple.verifierJWS(corps.signedTransaction);
+    const body = await jsonBody(req);
+    const v = Apple.verifyJWS(body.signedTransaction, ctx.apple);
     if (!v.ok) return json(res, 400, { error: "transaction refused", detail: v.reason });
-    const etat = Apple.etatDepuisTransaction(v.charge);
-    if (!etat.ok) return json(res, 400, { error: "transaction refused", detail: etat.reason });
+    const state = Apple.subscriptionFrom(v.payload, ctx.apple);
+    if (!state.ok) return json(res, 400, { error: "transaction refused", detail: state.reason });
+
+    /* A receipt used as bearer has no account to link: it is its own proof. */
+    if (!ctx.account.email) {
+      return json(res, 200, { ok: true, subscribed: activeFrom(state), status: state.status });
+    }
 
     const db = ctx.db;
     /* One Apple transaction cannot serve two accounts. */
-    const proprietaire = Object.keys(db.accounts).find(function (c) {
-      const a = db.accounts[c].abonnementApple;
-      return a && a.transaction === etat.transaction && c !== ctx.account.email;
+    const owner = Object.keys(db.accounts).find(function (c) {
+      const a = db.accounts[c].appleSubscription;
+      return a && a.transaction === state.transaction && c !== ctx.account.email;
     });
-    if (proprietaire) return json(res, 409, { error: "this transaction is already linked to another account" });
+    if (owner) return json(res, 409, { error: "this transaction is already linked to another account" });
 
-    db.accounts[ctx.account.email].abonnementApple = {
-      status: etat.status, periodEnd: etat.periodEnd, product: etat.product,
-      transaction: etat.transaction, environnement: etat.environnement,
+    db.accounts[ctx.account.email].appleSubscription = {
+      status: state.status, periodEnd: state.periodEnd, product: state.product,
+      transaction: state.transaction, environment: state.environment,
       updatedAt: new Date().toISOString()
     };
     writeAccounts(db);
-    json(res, 200, { ok: true, subscribed: subscriptionActive(db.accounts[ctx.account.email]), status: etat.status });
+    json(res, 200, { ok: true, subscribed: subscriptionActive(db.accounts[ctx.account.email]), status: state.status });
   },
 
-  /* Notifications V2 d'Apple : renouvellements, remboursements, expirations.
-   * Like the Stripe webhook, this is the source of truth, not the client. */
+  /* App Store Server Notifications V2: renewals, refunds, expirations. The
+   * signed notification is the source of truth, not the client. */
   "POST /api/webhook/apple": async function (req, res, ctx) {
-    let corps;
-    try { corps = JSON.parse((await rawBody(req)).toString("utf8")); }
-    catch (e) { if (e.status === 413) throw e; return json(res, 400, { error: "invalid JSON" }); }
-    const n = Apple.lireNotification(corps.signedPayload);
+    const body = await jsonBody(req);
+    const n = Apple.readNotification(body.signedPayload, ctx.apple);
     if (!n.ok) return json(res, 400, { error: "notification refused", detail: n.reason });
     if (n.ignored) return json(res, 200, { ignored: n.ignored });
 
     const db = ctx.db;
     const email = Object.keys(db.accounts).find(function (c) {
-      const a = db.accounts[c].abonnementApple;
+      const a = db.accounts[c].appleSubscription;
       return a && a.transaction === n.transaction;
     });
-    /* Unknown transaction: filed without crashing. The account gets linked on
-     * the app's next launch, and the state is picked up then. */
+    /* No account holds this transaction yet: its state is kept aside. */
     if (!email) {
-      db.orphelinsApple = db.orphelinsApple || {};
-      db.orphelinsApple[n.transaction] = { status: n.status, periodEnd: n.periodEnd, le: new Date().toISOString() };
+      db.appleOrphans = db.appleOrphans || {};
+      db.appleOrphans[n.transaction] = { status: n.status, periodEnd: n.periodEnd, at: new Date().toISOString() };
       writeAccounts(db);
-      return json(res, 200, { ok: true, enAttenteDeLiaison: n.transaction });
+      return json(res, 200, { ok: true, pendingLink: n.transaction });
     }
-    db.accounts[email].abonnementApple = {
+    db.accounts[email].appleSubscription = {
       status: n.status, periodEnd: n.periodEnd, product: n.product,
-      transaction: n.transaction, environnement: n.environnement,
-      updatedAt: new Date().toISOString(), derniereNotification: n.type
+      transaction: n.transaction, environment: n.environment,
+      updatedAt: new Date().toISOString(), lastNotification: n.type
     };
     writeAccounts(db);
     json(res, 200, { ok: true, email: email, status: n.status });
   },
 
-    /* Consultation d'un product par code-barres: le serveur relaie Open Food
-   * Facts, derives allergens WITH OUR catalogue, and keeps nothing. */
-    /* Product lookup by barcode: two things were missing and each one hid
-   * products that are in the database: */
   /* The products found since the seed, for the cycle to fold into the
    * repository. Keyed on a secret so the list is not a public export. */
   "GET /api/products-seen": function (req, res, ctx) {
@@ -581,38 +596,32 @@ const routes = {
     json(res, 200, ProductCache._hits());
   },
 
+  /* Product lookup by barcode, relayed to Open Food Facts and cached. */
   "GET /api/product": async function (req, res, ctx) {
     const r = await lookupProduct(ctx);
     json(res, r.status, r.body);
   },
 
-  /* Connexion volontairement minimale : un email, un token. Pas de mot de
-   * password to manage, so no password to leak. In production this token is
-   * emailed instead of being returned here. */
+  /* Sign-in by email alone, for local development: the token comes back in
+   * the answer. Closed unless the instance was opened explicitly. */
   "POST /api/login": async function (req, res, ctx) {
-        /* Closed until sign-in is real: the note below says the token is emailed
-     * in production; the deployment on Render IS production, and the token
-     * came back in the response. */
     if (!ctx.insecureLogin) {
       return json(res, 503, { error: "sign-in is not available yet" });
     }
     /* Five attempts a minute per address: sign-in creates accounts, and an
      * unmetered route that creates records is a way to fill the disk. */
-    if (!rateLimit("login:" + (req.socket.remoteAddress || "?"), 5)) {
+    if (!rateLimit("login:" + ctx.client, 5)) {
       return json(res, 429, { error: "too many attempts" });
     }
-    let corps;
-    try { corps = JSON.parse((await rawBody(req)).toString("utf8")); }
-    catch (e) { if (e.status === 413) throw e; return json(res, 400, { error: "invalid JSON" }); }
-    const email = normaliseEmail(corps.email);
+    const body = await jsonBody(req);
+    const email = normaliseEmail(body.email);
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json(res, 400, { error: "invalid email" });
     const db = ctx.db;
-    if (!db.accounts[email]) db.accounts[email] = { email: email, cree: new Date().toISOString(), subscription: null };
+    if (!db.accounts[email]) db.accounts[email] = { email: email, createdAt: new Date().toISOString(), subscription: null };
     const token = newToken();
-    db.tokens[hashToken(token)] = { email: email, cree: Date.now() };
+    db.tokens[hashToken(token)] = { email: email, issuedAt: Date.now() };
     writeAccounts(db);
-    json(res, 200, { token: token, email: email, subscribed: subscriptionActive(db.accounts[email]),
-                     note: "In production this token is sent by email — it does not come back in the answer." });
+    json(res, 200, { token: token, email: email, subscribed: subscriptionActive(db.accounts[email]) });
   },
 
   "POST /api/logout": async function (req, res, ctx) {
@@ -629,13 +638,13 @@ const routes = {
     if (!process.env.STRIPE_CLE_SECRETE || !process.env.STRIPE_PRIX)
       console.error("checkout: STRIPE_CLE_SECRETE or STRIPE_PRIX is not set");
       return json(res, 503, { error: "checkout unavailable" });
-    const origine = process.env.BOUCHEES_ORIGINE || ("http://localhost:" + PORT);
+    const origin = process.env.BOUCHEES_ORIGINE || ("http://localhost:" + PORT);
     try {
-      const session = await creerSession({
-        prix: process.env.STRIPE_PRIX,
+      const session = await createSession({
+        price: process.env.STRIPE_PRIX,
         email: ctx.account.email,
-        retourOk: origine + "/?subscription=ok",
-        retourAnnule: origine + "/?subscription=annule"
+        successUrl: origin + "/?subscription=ok",
+        cancelUrl: origin + "/?subscription=cancelled"
       });
       json(res, 200, { url: session.url });
     } catch (err) { json(res, 502, { error: err.message }); }
@@ -650,24 +659,24 @@ const routes = {
      * hands a stranger the shape of the configuration. The reason is logged
      * server-side only. */
     if (!SECRET_WEBHOOK) { console.error("stripe webhook: STRIPE_WEBHOOK_SECRET is not set"); return json(res, 401, { error: "signature refused" }); }
-    if (!verifierSignature(raw, sig, SECRET_WEBHOOK)) return json(res, 400, { error: "signature invalide" });
+    if (!verifySignature(raw, sig, SECRET_WEBHOOK)) return json(res, 400, { error: "invalid signature" });
 
     let evt;
     try { evt = JSON.parse(raw.toString("utf8")); }
     catch (e) { if (e.status === 413) throw e; return json(res, 400, { error: "invalid JSON" }); }
 
-    const maj = evenementPertinent(evt);
-    if (!maj) return json(res, 200, { ignored: evt.type });
+    const update = relevantEvent(evt);
+    if (!update) return json(res, 200, { ignored: evt.type });
 
-    const email = normaliseEmail(maj.email);
+    const email = normaliseEmail(update.email);
     const db = ctx.db;
-    if (!db.accounts[email]) db.accounts[email] = { email: email, cree: new Date().toISOString(), subscription: null };
+    if (!db.accounts[email]) db.accounts[email] = { email: email, createdAt: new Date().toISOString(), subscription: null };
     db.accounts[email].subscription = {
-      status: maj.status, periodEnd: maj.periodEnd,
-      client: maj.client, updatedAt: new Date().toISOString()
+      status: update.status, periodEnd: update.periodEnd,
+      client: update.client, updatedAt: new Date().toISOString()
     };
     writeAccounts(db);
-    json(res, 200, { ok: true, email: email, status: maj.status });
+    json(res, 200, { ok: true, email: email, status: update.status });
   }
 };
 
@@ -678,34 +687,34 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
                 ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml" };
 
 /* A minute of recent calls per key, nothing persisted. */
-const _debits = new Map();
-function rateLimit(key, parMinute) {
-  const max = parMinute || 60;
+const recentCalls = new Map();
+function rateLimit(key, perMinute) {
+  const max = perMinute || 60;
   const now = Date.now();
-  const seen = (_debits.get(key) || []).filter(function (t) {
+  const seen = (recentCalls.get(key) || []).filter(function (t) {
     return now - t < 60000;
   });
-  if (seen.length >= max) { _debits.set(key, seen); return false; }
+  if (seen.length >= max) { recentCalls.set(key, seen); return false; }
   seen.push(now);
-  _debits.set(key, seen);
+  recentCalls.set(key, seen);
   /* Bounded: without this the map grows one entry per account, forever. */
-  if (_debits.size > 5000) {
-    for (const k of _debits.keys()) { _debits.delete(k); if (_debits.size <= 4000) break; }
+  if (recentCalls.size > 5000) {
+    for (const k of recentCalls.keys()) { recentCalls.delete(k); if (recentCalls.size <= 4000) break; }
   }
   return true;
 }
 
 const ALLOWED_IMAGE_EXT = [".png", ".webp", ".jpg", ".jpeg"];
 
-function serveStatic(req, res, url) {
-  let rel = decodeURIComponent(url.pathname);
+function serveStatic(res, pathname) {
+  let rel = pathname;
   if (rel === "/" || rel === "") rel = "/index.html";
 
     /* Recipe photos: the file name carries the ingredient fingerprint, so an
    * image never changes under the same name and the cache is immutable. */
   if (rel.indexOf("/images/") === 0) {
     const ext = path.extname(rel).toLowerCase();
-    if (ALLOWED_IMAGE_EXT.indexOf(ext) === -1) { res.writeHead(404); return res.end(); }
+    if (ALLOWED_IMAGE_EXT.indexOf(ext) === -1 || rel.indexOf("\0") !== -1) { res.writeHead(404); return res.end(); }
     const target = path.normalize(path.join(root, rel));
     if (target.indexOf(path.join(root, "images")) !== 0) { res.writeHead(403); return res.end(); }
     return fs.readFile(target, function (err, data) {
@@ -722,35 +731,54 @@ function serveStatic(req, res, url) {
     return res.end("Bouchees");
   }
   res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-  res.end("introuvable");
+  res.end("not found");
 }
 
+/* Answers a failed request once. Only the caller's own mistakes are named;
+ * anything else is logged here and answered without detail. */
+function fail(req, res, err) {
+  if (res.headersSent) return;
+  if (err && (err.status === 400 || err.status === 413)) {
+    json(res, err.status, { error: err.message });
+    /* The socket is closed once the 413 has gone out, not before. */
+    if (err.status === 413) res.on("finish", function () { req.destroy(); });
+    return;
+  }
+  console.error("request failed: " + req.method + " " + String(req.url).split("?")[0], err);
+  json(res, 500, { error: "internal error" });
+}
+
+async function handle(req, res, settings) {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  let url, pathname;
+  try {
+    url = new URL(req.url, "http://x");
+    pathname = decodeURIComponent(url.pathname);
+  } catch (e) { return json(res, 400, { error: "bad request" }); }
+  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
+  const route = routes[req.method + " " + url.pathname];
+  if (!route) return serveStatic(res, pathname);
+  const db = readAccounts();
+  await route(req, res, {
+    db: db, url: url, client: clientAddress(req),
+    account: accountFromRequest(req, db, settings.apple),
+    apple: settings.apple, insecureLogin: settings.insecureLogin
+  });
+}
+
+/* Options are read once, here, so a test can open sign-in or trust its own
+ * signing root on one instance without touching another beside it. */
 function createServer(options) {
-  /* Read once, here, rather than from the environment on every request, so
-   * a test can open the door on one instance without opening it on another
-   * running beside it. */
-  const insecureLogin = options && "allowInsecureLogin" in options
-    ? !!options.allowInsecureLogin
-    : process.env.ALLOW_INSECURE_LOGIN === "1";
-  const server = http.createServer(async function (req, res) {
-    req.on("error", function () { /* aborted by rawBody; the 413 below answers */ });
-    const url = new URL(req.url, "http://x");
-    const key = req.method + " " + url.pathname;
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
-    const route = routes[key];
-    if (!route) return serveStatic(req, res, url);
-    const db = readAccounts();
-    const ctx = { db: db, url: url, account: accountFromRequest(req, db),
-                  insecureLogin: insecureLogin };
-    try { await route(req, res, ctx); }
-    catch (err) {
-      if (res.headersSent) return;
-      /* A body that blew past the ceiling is the caller's fault, not ours. */
-      json(res, err.status === 413 ? 413 : 500,
-           { error: err.status === 413 ? "body too large" : err.message });
-      if (err.status === 413) res.on("finish", function () { req.destroy(); });
-    }
+  options = options || {};
+  const settings = {
+    insecureLogin: "allowInsecureLogin" in options
+      ? !!options.allowInsecureLogin
+      : process.env.ALLOW_INSECURE_LOGIN === "1",
+    apple: options.apple || {}
+  };
+  const server = http.createServer(function (req, res) {
+    req.on("error", function () { /* aborted by rawBody; the 413 answers */ });
+    handle(req, res, settings).catch(function (err) { fail(req, res, err); });
   });
   server.on("close", function () { ProductCache.close(); });
   return server;
@@ -758,9 +786,7 @@ function createServer(options) {
 
 if (require.main === module) {
   createServer().listen(PORT, function () {
-    console.log("Bouchées — serveur sur http://localhost:" + PORT);
-    console.log("  batches free servis à tous, batches abonnés filtrés côté serveur");
-    if (!SECRET_WEBHOOK) console.log("  (STRIPE_WEBHOOK_SECRET missing : le webhook répondra 500)");
+    console.log("Bouch\u00e9es server listening on http://localhost:" + PORT);
   });
 }
 
@@ -769,4 +795,4 @@ module.exports = { createServer: createServer, canReadBody: canReadBody,
                    /* Exposed for the tests only. */
                    _ProductCache: ProductCache, _OffBudget: OffBudget,
                    _MAX_BODY: MAX_BODY, _TOKEN_TTL_MS: TOKEN_TTL_MS,
-                   _empreinteJeton: hashToken };
+                   _hashToken: hashToken };

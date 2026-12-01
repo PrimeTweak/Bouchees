@@ -1,6 +1,6 @@
 {
-  "build": 218,
-  "date": "2026-09-06",
+  "build": 219,
+  "date": "2026-11-29",
   "carries": [
     "PHOTOS. A run of 104 photos stopped for one prompt: the convention checker found the framing by keyword and matched 'angle' inside 'flatbread tri-ANGLE-s' — the dish's own name — then reported it as a framing with no distance. The framing is the fourth part of every prompt by construction; the checker reads it there, on word boundaries",
     "a prompt outside the convention now sets its own recipe aside, by name, and the rest are photographed; one drifted prompt no longer stops the run",
@@ -50,6 +50,16 @@
     "a measurement error, owned: the 53 photos measured for build 217 were the survivors of earlier runs — the rejected ones sat in another folder — so the sample was biased and the conclusion that the composition prompt works was wrong. A real run of 34 says otherwise: framing was ten of twenty-two rejections, at 0.48 to 0.58. Draw Things ignores the prompt on placement",
     "framing gets a second draw: the model does not repeat itself, and a new draw lands elsewhere two times in three. Still low after two, the photo is published and flagged. Framing is quality, not safety; it never rejects on its own",
     "the vision rejects only a thing it SAW — a nut, a shrimp, a fish, an egg, cheese, in the list, not in the doubts — on a recipe without it, or an empty image. A doubt, a dish that reads differently, a list with none of ours: published and flagged. On the 34 of the last run this turns 22 rejections into two or three, and the rest into a review list",
-    "four duplicated tests removed"
+    "four duplicated tests removed",
+    "SAFETY. The app sent the child's age as ageMonths and the bridge read ageMois, so every recipe on the phone was adapted with no age. Measured on the recipes servable at each age: 6 preparation alerts for choking hazards missing at six months, 11 at nine, 8 at twelve, 7 at twenty-four. The bridge reads the keys Swift sends and refuses a profile without an age. A test compares the bridge with the engine at 6, 9, 12 and 24 months, and check-decoding compares the keys on both sides",
+    "the label reader kept one allergen per fragment — 'wheat and soy' read as wheat alone — and a warning swallowed a 'Contains' that followed it. Every allergen in a fragment is read, a declaration ends a warning, a facility statement is a warning, and the ligature in 'œufs' is spelled out. Of 67 wordings written to probe it, 7 answered safe wrongly; none does now",
+    "an ingredient left out for an allergen is marked '(left out)' in the step that names it. One recipe today: the mustard in the turkey and apple meatballs",
+    "four requests anyone could send each stopped the server: a path that cannot be decoded, '//', a null byte in an image name, a receipt whose header is null. Every request is handled inside one catch, and a 500 no longer carries the error text",
+    "Apple receipts were all refused: the root certificate file the code loaded was never in the repository. The root is pinned by its SHA-256, the chain is checked the way Apple's own library does, and the bundle, the product and an expiry date are required. Proven on receipts signed here under a test root, not on a real one: that takes a sandbox purchase on TestFlight",
+    "a receipt used as bearer made POST /api/apple/transaction fail; it now answers whether the purchase is active, which is what the app waits for after a purchase",
+    "one address starts at most ten uncached product lookups a minute, so one caller cannot spend the Open Food Facts budget for everyone. Answers from the cache are never limited",
+    "the ranking returns fifteen by default, as promised, and looks the caller's own rating up under the key it was stored with",
+    "subscription statuses and the server's stored keys are English: active, past_due, ended",
+    "no Swift change. The engine JavaScript travels inside the app, so the first two lines reach a phone only with a new IPA"
   ]
 }

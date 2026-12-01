@@ -1,47 +1,51 @@
-/* Why the engine stays in JavaScript: it is deterministic and covered by the
- * test suite, including an invariant checked across thousands of profile x
- * age combinations. */
+/* The engine's surface for the native app: every function takes and returns
+ * JSON text, so JavaScriptCore only ever passes strings. */
 "use strict";
 
 var PONT = (function () {
 
-  var data = null;   /* { catalogue, substitutions, base } */
+  var data = null;   /* { catalogue, substitutions, base, lexicon } */
 
   function required() {
     if (!data) throw new Error("bridge: data not loaded");
     return data;
   }
 
-  function sansAccents(t) {
-    return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  /* Lower case, no accents, ligatures spelled out: "Œufs" reads "oeufs". */
+  function stripAccents(t) {
+    return String(t || "").toLowerCase()
+      .replace(/\u0153/g, "oe").replace(/\u00e6/g, "ae")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   }
   function flatten(t) {
-    return sansAccents(t).replace(/['\u2019\u2013-]/g, " ").replace(/\s+/g, " ").trim();
+    return stripAccents(t).replace(/['\u2019\u2013-]/g, " ").replace(/\s+/g, " ").trim();
   }
   function allergenName(id) {
     var a = required().base.allergens.find(function (x) { return x.id === id; });
     return a ? a.name.toLowerCase() : id;
   }
-  /* Joins names the way an English sentence does. The messages built in this
-   * file were still French, left over from before English became the base
-   * language of the app. */
   function joinEn(t) {
     if (t.length < 2) return t.join("");
     return t.slice(0, -1).join(", ") + " and " + t[t.length - 1];
   }
 
-  function joinFr(t) {
-    if (t.length < 2) return t.join("");
-    return t.slice(0, -1).join(", ") + " et " + t[t.length - 1];
+  /* The profile as Swift sends it: { ageMonths, allergens }. A missing age
+   * stops the call, so an age rule is never skipped in silence. */
+  function engineProfile(jsonProfile) {
+    var p = JSON.parse(jsonProfile) || {};
+    if (typeof p.ageMonths !== "number" || !isFinite(p.ageMonths)) {
+      throw new Error("bridge: profile without ageMonths");
+    }
+    return { allergens: p.allergens || [], ageMois: p.ageMonths };
   }
 
-    /* Conservative, but it meant a parent could never tell a product that HAS
-   * the allergen from one made near it, and every trace statement on the
-   * shelf read "avoid". */
-  function segment(texte) {
-    var t = String(texte || "");
+  /* Splits a label into what the product contains and what it only warns
+   * about. A warning runs to the end of its sentence or to the next
+   * "contains" statement, whichever comes first. */
+  function segment(text) {
+    var t = String(text || "");
 
-    /* Percentage sub-lists, before anything else looks at "may contain". */
+    /* "May contain 2% or less of" introduces ingredients, not a warning. */
     var percentage = /\b(may|can)\s+contain\s+(less\s+than\s+)?\d+([.,]\d+)?\s*%|\bpeut\s+contenir\s+(moins\s+de\s+)?\d+([.,]\d+)?\s*%|\b(may|can)\s+contain\s+\d+\s*%\s*or\s+less/gi;
     var kept = [];
     t = t.replace(percentage, function (m) {
@@ -49,30 +53,40 @@ var PONT = (function () {
       return "\u0000" + (kept.length - 1) + "\u0000";
     });
 
-    var markers = new RegExp(
-      "(" +
+    var warning =
       /* English */
       "may\\s+contain|may\\s+also\\s+contain|can\\s+contain|" +
       "may\\s+contain\\s+traces|traces?\\s+of|" +
-      "manufactured\\s+(in|on)|produced\\s+(in|on)|processed\\s+(in|on)|" +
-      "packed\\s+(in|on)|made\\s+(in|on)\\s+(shared|the\\s+same)|" +
+      "manufactured\\s+(?:in|on)|produced\\s+(?:in|on)|processed\\s+(?:in|on)|" +
+      "packed\\s+(?:in|on)|made\\s+(?:in|on)\\s+(?:shared|the\\s+same)|" +
       "shared\\s+equipment|same\\s+equipment|shared\\s+facility|same\\s+facility|" +
+      "(?:made\\s+)?in\\s+an?\\s+(?:facility|plant|factory|bakery|kitchen)|" +
+      "on\\s+equipment|on\\s+(?:a\\s+)?(?:production\\s+)?lines?\\s+that|" +
       /* French */
       "peut\\s+contenir|peut\\s+renfermer|pourrait\\s+contenir|" +
-      "traces?\\s+(possibles?|[e\u00e9]ventuelles?)|traces?\\s+d[eu']|" +
+      "traces?\\s+(?:possibles?|[e\u00e9]ventuelles?)|traces?\\s+d[eu']|" +
       "fabriqu[e\u00e9]\\s+dans|pr\u00e9par[e\u00e9]\\s+dans|emball[e\u00e9]\\s+dans|" +
-      "[e\u00e9]quipement\\s+partag[e\u00e9]|m[e\u00ea]me\\s+[e\u00e9]quipement" +
-      ")", "i");
+      "[e\u00e9]quipement\\s+partag[e\u00e9]|m[e\u00ea]me\\s+[e\u00e9]quipement|" +
+      "dans\\s+une?\\s+(?:usine|atelier|[e\u00e9]tablissement|installation|cuisine)|" +
+      "sur\\s+(?:des|une|les)\\s+(?:[e\u00e9]quipements?|lignes?)";
+    /* A declaration, unless it sits in a relative clause of the warning
+     * itself: "a facility that also contains nuts" stays a warning. */
+    var declared =
+      "(?<!that\\s)(?<!which\\s)(?<!also\\s)\\bcontains\\b|" +
+      "(?<!qui\\s)\\bcontient\\b|(?<!qui\\s)\\bcontiennent\\b|" +
+      "\\bingr[e\u00e9]dients?\\s*:";
+    var marker = new RegExp("(" + warning + ")|(" + declared + ")", "gi");
 
     var ingredients = [], traces = [];
-    /* A warning runs to the end of its sentence, not to the end of the
-     * label: "May contain peanuts. Contains milk." must not swallow the
-     * milk into the warning. */
-    String(t).split(/(?<=[.;\u2022])\s+|\n+/).forEach(function (sentence) {
-      var m = sentence.match(markers);
-      if (!m) { ingredients.push(sentence); return; }
-      ingredients.push(sentence.slice(0, m.index));
-      traces.push(sentence.slice(m.index + m[0].length));
+    t.split(/(?<=[.;\u2022])\s+|\n+/).forEach(function (sentence) {
+      var target = ingredients, from = 0, m;
+      marker.lastIndex = 0;
+      while ((m = marker.exec(sentence))) {
+        target.push(sentence.slice(from, m.index));
+        if (m[1]) { target = traces; from = m.index + m[0].length; }
+        else { target = ingredients; from = m.index; }
+      }
+      target.push(sentence.slice(from));
     });
 
     function render(pieces) {
@@ -84,36 +98,33 @@ var PONT = (function () {
   }
 
   /* Cuts one segment into the fragments the matcher reads. */
-  function fragments(texte) {
-    return String(texte || "")
+  function fragments(text) {
+    return String(text || "")
       .split(/[,;()\[\]\u2022\u00b7\n]+/)
       .map(function (t) {
         return t.replace(/\d+([.,]\d+)?\s*%/g, " ")
-                /* The heading itself is not a food: "Ingredients: flour" was
-                 * read as an unknown ingredient, which turned a clear label
-                 * into "uncertain" and hid the traces warning behind it. */
+                /* A heading is not a food. */
                 .replace(/^\s*(ingr[eé]dients?|ingr[eé]dient|composition|liste\s+des\s+ingr[eé]dients)\s*:?\s*/i, "")
                 .replace(/^\s*(and|or|et|ou|dont|contains?|contient|including)\s*:?\s+/i, "")
                 .replace(/^\s*:\s*/, "")
-                /* Trailing punctuation: "sel." never matched "sel". */
                 .replace(/[.;:!?]+\s*$/, "").trim();
       })
       .filter(function (t) { return t.length > 1; });
   }
 
-    /* Reads an ingredient list off a product label: rule of caution: anything
-   * unrecognised is FLAGGED, never ignored. */
+  /* Reads the ingredient list printed on a product. Rule of caution: anything
+   * unrecognised is flagged, never ignored. */
   function evaluateLabel(text, jsonAvoided) {
     var d = required();
     var avoided = JSON.parse(jsonAvoided) || [];
     var segments = segment(text);
 
-        /* The label lexicon, not the recipe catalogue: a product label says
-     * "durum wheat semolina", "thiamine mononitrate", "sodium caseinate":
-     * industrial names with no role in a kitchen, so none of them are in it. */
+    /* The label lexicon holds industrial names ("sodium caseinate") that the
+     * recipe catalogue has no use for. */
     var lex = d.lexicon || { allergens: {}, safe: [] };
-    var surs = {};
-    (lex.safe || []).forEach(function (t) { surs[flatten(t)] = true; });
+    var safe = {};
+    (lex.safe || []).forEach(function (t) { safe[flatten(t)] = true; });
+    var safeTerms = Object.keys(safe);
 
     var index = {};
     Object.keys(d.catalogue).forEach(function (id) {
@@ -123,106 +134,107 @@ var PONT = (function () {
     });
     var keys = Object.keys(index);
 
-    var termes = Object.keys(lex.allergens || {}).map(flatten);
-    /* Longest first: "peanut butter" must win over "butter". */
-    termes.sort(function (a, b) { return b.length - a.length; });
+    var vocabulary = Object.keys(lex.allergens || {})
+      .map(function (k) { return { text: flatten(k), family: lex.allergens[k] }; })
+      .filter(function (v) { return v.text.length > 0; })
+      .sort(function (a, b) { return b.text.length - a.text.length; });
 
-    /* The same matcher, run once per segment. One pass over the list, one
-     * over the warning, and the results kept apart. */
-    function sweep(texte, collected) {
-    var unknown = [];
-    fragments(texte).forEach(function (m) {
-      var n = flatten(m);
-
-      /* 1. An allergen term, whole word or contained in the sentence. */
-      var frappe = null;
-      for (var i = 0; i < termes.length; i++) {
-        var t = termes[i];
-        if (n === t || n.indexOf(t) !== -1) { frappe = t; break; }
-      }
-      if (frappe) {
-        var family = lex.allergens[Object.keys(lex.allergens).find(function (k) {
-          return flatten(k) === frappe;
-        })];
-        if (family && avoided.indexOf(family) !== -1) collected[family] = true;
-        return;
-      }
-
-      /* 2. A term known to be safe — an additive, a vitamin, a spice. */
-      if (surs[n]) return;
-      var sur = Object.keys(surs).find(function (t) {
-        return t.length > 3 && n.indexOf(t) !== -1;
+    /* Every allergen family named in a fragment. Longest term first, each
+     * claiming its own span: "peanut butter" hides "butter", and a second
+     * allergen in the same fragment is still found. */
+    function familiesIn(n) {
+      var taken = [], families = [];
+      vocabulary.forEach(function (v) {
+        var at = n.indexOf(v.text);
+        while (at !== -1) {
+          var end = at + v.text.length;
+          var free = taken.every(function (s) { return end <= s[0] || at >= s[1]; });
+          if (free) { taken.push([at, end]); families.push(v.family); }
+          at = n.indexOf(v.text, at + 1);
+        }
       });
-      if (sur) return;
+      return families;
+    }
 
-      /* 3. The recipe catalogue, for anything the lexicon missed. */
-      var id = index[n];
-      if (!id) {
-        var key = keys.find(function (c) {
-          return c.length > 3 && (n.indexOf(c) !== -1 || (n.length > 3 && c.indexOf(n) !== -1));
+    /* One pass over a segment: fills `collected` with the avoided families
+     * it names and returns the fragments nothing recognised. */
+    function sweep(part, collected) {
+      var unknown = [];
+      fragments(part).forEach(function (fragment) {
+        var n = flatten(fragment);
+
+        /* 1. Allergen terms, all of them. */
+        var families = familiesIn(n);
+        if (families.length) {
+          families.forEach(function (f) {
+            if (avoided.indexOf(f) !== -1) collected[f] = true;
+          });
+          return;
+        }
+
+        /* 2. A term known to be safe: an additive, a vitamin, a spice. */
+        if (safe[n]) return;
+        if (safeTerms.some(function (t) { return t.length > 3 && n.indexOf(t) !== -1; })) return;
+
+        /* 3. The recipe catalogue, for anything the lexicon missed. */
+        var id = index[n];
+        if (!id) {
+          var key = keys.find(function (c) {
+            return c.length > 3 && (n.indexOf(c) !== -1 || (n.length > 3 && c.indexOf(n) !== -1));
+          });
+          id = key ? index[key] : null;
+        }
+        if (!id) { if (n.length > 2) unknown.push(fragment); return; }
+        d.catalogue[id].allergens.forEach(function (a) {
+          if (avoided.indexOf(a) !== -1) collected[a] = true;
         });
-        id = key ? index[key] : null;
-      }
-      if (!id) { if (n.length > 2) unknown.push(m); return; }
-      d.catalogue[id].allergens.forEach(function (a) {
-        if (avoided.indexOf(a) !== -1) collected[a] = true;
       });
-    });
-    return unknown;
+      return unknown;
     }
 
     var found = {}, mayContain = {};
     var unknown = sweep(segments.ingredients, found);
-    /* Unread words inside a factory warning are not counted as unreadable:
-     * the warning is prose, not a list, and flagging its verbs would make
-     * every label uncertain. */
+    /* A warning is prose, not a list: its unread words are not counted. */
     sweep(segments.traces, mayContain);
 
-    var liste = Object.keys(found).map(allergenName);
-    /* A warning about something already IN the product adds nothing: it is
-     * avoided either way, and naming it twice reads as two problems. */
-    var listeTraces = Object.keys(mayContain)
+    var declared = Object.keys(found).map(allergenName);
+    /* An allergen already in the product is not repeated as a warning. */
+    var warned = Object.keys(mayContain)
       .filter(function (a) { return !found[a]; })
       .map(allergenName);
 
-        /* The order of the four states, and why: avoid the allergen is declared
-     * present. */
-    var status, message;
-    /* Nothing to read is not a clean label. An empty or near-empty text used
-     * to answer "safe", which is the worst possible verdict in an allergy
-     * app: a green light on no information. */
-  /* One ingredient is a list: a single clean word is a verdict, not an
-   * unreadable label. */
-    if (fragments(segments.ingredients).length === 0 && !liste.length) {
+    /* Nothing to read is not a clean label. */
+    if (fragments(segments.ingredients).length === 0 && !declared.length) {
       return JSON.stringify({
         status: "unreadable",
         allergensFound: [], mayContain: [], unknownIngredients: [],
         message: "No ingredient list could be read. Read the label on the package."
       });
     }
-    if (liste.length) {
+
+    var status, message;
+    if (declared.length) {
       status = "avoid";
-      message = "Avoid \u2014 the label declares: " + joinEn(liste) + ".";
+      message = "Avoid \u2014 the label declares: " + joinEn(declared) + ".";
     } else if (unknown.length) {
       status = "uncertain";
       message = "Nothing avoided was recognised, but some ingredients were " +
                 "not identified. Read the label.";
-    } else if (listeTraces.length) {
+    } else if (warned.length) {
       status = "caution";
-      message = "May contain " + joinEn(listeTraces) +
+      message = "May contain " + joinEn(warned) +
                 ". The ingredient list itself is clear.";
     } else {
       status = "safe";
       message = "No avoided allergen found in the ingredient list.";
     }
-    if (listeTraces.length && status !== "caution") {
-      message += " The label also warns it may contain " +
-                 joinEn(listeTraces) + ".";
+    if (warned.length && status !== "caution") {
+      message += " The label also warns it may contain " + joinEn(warned) + ".";
     }
     return JSON.stringify({
       status: status,
-      allergensFound: liste,
-      mayContain: listeTraces,
+      allergensFound: declared,
+      mayContain: warned,
       unknownIngredients: unknown.slice(0, 6),
       message: message
     });
@@ -240,48 +252,38 @@ var PONT = (function () {
         allergens: d.base.allergens.length });
     },
 
-    /* Adapts a recipe to a profile. JSON in, JSON out. */
+    /* Adapts one recipe to a profile. */
     adapt: function (jsonRecipe, jsonProfile) {
       var d = required();
-      var recipe = JSON.parse(jsonRecipe);
-      var profile = JSON.parse(jsonProfile);
-      var res = Engine.adapterRecette(recipe,
-        { allergens: profile.allergens || [], ageMois: profile.ageMois },
+      var res = Engine.adapterRecette(JSON.parse(jsonRecipe), engineProfile(jsonProfile),
         { catalogue: d.catalogue, substitutions: d.substitutions, base: d.base });
       return JSON.stringify(res);
     },
 
-    /* Adapte tout un corpus d'un coup : un seul aller-retour au lieu de 30. */
+    /* Adapts a whole list in one round trip. */
     adaptBatch: function (jsonRecipes, jsonProfile) {
       var d = required();
-      var recipes = JSON.parse(jsonRecipes);
-      var profile = JSON.parse(jsonProfile);
-      var opts = { allergens: profile.allergens || [], ageMois: profile.ageMois };
+      var profile = engineProfile(jsonProfile);
       var tables = { catalogue: d.catalogue, substitutions: d.substitutions, base: d.base };
-      var out = recipes.map(function (r) { return Engine.adapterRecette(r, opts, tables); });
+      var out = JSON.parse(jsonRecipes).map(function (r) {
+        return Engine.adapterRecette(r, profile, tables);
+      });
       return JSON.stringify(out);
     },
 
-        /* The week's shopping list, aggregated here so Swift only displays it. In
-     * this file the engine is `Engine` and the tables come from `required()`. */
+    /* The week's shopping list, aggregated here so Swift only displays it. */
     shoppingList: function (jsonRecipes, jsonProfile) {
-      var recettes = JSON.parse(jsonRecipes);
-      var profil = JSON.parse(jsonProfile);
-      return JSON.stringify(Engine.listeEpicerie(recettes, {
-        allergens: profil.allergens || [],
-        ageMois: profil.ageMonths
-      }, required()));
+      return JSON.stringify(Engine.listeEpicerie(
+        JSON.parse(jsonRecipes), engineProfile(jsonProfile), required()));
     },
 
     /* Texture stage for a given age. */
-
-    stage: function (ageMois) {
-      return JSON.stringify(Engine.stadePour(ageMois, required().base));
+    stage: function (ageMonths) {
+      return JSON.stringify(Engine.stadePour(ageMonths, required().base));
     },
 
-        /* Reads a product label: declared as a function here rather than pointed
-     * at the one above, because check-decoding.js reads this file as text to
-     * compare the names against the Swift calls. */
+    /* Declared as a function, not an alias: check-decoding.js reads this
+     * file as text to compare the names with the Swift calls. */
     evaluateLabel: function (text, jsonAvoided) {
       return evaluateLabel(text, jsonAvoided);
     }
