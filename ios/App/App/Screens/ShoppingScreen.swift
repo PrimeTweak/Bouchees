@@ -253,7 +253,7 @@ struct ShoppingScreen: View {
     /// Whether an aisle shows its rows: a hand-set answer wins, in both
     /// directions — that is what makes a finished aisle re-openable.
     private func isOpen(_ group: (aisle: String, items: [ShoppingItem])) -> Bool {
-        if let choix = aisleOpened[group.aisle] { return choix }
+        if let chosen = aisleOpened[group.aisle] { return chosen }
         return !group.items.allSatisfy { checked.contains($0.id) }
     }
 
@@ -334,7 +334,7 @@ private struct ShoppingRow: View {
                             Text(String(format: String(localized: "replaces %@"), replaces))
                                 .scaledFont(Type.micro, weight: .semibold)
                         }
-                        .foregroundStyle(Tone.swap)
+                        .foregroundStyle(Tone.swapInk)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 3)
                         .background(Tone.swap.opacity(0.10), in: Capsule())
@@ -369,7 +369,7 @@ private struct ShoppingRow: View {
                 .strokeBorder(done ? .clear : Tone.text2, lineWidth: 1.8)
             if done {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Tone.yes)
+                    .fill(Tone.yesFill)
                 Image(systemName: "checkmark")
                     .scaledFont(Type.label, weight: .bold)
                     .foregroundStyle(.white)

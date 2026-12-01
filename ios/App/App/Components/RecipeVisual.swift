@@ -10,24 +10,19 @@ struct RecipeVisual: View {
     /// Off in the hero, where the drawing sits on its own field.
     var drawingBackground = true
 
-    /// Whether the origin warning is spelled out: true only on the recipe
-    /// page, where the photo runs 430pt and the parent is about to cook from
-    /// it.
-
     /// True in a list row, where the 480px twin is enough.
     var compact = false
 
     @State private var photo: UIImage?
-    @State private var echec = false
+    @State private var failed = false
 
     /* The rule existed for a real reason — the photo is of the ORIGINAL dish,
      * and showing a milk-and-egg muffin on a page whose whole point is that
      * both were replaced would be a lie in the place it matters most. */
-    private var photoPertinente: Bool {
-        recipe.image != nil && !echec
+    private var showsPhoto: Bool {
+        recipe.image != nil && !failed
     }
 
-    /// True when the picture is of the dish BEFORE the swaps.
     /// What the load depends on: the file, or the id when there is none.
     private var photoKey: String {
         if let t = recipe.thumb { return t }
@@ -37,7 +32,7 @@ struct RecipeVisual: View {
 
     var body: some View {
         ZStack {
-            if let photo, photoPertinente {
+            if let photo, showsPhoto {
                 Image(uiImage: photo)
                     .resizable()
                     .scaledToFill()
@@ -59,16 +54,16 @@ struct RecipeVisual: View {
     private func load() async {
         /* No `photo == nil` guard: the task runs again when the file name
          * changes, and the old picture has to give way to the new one. */
-        guard photoPertinente, let full = recipe.image else { return }
-        echec = false
+        guard showsPhoto, let full = recipe.image else { return }
+        failed = false
         /* Under 160pt the list only needs the 480px twin; 3 MB for a 60pt
          * thumbnail is what made the first sync cost 45 MB on cellular. */
         let file = (compact && recipe.thumb != nil) ? recipe.thumb! : full
-        if let img = await PhotoCache.partage.image(file) {
+        if let img = await PhotoCache.shared.image(file) {
             photo = img
         } else {
             // No photo available: the drawing stands in, and that is correct.
-            echec = true
+            failed = true
         }
     }
 }
@@ -76,12 +71,12 @@ struct RecipeVisual: View {
 /// Disk cache for photos. They come from the server, never the bundle:
 /// batches rotate weekly and embedding images would grow the app for nothing.
 actor PhotoCache {
-    static let partage = PhotoCache()
+    static let shared = PhotoCache()
 
     private let fm = FileManager.default
-    /* Nscache, not a dictionary: nSCache hands memory back under pressure,
+    /* NSCache, not a dictionary: NSCache hands memory back under pressure,
      * which is the whole reason it exists. */
-    private let enMemoire: NSCache<NSString, UIImage> = {
+    private let inMemory: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
         c.countLimit = 24
         c.totalCostLimit = 80 * 1024 * 1024
@@ -97,19 +92,19 @@ actor PhotoCache {
         return d
     }
 
-    private func cheminLocal(_ file: String) -> URL {
-        // A file name may carry a sub-folder; flattened so the cache stays
-        // never write outside the cache folder.
-        let sur = file.replacingOccurrences(of: "/", with: "_")
-        return folder.appendingPathComponent(sur)
+    private func localPath(_ file: String) -> URL {
+        // A file name may carry a sub-folder; flattened so nothing is
+        // written outside the cache folder.
+        let flat = file.replacingOccurrences(of: "/", with: "_")
+        return folder.appendingPathComponent(flat)
     }
 
     func image(_ file: String) async -> UIImage? {
-        if let existing = enMemoire.object(forKey: file as NSString) { return existing }
+        if let existing = inMemory.object(forKey: file as NSString) { return existing }
 
-        let local = cheminLocal(file)
+        let local = localPath(file)
         if let d = try? Data(contentsOf: local), let img = UIImage(data: d) {
-            enMemoire.setObject(img, forKey: file as NSString,
+            inMemory.setObject(img, forKey: file as NSString,
                                 cost: d.count)
             return img
         }
@@ -122,21 +117,21 @@ actor PhotoCache {
               let img = UIImage(data: data) else { return nil }
 
         try? data.write(to: local, options: .atomic)
-        enMemoire.setObject(img, forKey: file as NSString, cost: data.count)
+        inMemory.setObject(img, forKey: file as NSString, cost: data.count)
         return img
     }
 
     /// Batches rotate: photos from weeks that left the window no longer need
     /// to take up disk space.
-    func nettoyer(garder fichiers: Set<String>) {
-        let gardes = Set(fichiers.map { $0.replacingOccurrences(of: "/", with: "_") })
+    func prune(keeping files: Set<String>) {
+        let kept = Set(files.map { $0.replacingOccurrences(of: "/", with: "_") })
         guard let items = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
-        for f in items where !gardes.contains(f.lastPathComponent) {
+        for f in items where !kept.contains(f.lastPathComponent) {
             try? fm.removeItem(at: f)
         }
         /* Emptying it is correct here: this runs when batches rotate, and
          * whatever is still needed is one disk read away. */
-        enMemoire.removeAllObjects()
+        inMemory.removeAllObjects()
     }
 }
 
@@ -149,16 +144,20 @@ struct StarRating: View {
     var size: CGFloat = 26
     let onChange: (Int?) -> Void
 
+    /* Each star owns its column, edge to edge, and 44 points of height: the
+     * columns are as wide as the old star plus its gap, so nothing moves. */
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 0) {
             ForEach(1...5, id: \.self) { i in
                 Button {
                     onChange(note == i ? nil : i)
                 } label: {
                     Image(systemName: (note ?? 0) >= i ? "star.fill" : "star")
                         .scaledFont(size)
-                        .foregroundStyle((note ?? 0) >= i ? Tone.swap : Color.secondary.opacity(0.4))
+                        .foregroundStyle((note ?? 0) >= i ? Tone.swap : Tone.text3)
                         .contentTransition(.symbolEffect(.replace))
+                        .frame(width: size + 6)
+                        .tapArea(size, .vertical)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(i) star\(i > 1 ? "s" : "")")
@@ -178,16 +177,17 @@ struct RatingBadge: View {
 
     var body: some View {
         if votes > 0, let m = average {
+            let shown = m.formatted(.number.precision(.fractionLength(1)))
             HStack(spacing: 3) {
                 Image(systemName: "star.fill").scaledFont(compact ? Type.micro : Type.label)
-                Text(String(format: "%.1f", m).replacingOccurrences(of: ".", with: ","))
-                    .font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
+                Text(shown)
+                    .scaledFont(compact ? Type.micro : Type.caption, weight: .semibold)
                 if !compact {
-                    Text("(\(votes))").font(.caption2).foregroundStyle(.tertiary)
+                    Text("(\(votes))").scaledFont(Type.micro).foregroundStyle(Tone.text3)
                 }
             }
             .foregroundStyle(Tone.swap)
-            .accessibilityLabel("Rated \(String(format: "%.1f", m)) out of 5 by \(votes) \(votes > 1 ? "people" : "person")")
+            .accessibilityLabel("Rated \(shown) out of 5 by \(votes) \(votes > 1 ? "people" : "person")")
         }
     }
 }

@@ -1,6 +1,6 @@
-/* Localizable.strings — français
+/* Localizable.strings — French
  *
- * Les clés sont en anglais, la langue de base du code.
+ * The keys are English, the base language of the code.
  */
 
 "Recipes" = "Recettes";
@@ -172,7 +172,6 @@
 "Save this recipe" = "Enregistrer dans les favoris";
 "A saved recipe stays available even after its week." = "Une recette enregistrée reste accessible même après sa semaine.";
 "Sign in from Family to rate — without an account, one person could vote a hundred times." = "Connectez-vous dans Famille pour noter — sans compte, une même personne pourrait voter cent fois.";
-"Sign in from Family to rate — without an account, one person could vote a hundred times." = "Connectez-vous dans Famille pour noter une recette.";
 "The rating couldn’t be saved. Try again later." = "La note n’a pas pu être enregistrée. Réessayez plus tard.";
 "Not rated yet" = "Pas encore noté";
 
@@ -201,7 +200,6 @@
 "adapted" = "adaptées";
 "blocked" = "bloquées";
 "%lld recipes as is, %lld adapted, %lld blocked" = "%lld recettes telles quelles, %lld adaptées, %lld bloquées";
-"units" = "unités";
 "Unexpected purchase result." = "Résultat d’achat inattendu.";
 "%lld star" = "%lld étoile";
 "Rated %lld out of 5" = "Noté %lld sur 5";
@@ -270,7 +268,6 @@
 "Try another filter." = "Essayez un autre filtre.";
 "Good for %@" = "Bon pour %@";
 "Not for %@" = "Pas pour %@";
-"I am not sure" = "Je ne suis pas sûr";
 "contains %@" = "contient %@";
 "This product" = "Ce produit";
 "Something on the label was not recognised. Check the package." = "Un élément de l’étiquette n’a pas été reconnu. Vérifiez l’emballage.";
@@ -442,8 +439,7 @@
 "Who am I cooking for?" = "Pour qui je cuisine ?";
 "The first recipes, the adaptation engine, and the product scanner. We never sell the answer to \"can my child eat this\"." = "Les premières recettes, le moteur d'adaptation et le lecteur de produits. Nous ne vendons jamais la réponse à « mon enfant peut-il manger ça ».";
 "Offline" = "Hors ligne";
-"Notice" = "Avis";
-"With what's on your list" = "Avec ce qui est sur ta liste";
+"With what's on your list" = "Avec ce qui est sur votre liste";
 "A meal and a snack every day, adapted to %@" = "Un repas et une collation par jour, adaptés à %@";
 "Check the pantry" = "Vérifier le garde-manger";
 "About & notices" = "À propos et mentions";
@@ -464,7 +460,7 @@
 "%lld swaps made" = "%lld substitutions faites";
 "%lld swap made" = "%lld substitution faite";
 "Nothing to read" = "Rien à lire";
-"No ingredient list came back for this product. Read the label on the package." = "Aucune liste d'ingrédients n'est revenue pour ce produit. Lis l'étiquette sur l'emballage.";
+"No ingredient list came back for this product. Read the label on the package." = "Aucune liste d'ingrédients n'est revenue pour ce produit. Lisez l'étiquette sur l'emballage.";
 "7 days free, then %@/%@" = "7 jours gratuits, puis %@/%@";
 "day" = "jour";
 "week" = "semaine";
@@ -479,9 +475,9 @@
 "Plan %@'s week" = "Planifier la semaine de %@";
 "%@'s week is ready." = "La semaine de %@ est prête.";
 "Fourteen recipes, one meal and one snack a day — every one of them safe for %@, already adapted." = "Quatorze recettes, un repas et une collation par jour — toutes sûres pour %@, déjà adaptées.";
-"Your child" = "Ton enfant";
-"Your week" = "Ta semaine";
-"Planned for you. Swap any two dishes." = "Planifiée pour toi. Échange deux plats à ta guise.";
+"Your child" = "Votre enfant";
+"Your week" = "Votre semaine";
+"Planned for you. Swap any two dishes." = "Planifiée pour vous. Échangez deux plats à votre guise.";
 "The scanner" = "Le scanner";
 "A barcode at the store: yes or no, no signal needed." = "Un code-barres au magasin : oui ou non, sans réseau.";
 "The list" = "L'épicerie";
@@ -490,7 +486,7 @@
 "One step at a time, one hand free." = "Une étape à la fois, une main libre.";
 "What the scanner reads" = "Ce que le scanner lit";
 "**The printed ingredient list.** It finds the allergens %@ avoids, under every name they hide behind — casein, whey, albumin." = "**La liste d'ingrédients imprimée.** Il trouve les allergènes que %@ évite, sous tous les noms qui les cachent — caséine, lactosérum, albumine.";
-"**What it cannot see:** cross-contamination. A \"may contain\" line is shown to you, not decided for you. That call is yours." = "**Ce qu'il ne voit pas :** la contamination croisée. Une mention « peut contenir » t'est montrée, pas décidée à ta place. Ce choix est le tien.";
+"**What it cannot see:** cross-contamination. A \"may contain\" line is shown to you, not decided for you. That call is yours." = "**Ce qu'il ne voit pas :** la contamination croisée. Une mention « peut contenir » vous est montrée, pas décidée à votre place. Ce choix est le vôtre.";
 "Got it" = "Compris";
 "The demo" = "La démo";
 "Replay the demo" = "Revoir la démo";
@@ -512,32 +508,60 @@
 "Remove this child" = "Retirer cet enfant";
 "The week and the shopping list will be rebuilt for the children who remain." = "La semaine et la liste d'épicerie seront refaites pour les enfants qui restent.";
 "months" = "mois";
-"Tap one — the recipe adapts." = "Touche un allergène — la recette s'adapte.";
+"Tap one — the recipe adapts." = "Touchez un allergène — la recette s'adapte.";
 "original" = "originale";
 "The photo shows the dish before the swaps." = "La photo montre le plat avant les échanges.";
-"2 of %lld" = "2 sur %lld";
 "This week and last week" = "Cette semaine et la semaine passée";
 "Fourteen new ones every Monday, and the week before stays open" = "Quatorze nouvelles chaque lundi, et la semaine d'avant reste ouverte";
-"Everything you save stays yours" = "Tout ce que tu enregistres te reste";
+"Everything you save stays yours" = "Tout ce que vous enregistrez vous reste";
 "Bookmark a recipe and it stays on this device" = "Marque une recette et elle reste sur cet appareil";
 "The fifteen best for this age" = "Les quinze meilleures pour cet âge";
 "Ranked by the parents who cooked them — it moves as they rate" = "Classées par les parents qui les ont cuisinées — ça bouge selon leurs notes";
-"Choose an age" = "Choisis un âge";
+"Choose an age" = "Choisissez un âge";
 "Exact age" = "Âge exact";
 "Restore" = "Restaurer";
 "7 days free, then a monthly subscription." = "7 jours gratuits, puis un abonnement mensuel.";
-"Renews automatically. Cancel any time in your Apple account, at least 24 hours before the period ends." = "Renouvellement automatique. Annule quand tu veux dans ton compte Apple, au moins 24 heures avant la fin de la période.";
+"Renews automatically. Cancel any time in your Apple account, at least 24 hours before the period ends." = "Renouvellement automatique. Annulez quand vous voulez dans votre compte Apple, au moins 24 heures avant la fin de la période.";
 "The engine and the scanner are free, with or without a subscription." = "Le moteur et le lecteur d'étiquettes sont gratuits, avec ou sans abonnement.";
 "With a subscription" = "Avec un abonnement";
 "Fourteen new recipes every Monday" = "Quatorze nouvelles recettes chaque lundi";
-"Last week stays open, and everything you save stays yours — all adapted to %@" = "La semaine passée reste ouverte, et tout ce que tu enregistres te reste — adapté à %@";
+"Last week stays open, and everything you save stays yours — all adapted to %@" = "La semaine passée reste ouverte, et tout ce que vous enregistrez vous reste — adapté à %@";
 "The engine and the scanner stay free." = "Le moteur et le lecteur restent gratuits.";
 "Start %@'s week" = "Commencer la semaine de %@";
 "Fourteen recipes — a meal and a snack each day, every one adapted to %@." = "Quatorze recettes — un repas et une collation chaque jour, toutes adaptées à %@.";
 "new every Monday" = "nouvelles chaque lundi";
 "A meal and a snack every day" = "Un repas et une collation chaque jour";
 "Last week stays open" = "La semaine passée reste ouverte";
-"The fifteen best for your child's age" = "Les quinze meilleures pour l'âge de ton enfant";
-"Fourteen new recipes every Monday, adapted to your children." = "Quatorze nouvelles recettes chaque lundi, adaptées à tes enfants.";
+"The fifteen best for your child's age" = "Les quinze meilleures pour l'âge de votre enfant";
+"Fourteen new recipes every Monday, adapted to your children." = "Quatorze nouvelles recettes chaque lundi, adaptées à vos enfants.";
 "Fourteen new recipes are open this week." = "Quatorze nouvelles recettes sont ouvertes cette semaine.";
 "Fourteen new recipes for %@ this week." = "Quatorze nouvelles recettes pour %@ cette semaine.";
+"Smooth purées, soft sticks they can hold" = "Purées lisses, bâtonnets tendres à tenir";
+"Coarsely mashed, small soft pieces" = "Écrasé grossièrement, petits morceaux tendres";
+"Most textures — still quarter the grapes" = "La plupart des textures — raisins encore coupés en quatre";
+"3 years" = "3 ans";
+"Nearly everything, cut small" = "Presque tout, coupé petit";
+"A week cooked\nfor %@." = "Une semaine cuisinée\npour %@.";
+"Every Monday, fourteen recipes — a meal and a snack for each day, adapted to %@'s age and allergies." = "Chaque lundi, quatorze recettes — un repas et une collation par jour, adaptées à l’âge et aux allergies de %@.";
+"Check the label" = "Vérifiez l’étiquette";
+"Tap to read" = "À lire";
+"This recipe has moved on" = "Cette recette n’est plus là";
+"It is no longer in this week's recipes. The ones planned for this week are on the Recipes tab." = "Elle ne fait plus partie des recettes de la semaine. Celles prévues cette semaine sont dans l’onglet Recettes.";
+"Pause timer" = "Mettre la minuterie en pause";
+"Start timer" = "Lancer la minuterie";
+"Rank %lld. %@." = "Rang %lld. %@.";
+"This batch needs a subscription." = "Ce lot demande un abonnement.";
+"Mon" = "Lun";
+"Tue" = "Mar";
+"Wed" = "Mer";
+"Thu" = "Jeu";
+"Fri" = "Ven";
+"Sat" = "Sam";
+"Sun" = "Dim";
+"Monday" = "Lundi";
+"Tuesday" = "Mardi";
+"Wednesday" = "Mercredi";
+"Thursday" = "Jeudi";
+"Friday" = "Vendredi";
+"Saturday" = "Samedi";
+"Sunday" = "Dimanche";

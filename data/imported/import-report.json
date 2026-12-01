@@ -1,8 +1,8 @@
 [
   {
-    "cle": "mealdb-demo:52831",
+    "key": "mealdb-demo:52831",
     "name": "Thai Green Curry",
-    "reason": "lines non reconnues",
+    "reason": "lines not recognised",
     "detail": [
       "2 tbsp Green Curry Paste",
       "1 Aubergine",
@@ -10,20 +10,20 @@
     ]
   },
   {
-    "cle": "mealdb-demo:52928",
+    "key": "mealdb-demo:52928",
     "name": "Birthday Cake Pops",
-    "reason": "lines non reconnues",
+    "reason": "lines not recognised",
     "detail": [
       "200 g Candy Melts",
       "300 g Sponge Cake"
     ]
   },
   {
-    "cle": "spoonacular-demo:104",
+    "key": "spoonacular-demo:104",
     "name": "Apple Cinnamon Baked Oatmeal",
-    "reason": "curation manquante",
+    "reason": "curation missing",
     "detail": [
-      "Tous les ingrédients sont reconnus, mais aucune entrée de curation (âge minimal, rôles, étapes FR)."
+      "Every ingredient is recognised, but there is no curation entry (minimum age, roles, steps)."
     ]
   }
 ]

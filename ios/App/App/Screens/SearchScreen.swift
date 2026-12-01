@@ -66,18 +66,18 @@ struct SearchScreen: View {
 
     @ViewBuilder
     private var zeroState: some View {
-        ForEach(groups, id: \.heading) { groupe in
+        ForEach(groups, id: \.heading) { group in
             HStack(alignment: .firstTextBaseline) {
-                Text(groupe.heading).eyebrow()
+                Text(group.heading).eyebrow()
                 Spacer(minLength: 0)
-                Text("\(groupe.dishes.count)")
+                Text("\(group.dishes.count)")
                     .scaledFont(Type.micro)
                     .foregroundStyle(Tone.text3)
             }
             .padding(.horizontal, Layout.gutter)
             .padding(.top, 18)
 
-            ForEach(groupe.dishes, id: \.recipe.id) { pair in
+            ForEach(group.dishes, id: \.recipe.id) { pair in
                 Button { navigate(.recipe(pair.recipe.id)) } label: {
                     RecipeRow(recipe: pair.recipe, result: pair.result)
                 }
@@ -97,9 +97,9 @@ struct SearchScreen: View {
         /* Only what the subscription gives: this week, the week before, what
          * is saved, and the top fifteen. Searching the whole pool would let
          * a name advertise a recipe the account cannot open. */
-        let portee = Set(app.searchScope.map(\.id))
+        let scope = Set(app.searchScope.map(\.id))
         return app.recipes.filter { r in
-            portee.contains(r.id) &&
+            scope.contains(r.id) &&
             r.hasBody && (r.name.lowercased().contains(q)
                 || r.ingredients.contains { $0.id.lowercased().contains(q) })
         }

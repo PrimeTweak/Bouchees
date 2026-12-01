@@ -9,7 +9,7 @@ struct AllergenGlyph: View {
 
     var body: some View {
         Canvas { context, _ in
-            let path = Self.path(identifier, dans: CGSize(width: size, height: size))
+            let path = Self.path(identifier, in: CGSize(width: size, height: size))
             context.stroke(path, with: .color(.primary),
                             style: StrokeStyle(lineWidth: size * 0.075,
                                                lineCap: .round, lineJoin: .round))
@@ -19,7 +19,7 @@ struct AllergenGlyph: View {
     }
 
     /// Paths drawn inside a 20x20 square, then scaled.
-    static func path(_ id: String, dans size: CGSize) -> Path {
+    static func path(_ id: String, in size: CGSize) -> Path {
         var p = Path()
         let e = min(size.width, size.height) / 20
 

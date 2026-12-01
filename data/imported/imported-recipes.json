@@ -61,7 +61,7 @@
       "externalId": "creamy-shrimp-and-pea-risotto",
       "url": null,
       "license": "démonstration — contenu original de l'équipe, stockage permis",
-      "confidence": "à revoir (correspondances partielles)"
+      "confidence": "to review (partial matches)"
     }
   },
   {
@@ -115,7 +115,7 @@
       "externalId": "soft-apricot-granola",
       "url": null,
       "license": "démonstration — contenu original de l'équipe, stockage permis",
-      "confidence": "exacte"
+      "confidence": "exact"
     }
   },
   {
@@ -164,7 +164,7 @@
       "externalId": "mild-chicken-quesadillas",
       "url": null,
       "license": "démonstration — contenu original de l'équipe, stockage permis",
-      "confidence": "exacte"
+      "confidence": "exact"
     }
   },
   {
@@ -223,7 +223,7 @@
       "externalId": "tomato-alphabet-soup",
       "url": null,
       "license": "démonstration — contenu original de l'équipe, stockage permis",
-      "confidence": "à revoir (correspondances partielles)"
+      "confidence": "to review (partial matches)"
     }
   },
   {
@@ -282,7 +282,7 @@
       "externalId": "crispy-tofu-with-sweet-maple-sauce",
       "url": null,
       "license": "démonstration — contenu original de l'équipe, stockage permis",
-      "confidence": "exacte"
+      "confidence": "exact"
     }
   },
   {
@@ -348,7 +348,7 @@
       "externalId": "carrot-and-maple-muffins",
       "url": null,
       "license": "démonstration — contenu original de l'équipe, stockage permis",
-      "confidence": "exacte"
+      "confidence": "exact"
     }
   },
   {
@@ -408,7 +408,7 @@
       "externalId": "52850",
       "url": "https://exemple.test/chicken-couscous",
       "license": "original — written by the team as a demonstration of the adapter; not third-party data",
-      "confidence": "exacte"
+      "confidence": "exact"
     }
   },
   {
@@ -463,7 +463,7 @@
       "externalId": "101",
       "url": "https://exemple.test/creamy-salmon-pasta",
       "license": "original — written by the team as a demonstration of the adapter; not third-party data",
-      "confidence": "exacte"
+      "confidence": "exact"
     }
   },
   {
@@ -522,7 +522,7 @@
       "externalId": "102",
       "url": "https://exemple.test/banana-oat-pancakes",
       "license": "original — written by the team as a demonstration of the adapter; not third-party data",
-      "confidence": "à revoir (correspondances partielles)"
+      "confidence": "to review (partial matches)"
     }
   },
   {
@@ -581,7 +581,7 @@
       "externalId": "103",
       "url": "https://exemple.test/veggie-fried-rice",
       "license": "original — written by the team as a demonstration of the adapter; not third-party data",
-      "confidence": "exacte"
+      "confidence": "exact"
     }
   }
 ]

@@ -33,7 +33,7 @@ final class SavedRecipes {
         recipes = r
     }
 
-    private func sauver() {
+    private func persist() {
         guard let d = try? JSONEncoder().encode(recipes) else { return }
         try? d.write(to: file, options: .atomic)
     }
@@ -48,16 +48,16 @@ final class SavedRecipes {
         } else {
             recipes.append(recipe)
         }
-        sauver()
+        persist()
     }
 
     func remove(_ id: String) {
         recipes.removeAll { $0.id == id }
-        sauver()
+        persist()
     }
 }
 
-// MARK: - Bouton favori
+// MARK: - Save button
 
 struct SaveButton: View {
     let recipe: Recipe
@@ -71,14 +71,14 @@ struct SaveButton: View {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         } label: {
             Image(systemName: isOn ? "bookmark.fill" : "bookmark")
-                .foregroundStyle(isOn ? Tone.brand : Color.secondary)
+                .foregroundStyle(isOn ? Tone.brand : Tone.text)
         }
         .accessibilityLabel(isOn ? "Remove from saved" : "Save this recipe")
         .accessibilityHint("A saved recipe stays available even after its week.")
     }
 }
 
-// MARK: - Onglet Meilleures
+// MARK: - Top rated
 
 struct TopRatedScreen: View {
     @Environment(AppState.self) private var app
@@ -90,12 +90,12 @@ struct TopRatedScreen: View {
             VStack(alignment: .leading, spacing: 20) {
                 ranking
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, Layout.gutter)
             .padding(.bottom, 32)
         }
         .background(Tone.canvas.ignoresSafeArea())
         .navigationTitle("Top rated")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .refreshable { await app.loadTopRated() }
         .task { await app.loadTopRated() }
     }
@@ -109,8 +109,9 @@ struct TopRatedScreen: View {
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Recipes rated by at least \(app.ratingThreshold) people. They stay available once their week has passed.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .scaledFont(Type.secondary)
+                    .foregroundStyle(Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 ForEach(Array(app.topRated.enumerated()), id: \.element.id) { rank, recipe in
                     if let res = app.resultFor(recipe) {
@@ -137,7 +138,7 @@ struct RankRow: View {
         switch rank {
         case 1: return Tone.swap
         case 2, 3: return Tone.brand
-        default: return .secondary
+        default: return Tone.text3
         }
     }
 
@@ -154,23 +155,28 @@ struct RankRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(recipe.name).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Text(recipe.name)
+                    .scaledFont(Type.body, weight: .semibold)
+                    .foregroundStyle(Tone.text)
+                    .lineLimit(2)
                 HStack(spacing: 8) {
                     RatingBadge(votes: recipe.votes ?? 0, average: recipe.average)
                     Text(Verdict.token(result))
-                        .font(.caption2)
-                        .foregroundStyle(result.status.color)
+                        .scaledFont(Type.note, weight: .semibold)
+                        .foregroundStyle(result.status.tone)
                 }
             }
 
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right")
+                .scaledFont(Type.caption, weight: .semibold)
+                .foregroundStyle(Tone.text3)
         }
         .padding(11)
         .background(Tone.surface,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Rang \(rank). \(recipe.name).")
+        .accessibilityLabel("Rank \(rank). \(recipe.name).")
     }
 }
 
@@ -189,10 +195,10 @@ struct RatingBlock: View {
                 .eyebrow()
 
             HStack {
-                StarRating(note: summary?.myRating) { nouvelle in
+                StarRating(note: summary?.myRating) { rating in
                     Task {
                         isWorking = true
-                        await app.rate(recipe.id, note: nouvelle)
+                        await app.rate(recipe.id, note: rating)
                         isWorking = false
                     }
                 }
@@ -207,13 +213,14 @@ struct RatingBlock: View {
                 /* Only once something was rated: before that it explains a
                  * send that has not happened. */
                 Text("Kept on this phone. It joins the shared ranking once you sign in with Apple, in the App Store version.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .scaledFont(Type.caption)
+                    .foregroundStyle(Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if let a = summary, a.votes > 0, a.votes < app.ratingThreshold {
                 Text(String(format: String(localized: "%lld more ratings and this recipe can enter the ranking."),
                             app.ratingThreshold - a.votes))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .scaledFont(Type.caption)
+                    .foregroundStyle(Tone.text2)
             }
         }
         .padding(17)

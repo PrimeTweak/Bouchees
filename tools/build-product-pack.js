@@ -12,7 +12,7 @@ const outDir = path.join(root, "pack");
 /* Open Food Facts asks every caller to identify itself. The same courtesy
  * applies to a bulk download. */
 const UA = process.env.OFF_USER_AGENT ||
-           "Bouchees/1.0 (https://bouchees.onrender.com)";
+           "Bouchees/1.0 (https://bouchees-production.up.railway.app)";
 
 /* ------------------------------------------------------------------ barcode */
 
@@ -20,10 +20,10 @@ const UA = process.env.OFF_USER_AGENT ||
  * A North American UPC-A is an EAN-13 with a leading zero; both are stored
  * pointing at the same record, and the scanner can hand over either. */
 function normalise(code) {
-  const chiffres = String(code || "").replace(/[^0-9]/g, "");
-  if (chiffres.length < 8 || chiffres.length > 14) return null;
+  const digits = String(code || "").replace(/[^0-9]/g, "");
+  if (digits.length < 8 || digits.length > 14) return null;
   /* Strip leading zeros down to 13, the form Open Food Facts indexes. */
-  let n = chiffres;
+  let n = digits;
   while (n.length > 13 && n[0] === "0") n = n.slice(1);
   if (n.length === 12) n = "0" + n;
   return n;
@@ -34,24 +34,24 @@ function normalise(code) {
 /* USDA ships CSV with quoted fields that contain commas and doubled quotes.
  * A split on "," loses half the ingredient statements, which are exactly the
  * field this pack exists for. */
-function parseCSVLine(ligne) {
+function parseCSVLine(line) {
   const out = [];
-  let champ = "";
-  let dansGuillemets = false;
-  for (let i = 0; i < ligne.length; i++) {
-    const c = ligne[i];
-    if (dansGuillemets) {
+  let field = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (inQuotes) {
       if (c === '"') {
-        if (ligne[i + 1] === '"') { champ += '"'; i++; }
-        else dansGuillemets = false;
-      } else champ += c;
+        if (line[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += c;
     } else if (c === '"') {
-      dansGuillemets = true;
+      inQuotes = true;
     } else if (c === ",") {
-      out.push(champ); champ = "";
-    } else champ += c;
+      out.push(field); field = "";
+    } else field += c;
   }
-  out.push(champ);
+  out.push(field);
   return out;
 }
 
@@ -59,191 +59,191 @@ function parseCSVLine(ligne) {
 
 /* The December 2025 file holds 1,994,523 rows for 439,936 barcodes — four and
  * a half labels each. */
-async function versionsRecentes(file) {
-  const flux = readline.createInterface({
+async function newestVersions(file) {
+  const reader = readline.createInterface({
     input: fs.createReadStream(file),
     crlfDelay: Infinity
   });
 
-  let entetes = null, col = null, cleUtilisee = null;
-  const meilleur = new Map();
+  let headers = null, col = null, keyUsed = null;
+  const best = new Map();
 
-  for await (const ligne of flux) {
-    if (!ligne.trim()) continue;
-    if (!entetes) {
-      entetes = enTetes(ligne);
-      col = colonnes(entetes);
-      cleUtilisee = col.versionNom;
+  for await (const line of reader) {
+    if (!line.trim()) continue;
+    if (!headers) {
+      headers = readHeaders(line);
+      col = columns(headers);
+      keyUsed = col.versionName;
       continue;
     }
-    const champs = parseCSVLine(ligne);
-    const code = normalise(champs[col.code]);
+    const fields = parseCSVLine(line);
+    const code = normalise(fields[col.code]);
     if (!code) continue;
 
-    const version = cleVersion(champs, col);
-    const vu = meilleur.get(code);
-    if (vu === undefined || version > vu) meilleur.set(code, version);
+    const version = versionKey(fields, col);
+    const seenVersion = best.get(code);
+    if (seenVersion === undefined || version > seenVersion) best.set(code, version);
   }
 
-  return { meilleur: meilleur, cle: cleUtilisee };
+  return { best: best, key: keyUsed };
 }
 
 /* The version key, in order of preference: `modified_date` is what USDA moves
  * when a label changes; `available_date` is when the row appeared; `fdc_id`
  * rises with every insertion and is the last resort. */
-function cleVersion(champs, col) {
-  if (col.modifie >= 0) {
-    const d = (champs[col.modifie] || "").trim();
+function versionKey(fields, col) {
+  if (col.modified >= 0) {
+    const d = (fields[col.modified] || "").trim();
     if (d) return d;
   }
-  if (col.dispo >= 0) {
-    const d = (champs[col.dispo] || "").trim();
+  if (col.available >= 0) {
+    const d = (fields[col.available] || "").trim();
     if (d) return d;
   }
-  return String(champs[col.id] || "").padStart(12, "0");
+  return String(fields[col.id] || "").padStart(12, "0");
 }
 
-function enTetes(ligne) {
-  return parseCSVLine(ligne).map(function (h) {
+function readHeaders(line) {
+  return parseCSVLine(line).map(function (h) {
     return h.trim().toLowerCase().replace(/^\ufeff/, "");
   });
 }
 
-function colonnes(entetes) {
+function columns(headers) {
   const col = {
-    code: entetes.indexOf("gtin_upc"),
-    marque: entetes.indexOf("brand_owner"),
-    nom: entetes.indexOf("description"),
-    ingredients: entetes.indexOf("ingredients"),
-    modifie: entetes.indexOf("modified_date"),
-    dispo: entetes.indexOf("available_date"),
-    id: entetes.indexOf("fdc_id")
+    code: headers.indexOf("gtin_upc"),
+    brand: headers.indexOf("brand_owner"),
+    name: headers.indexOf("description"),
+    ingredients: headers.indexOf("ingredients"),
+    modified: headers.indexOf("modified_date"),
+    available: headers.indexOf("available_date"),
+    id: headers.indexOf("fdc_id")
   };
   if (col.code < 0 || col.ingredients < 0) {
     throw new Error("USDA CSV is missing gtin_upc or ingredients. " +
-                    "Columns seen: " + entetes.slice(0, 20).join(", "));
+                    "Columns seen: " + headers.slice(0, 20).join(", "));
   }
-  col.versionNom = col.modifie >= 0 ? "modified_date"
-                 : col.dispo >= 0 ? "available_date"
+  col.versionName = col.modified >= 0 ? "modified_date"
+                 : col.available >= 0 ? "available_date"
                  : col.id >= 0 ? "fdc_id"
                  : null;
-  if (col.versionNom === null) {
+  if (col.versionName === null) {
     throw new Error("USDA CSV carries no modified_date, available_date or " +
                     "fdc_id, so the newest version of a product cannot be " +
                     "told from an old one. Columns seen: " +
-                    entetes.slice(0, 20).join(", "));
+                    headers.slice(0, 20).join(", "));
   }
   return col;
 }
 
-async function lireUSDA(file, ecrire) {
+async function readUSDA(file, write) {
   console.log("    First pass — locating the most recent version...");
-  const vue = await versionsRecentes(file);
-  console.log("    version jugée d'après      " + vue.cle);
-  console.log("    codes-barres distincts     " + vue.meilleur.size);
+  const newest = await newestVersions(file);
+  console.log("    version judged by          " + newest.key);
+  console.log("    distinct barcodes          " + newest.best.size);
 
-  console.log("    2e passe — écriture...");
-  const flux = readline.createInterface({
+  console.log("    Second pass — writing...");
+  const reader = readline.createInterface({
     input: fs.createReadStream(file),
     crlfDelay: Infinity
   });
 
-  let entetes = null, col = null;
-  const ecrits = new Set();
-  let lus = 0, gardes = 0, sansIngredients = 0, perimes = 0;
+  let headers = null, col = null;
+  const written = new Set();
+  let rowsRead = 0, kept = 0, withoutIngredients = 0, stale = 0;
 
-  for await (const ligne of flux) {
-    if (!ligne.trim()) continue;
-    if (!entetes) { entetes = enTetes(ligne); col = colonnes(entetes); continue; }
+  for await (const line of reader) {
+    if (!line.trim()) continue;
+    if (!headers) { headers = readHeaders(line); col = columns(headers); continue; }
 
-    lus++;
-    const champs = parseCSVLine(ligne);
-    const code = normalise(champs[col.code]);
+    rowsRead++;
+    const fields = parseCSVLine(line);
+    const code = normalise(fields[col.code]);
     if (!code) continue;
 
     /* Not the newest label for this barcode. */
-    if (cleVersion(champs, col) !== vue.meilleur.get(code)) { perimes++; continue; }
+    if (versionKey(fields, col) !== newest.best.get(code)) { stale++; continue; }
     /* Two rows can share the newest key; the first one wins, and the second
      * is dropped rather than written as a duplicate. */
-    if (ecrits.has(code)) { perimes++; continue; }
+    if (written.has(code)) { stale++; continue; }
 
-    const texte = (champs[col.ingredients] || "").trim();
-    if (!texte) { sansIngredients++; continue; }
+    const text = (fields[col.ingredients] || "").trim();
+    if (!text) { withoutIngredients++; continue; }
 
-    ecrire({
+    write({
       c: code,
-      n: (champs[col.nom] || "").trim() || null,
-      b: col.marque >= 0 ? (champs[col.marque] || "").trim() || null : null,
-      i: texte,
+      n: (fields[col.name] || "").trim() || null,
+      b: col.brand >= 0 ? (fields[col.brand] || "").trim() || null : null,
+      i: text,
       s: "us"
     });
-    ecrits.add(code);
-    gardes++;
+    written.add(code);
+    kept++;
   }
 
-  return { lus: lus, gardes: gardes, sansIngredients: sansIngredients,
-           perimes: perimes };
+  return { rowsRead: rowsRead, kept: kept, withoutIngredients: withoutIngredients,
+           stale: stale };
 }
 
-async function lireOFF(file, ecrire) {
-  const brut = fs.createReadStream(file);
-  const source = file.endsWith(".gz") ? brut.pipe(zlib.createGunzip()) : brut;
-  const flux = readline.createInterface({ input: source, crlfDelay: Infinity });
+async function readOFF(file, write) {
+  const rawStream = fs.createReadStream(file);
+  const source = file.endsWith(".gz") ? rawStream.pipe(zlib.createGunzip()) : rawStream;
+  const reader = readline.createInterface({ input: source, crlfDelay: Infinity });
 
-  let lus = 0, canadiens = 0, gardes = 0, sansIngredients = 0;
+  let rowsRead = 0, canadian = 0, kept = 0, withoutIngredients = 0;
 
-  for await (const ligne of flux) {
-    if (!ligne.trim()) continue;
-    lus++;
+  for await (const line of reader) {
+    if (!line.trim()) continue;
+    rowsRead++;
     /* A sign of life. Four and a half million lines through a gunzip is long
      * enough that a still cursor reads as a hang. */
-    if (lus % 250000 === 0) {
-      process.stdout.write("    ... " + lus + " lignes lues, " +
-                           gardes + " gardées\r");
+    if (rowsRead % 250000 === 0) {
+      process.stdout.write("    ... " + rowsRead + " lines read, " +
+                           kept + " kept\r");
     }
 
     let p;
-    try { p = JSON.parse(ligne); } catch (e) { continue; }
+    try { p = JSON.parse(line); } catch (e) { continue; }
 
     /* The country tags carry the markets a product is sold in. */
-    const pays = [].concat(p.countries_tags || []);
-    if (pays.indexOf("en:canada") < 0) continue;
-    canadiens++;
+    const countries = [].concat(p.countries_tags || []);
+    if (countries.indexOf("en:canada") < 0) continue;
+    canadian++;
 
     const code = normalise(p.code);
     if (!code) continue;
 
-    const texte = (p.ingredients_text_fr || p.ingredients_text || "").trim();
-    if (!texte) { sansIngredients++; continue; }
+    const text = (p.ingredients_text_fr || p.ingredients_text || "").trim();
+    if (!text) { withoutIngredients++; continue; }
 
-    ecrire({
+    write({
       c: code,
       n: (p.product_name_fr || p.product_name || "").trim() || null,
       b: (p.brands || "").trim() || null,
-      i: texte,
+      i: text,
       /* Kept as INDICATIVE only. Every verdict is re-derived from `i` by our
        * own catalogue; these tags are never the answer on their own. */
       a: p.allergens_tags || [],
       t: p.traces_tags || [],
       s: "ca"
     });
-    gardes++;
+    kept++;
   }
 
   process.stdout.write("                                                        \r");
-  return { lus: lus, canadiens: canadiens, gardes: gardes,
-           sansIngredients: sansIngredients };
+  return { rowsRead: rowsRead, canadian: canadian, kept: kept,
+           withoutIngredients: withoutIngredients };
 }
 
 /* -------------------------------------------------------------------- write */
 
-function sortie(nom) {
+function output(name) {
   const gz = zlib.createGzip({ level: 9 });
-  const file = fs.createWriteStream(path.join(outDir, nom));
+  const file = fs.createWriteStream(path.join(outDir, name));
   gz.pipe(file);
   return {
-    ecrire: function (rec) { gz.write(JSON.stringify(rec) + "\n"); },
-    fermer: function () {
+    write: function (rec) { gz.write(JSON.stringify(rec) + "\n"); },
+    close: function () {
       return new Promise(function (res) {
         file.on("close", res);
         gz.end();
@@ -256,8 +256,8 @@ function sortie(nom) {
 
 async function main() {
   const args = process.argv.slice(2);
-  function opt(nom) {
-    const i = args.indexOf(nom);
+  function opt(name) {
+    const i = args.indexOf(name);
     return i >= 0 ? args[i + 1] : null;
   }
   const fUSDA = opt("--usda");
@@ -265,16 +265,16 @@ async function main() {
 
   if (!fUSDA && !fOFF) {
     console.log("");
-    console.log("  Rien à lire.");
+    console.log("  Nothing to read.");
     console.log("");
-    console.log("  node tools/build-product-pack.js --usda <fichier.csv> --off <fichier.jsonl.gz>");
+    console.log("  node tools/build-product-pack.js --usda <file.csv> --off <file.jsonl.gz>");
     console.log("");
     process.exit(1);
   }
 
   fs.mkdirSync(outDir, { recursive: true });
 
-  const manifeste = {
+  const manifest = {
     built: new Date().toISOString().slice(0, 10),
     userAgent: UA,
     files: {},
@@ -295,64 +295,64 @@ async function main() {
 
   if (fUSDA) {
     console.log("");
-    console.log("  ETATS-UNIS — USDA FoodData Central");
-    const out = sortie("products-us.jsonl.gz");
-    const stats = await lireUSDA(fUSDA, out.ecrire);
-    await out.fermer();
-    manifeste.files["products-us.jsonl.gz"] = {
+    console.log("  UNITED STATES — USDA FoodData Central");
+    const out = output("products-us.jsonl.gz");
+    const stats = await readUSDA(fUSDA, out.write);
+    await out.close();
+    manifest.files["products-us.jsonl.gz"] = {
       source: "USDA FoodData Central, Branded Foods",
       licence: "CC0-1.0",
-      records: stats.gardes
+      records: stats.kept
     };
-    console.log("    lignes lues                " + stats.lus);
-    console.log("    versions périmées          " + stats.perimes + "  (écartées)");
-    console.log("    sans ingrédients           " + stats.sansIngredients + "  (écartées)");
-    console.log("    gardées                    " + stats.gardes);
+    console.log("    lines read                 " + stats.rowsRead);
+    console.log("    stale versions             " + stats.stale + "  (dropped)");
+    console.log("    no ingredients             " + stats.withoutIngredients + "  (dropped)");
+    console.log("    kept                       " + stats.kept);
   }
 
   if (fOFF) {
     console.log("");
     console.log("  CANADA — Open Food Facts");
-    const out = sortie("products-ca.jsonl.gz");
-    const stats = await lireOFF(fOFF, out.ecrire);
-    await out.fermer();
-    manifeste.files["products-ca.jsonl.gz"] = {
+    const out = output("products-ca.jsonl.gz");
+    const stats = await readOFF(fOFF, out.write);
+    await out.close();
+    manifest.files["products-ca.jsonl.gz"] = {
       source: "Open Food Facts, filtered on Canada",
       licence: "ODbL-1.0",
-      records: stats.gardes
+      records: stats.kept
     };
-    console.log("    lignes lues            " + stats.lus);
-    console.log("    étiquetées Canada      " + stats.canadiens);
-    console.log("    sans ingrédients       " + stats.sansIngredients + "  (écartées)");
-    console.log("    gardées                " + stats.gardes);
+    console.log("    lines read             " + stats.rowsRead);
+    console.log("    tagged Canada          " + stats.canadian);
+    console.log("    no ingredients         " + stats.withoutIngredients + "  (dropped)");
+    console.log("    kept                   " + stats.kept);
   }
 
-  for (const nom of Object.keys(manifeste.files)) {
-    const p = path.join(outDir, nom);
-    manifeste.files[nom].bytes = fs.statSync(p).size;
+  for (const name of Object.keys(manifest.files)) {
+    const p = path.join(outDir, name);
+    manifest.files[name].bytes = fs.statSync(p).size;
   }
 
   fs.writeFileSync(path.join(outDir, "manifest.json"),
-                   JSON.stringify(manifeste, null, 2));
+                   JSON.stringify(manifest, null, 2));
 
   console.log("");
-  console.log("  PAQUET ECRIT DANS  pack/");
-  let total = 0, octets = 0;
-  for (const nom of Object.keys(manifeste.files)) {
-    const f = manifeste.files[nom];
+  console.log("  PACK WRITTEN TO  pack/");
+  let total = 0, bytes = 0;
+  for (const name of Object.keys(manifest.files)) {
+    const f = manifest.files[name];
     total += f.records;
-    octets += f.bytes;
-    console.log("    " + nom.padEnd(24) + String(f.records).padStart(9) +
-                " produits   " + (f.bytes / 1048576).toFixed(1) + " Mo");
+    bytes += f.bytes;
+    console.log("    " + name.padEnd(24) + String(f.records).padStart(9) +
+                " products   " + (f.bytes / 1048576).toFixed(1) + " MB");
   }
   console.log("    " + "TOTAL".padEnd(24) + String(total).padStart(9) +
-              " produits   " + (octets / 1048576).toFixed(1) + " Mo");
+              " products   " + (bytes / 1048576).toFixed(1) + " MB");
   console.log("");
 }
 
 main().catch(function (e) {
   console.error("");
-  console.error("  ECHEC : " + e.message);
+  console.error("  FAILED: " + e.message);
   console.error("");
   process.exit(1);
 });

@@ -9,7 +9,7 @@ struct OnboardingFlow: View {
     @Environment(AppState.self) private var app
 
     @State private var step = 0
-    @State private var draft = ChildProfile.brouillon
+    @State private var draft = ChildProfile.blank
     @State private var name = ""
 
     var body: some View {
@@ -39,7 +39,7 @@ struct ReplayDemo: View {
     @Environment(AppState.self) private var app
     let done: () -> Void
     @State private var step = 0
-    @State private var draft = ChildProfile.brouillon
+    @State private var draft = ChildProfile.blank
 
     var body: some View {
         ZStack {
@@ -57,6 +57,7 @@ struct ReplayDemo: View {
                     .scaledFont(Type.secondary, weight: .semibold)
                     .foregroundStyle(Tone.text)
                     .frame(width: 34, height: 34)
+                    .tapArea(34)
             }
             .buttonStyle(.plain)
             .glass(Circle())
@@ -206,7 +207,7 @@ private struct DemoCard: View {
                     verdict
                     if result.status == .adapted {
                         Text("The photo shows the dish before the swaps.")
-                            .scaledFont(Type.micro)
+                            .scaledFont(Type.note)
                             .foregroundStyle(Tone.text3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -269,7 +270,7 @@ private struct SwapRow: View {
                         .foregroundStyle(Tone.text3)
                     if let why {
                         Text(why.lowercased())
-                            .scaledFont(Type.label, weight: .regular)
+                            .scaledFont(Type.note)
                             .foregroundStyle(Tone.text3)
                     }
                 }
@@ -335,7 +336,7 @@ private struct AllergenTile: View {
         Button(action: toggle) {
             VStack(spacing: 5) {
                 AllergenGlyph(identifier: allergen.id, size: 23)
-                    .foregroundStyle(isOn ? Color.white : Tone.text2)
+                    .foregroundStyle(isOn ? Tone.onFill : Tone.text2)
                     /* The glyph leads by 40ms. It is what the eye is on, so it
                      * has to move before the rectangle behind it. */
                     .scaleEffect(isOn ? 1.1 : 1)
@@ -345,10 +346,11 @@ private struct AllergenTile: View {
                                value: isOn)
 
                 Text(allergen.name)
-                    .scaledFont(Type.micro, weight: .semibold)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .foregroundStyle(isOn ? Color.white : Tone.text2)
+                    .scaledFont(Type.note, weight: .semibold)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.85)
+                    .foregroundStyle(isOn ? Tone.onFill : Tone.text2)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 68)
@@ -356,7 +358,7 @@ private struct AllergenTile: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(isOn ? AnyShapeStyle(Tone.brandGradient)
                                : AnyShapeStyle(Tone.text.opacity(0.045)))
-                    .shadow(color: isOn ? Tone.brandDeep.opacity(0.32) : .clear,
+                    .shadow(color: isOn ? Tone.brandFill.opacity(0.32) : .clear,
                             radius: 10, y: 5)
             }
             .overlay {
@@ -370,7 +372,7 @@ private struct AllergenTile: View {
                 if isOn {
                     Image(systemName: "checkmark")
                         .scaledFont(Type.micro, weight: .bold)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Tone.onFill)
                         .frame(width: 14, height: 14)
                         .background(Color.white.opacity(0.26), in: Circle())
                         .padding(5)
@@ -552,11 +554,11 @@ private struct StageRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 15)
             .padding(.vertical, 12)
-            .background(selected ? Tone.brand : Tone.surface,
+            .background(selected ? Tone.brandFill : Tone.surface,
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(selected ? Color.clear : Tone.hairline, lineWidth: 1))
-            .foregroundStyle(selected ? Color.white : Tone.text)
+            .foregroundStyle(selected ? Tone.onFill : Tone.text)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
@@ -621,7 +623,7 @@ private struct WeekStep: View {
             .padding(.horizontal, Layout.gutter)
             .padding(.top, 10)
             .padding(.bottom, 6)
-            .background(Tone.canvas)
+            .softFooter()
         }
     }
 
@@ -674,11 +676,11 @@ private struct WeekStep: View {
         VStack(alignment: .leading, spacing: 7) {
             Image(systemName: symbol)
                 .scaledFont(Type.caption, weight: .semibold)
-                .foregroundStyle(.white)
+                .foregroundStyle(Tone.onFill)
                 .frame(width: 24, height: 24)
-                .background(Tone.brand, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(Tone.brandFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             Text(title).scaledFont(Type.secondary, weight: .semibold).foregroundStyle(Tone.text)
-            Text(text).scaledFont(Type.label, weight: .regular).foregroundStyle(Tone.text2)
+            Text(text).scaledFont(Type.note).foregroundStyle(Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -698,35 +700,38 @@ private struct OfferStep: View {
     let back: () -> Void
     let finish: () -> Void
 
-    /// The App Store's own price, in the user's currency. Falls back to the
-    /// trial wording alone when StoreKit has not answered — never to a
-    /// number the app invented.
-    private var tally: AppState.ProfileTally { app.tally(for: draft) }
+    /// The name as typed, or "your child" when none was.
+    private var who: String {
+        draft.firstName.isEmpty ? String(localized: "your child") : draft.firstName
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                StepHeader(label: "For \(draft.firstName)", back: back)
+                StepHeader(label: "For \(who)", back: back)
 
-                Text("\(draft.firstName)'s week,\ncooked for her.")
+                /* No pronoun: the child's gender is never asked. */
+                Text(String(format: String(localized: "A week cooked\nfor %@."), who))
                     .scaledFont(Type.display)
                     .foregroundStyle(Tone.text)
                     .padding(.top, 8)
 
-                Text("Every Monday, fourteen recipes — a meal and a snack for each day, adapted to her age and what she avoids.")
+                Text(String(format: String(localized: "Every Monday, fourteen recipes — a meal and a snack for each day, adapted to %@'s age and allergies."), who))
                     .scaledFont(Type.body)
                     .foregroundStyle(Tone.text2)
                     .padding(.top, 10)
 
-
                 VStack(spacing: 0) {
-                    Perk(title: "This week and last week",
+                    Perk(symbol: "calendar",
+                         title: "This week and last week",
                          detail: "Fourteen new ones every Monday, and the week before stays open")
                     Divider().overlay(Tone.hairline)
-                    Perk(title: "Everything you save stays yours",
+                    Perk(symbol: "bookmark.fill",
+                         title: "Everything you save stays yours",
                          detail: "Bookmark a recipe and it stays on this device")
                     Divider().overlay(Tone.hairline)
-                    Perk(title: "The fifteen best for this age",
+                    Perk(symbol: "star.fill",
+                         title: "The fifteen best for this age",
                          detail: "Ranked by the parents who cooked them — it moves as they rate")
                 }
                 .padding(.top, 18)
@@ -744,8 +749,8 @@ private struct OfferStep: View {
                     .foregroundStyle(Tone.text)
                     .multilineTextAlignment(.center)
                 Text("Renews automatically. Cancel any time in your Apple account, at least 24 hours before the period ends.")
-                    .scaledFont(Type.micro)
-                    .foregroundStyle(Tone.textTertiary)
+                    .scaledFont(Type.caption)
+                    .foregroundStyle(Tone.text2)
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 4)
 
@@ -767,8 +772,8 @@ private struct OfferStep: View {
                         Text("Continue with the free recipes")
                         /* Stated in the present tense, next to the way out. */
                         Text("The engine and the scanner stay free.")
-                            .scaledFont(Type.micro)
-                            .foregroundStyle(Tone.textTertiary)
+                            .scaledFont(Type.caption)
+                            .foregroundStyle(Tone.text2)
                             .multilineTextAlignment(.center)
                     }
                         .scaledFont(Type.body)
@@ -779,13 +784,16 @@ private struct OfferStep: View {
                 .buttonStyle(.plain)
 
                 /* The three links Apple requires on a screen that sells. */
-                HStack(spacing: 16) {
-                    Button("Restore") { Task { await app.subscription.restore() } }
-                    Link("Terms", destination: Settings.terms)
-                    Link("Privacy", destination: Settings.privacy)
+                HStack(spacing: 4) {
+                    Button { Task { await app.subscription.restore() } } label: {
+                        footerLink("Restore")
+                    }
+                    .buttonStyle(.plain)
+                    Link(destination: Settings.terms) { footerLink("Terms") }
+                    Link(destination: Settings.privacy) { footerLink("Privacy") }
                 }
-                .scaledFont(Type.micro)
-                .foregroundStyle(Tone.textTertiary)
+                .scaledFont(Type.caption)
+                .foregroundStyle(Tone.text2)
                 .padding(.top, 2)
             }
             .padding(.horizontal, Layout.gutter)
@@ -793,16 +801,23 @@ private struct OfferStep: View {
             .softFooter()
         }
     }
+
+    private func footerLink(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .padding(.horizontal, 6)
+            .tapArea(16, .vertical)
+    }
 }
 
-
+/// One thing the subscription adds, with the symbol of what it is.
 private struct Perk: View {
+    let symbol: String
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
 
     var body: some View {
         HStack(alignment: .top, spacing: 11) {
-            Image(systemName: "plus")
+            Image(systemName: symbol)
                 .scaledFont(Type.secondary, weight: .bold)
                 .foregroundStyle(Tone.brand)
                 .frame(width: 19)

@@ -75,7 +75,7 @@ targets:
         CFBundleLocalizations:
         - fr
         - en
-        BoucheesServeur: https://bouchees.onrender.com
+        BoucheesServerURL: https://bouchees-production.up.railway.app
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ca.bouchees.app

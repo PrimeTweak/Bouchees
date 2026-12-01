@@ -93,15 +93,15 @@ final class BarcodeSession: NSObject, ObservableObject,
     ]
 
     nonisolated func metadataOutput(_ output: AVCaptureMetadataOutput,
-                                    didOutput objets: [AVMetadataObject],
+                                    didOutput objects: [AVMetadataObject],
                                     from connection: AVCaptureConnection) {
-        let lisibles = objets.compactMap { $0 as? AVMetadataMachineReadableCodeObject }
-        let choisi = lisibles.min { a, b in
+        let readable = objects.compactMap { $0 as? AVMetadataMachineReadableCodeObject }
+        let chosen = readable.min { a, b in
             let ia = Self.preference.firstIndex(of: a.type) ?? Int.max
             let ib = Self.preference.firstIndex(of: b.type) ?? Int.max
             return ia < ib
         }
-        guard let objet = choisi, let value = objet.stringValue else { return }
+        guard let object = chosen, let value = object.stringValue else { return }
         Task { @MainActor in
             guard self.lastCode != value else { return }
             self.lastCode = value
@@ -145,7 +145,7 @@ struct ScannerScreen: View {
     @State private var isWorking = false
     @State private var product: GroceryProduct?
     @State private var verdict: ProductVerdict?
-    @State private var messageErreur: String?
+    @State private var errorMessage: String?
     @State private var canContribute = false
 
     /// The product sheet, when the parent asks for the reasoning.
@@ -222,9 +222,9 @@ struct ScannerScreen: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if isWorking || product != nil || messageErreur != nil {
+            if isWorking || product != nil || errorMessage != nil {
                 ProductSheet(product: product, verdict: verdict,
-                             isWorking: isWorking, error: messageErreur,
+                             isWorking: isWorking, error: errorMessage,
                              onDismiss: { reset() },
                              onDetails: { showDetails = true },
                              firstName: app.activeProfile.firstName)
@@ -234,8 +234,8 @@ struct ScannerScreen: View {
         /* The verdict is a bottom inset: the tab bar cannot sit on its button. */
         .animation(.soft(0.22), value: product?.code)
         .onAppear { scanner.start() }
-        .onChange(of: scanner.code) { _, nouveau in
-            guard let code = nouveau else { return }
+        .onChange(of: scanner.code) { _, newCode in
+            guard let code = newCode else { return }
             Task { await lookUp(code) }
         }
     }
@@ -247,10 +247,10 @@ struct ScannerScreen: View {
                   * camera access on behalf of their child deserves the second
                   * half before saying yes. */
                  message: "Point at a barcode: Bouchées reads the ingredient list and runs it through the same engine as your recipes. Nothing is recorded or sent.",
-                 titreAction: "Allow camera access") {
-            AVCaptureDevice.requestAccess(for: .video) { accorde in
+                 actionTitle: "Allow camera access") {
+            AVCaptureDevice.requestAccess(for: .video) { granted in
                 Task { @MainActor in
-                    authorization = accorde ? .authorized : .denied
+                    authorization = granted ? .authorized : .denied
                 }
             }
         }
@@ -260,7 +260,7 @@ struct ScannerScreen: View {
         EmptyState(symbol: "camera.fill",
                  title: "Camera access denied",
                  message: "The scanner needs the camera to read barcodes. You can allow it in Settings.",
-                 titreAction: "Open Settings") {
+                 actionTitle: "Open Settings") {
             if let u = URL(string: UIApplication.openSettingsURLString) {
                 UIApplication.shared.open(u)
             }
@@ -273,38 +273,39 @@ struct ScannerScreen: View {
         isWorking = true
         product = nil
         verdict = nil
-        messageErreur = nil
+        errorMessage = nil
         canContribute = false
         defer { isWorking = false }
 
         do {
             let p = try await app.lookUpProduct(code: code)
             product = p
-            guard let texte = p.ingredientsText, !texte.isEmpty else {
-                messageErreur = "The database doesn’t have this product’s ingredient list. We can’t make a call — read the label."
+            guard let ingredients = p.ingredientsText, !ingredients.isEmpty else {
+                errorMessage = String(localized:
+                    "The database doesn’t have this product’s ingredient list. We can’t make a call — read the label.")
                 return
             }
-            verdict = try app.evaluateLabel(texte)
+            verdict = try app.evaluateLabel(ingredients)
         } catch RepositoryError.network(404) {
             /* The cascade tried every form of the code against four
              * databases. If nothing came back the product really is absent —
              * so give the parent the next step rather than a verdict. */
-            messageErreur = String(localized:
+            errorMessage = String(localized:
                 "Not in any open database yet. Read the label — and you can add this product so the next parent finds it.")
             canContribute = true
         } catch RepositoryError.network(400) {
             /* The code was read, and there was no product number in it — a
              * QR that points at a website, a serial, a coupon. Not a network
              * problem, and not a missing product. */
-            messageErreur = String(localized:
+            errorMessage = String(localized:
                 "That code is not a product barcode. Look for the striped one on the package.")
         } catch RepositoryError.network(503) {
             /* Not the same as 404: the server is out of lookups for this
              * minute, or the database is refusing it. */
-            messageErreur = String(localized:
+            errorMessage = String(localized:
                 "The product database is busy. Try again in a moment — and when in doubt, read the label.")
         } catch {
-            messageErreur = String(localized:
+            errorMessage = String(localized:
                 "Lookup failed. Check your connection — and when in doubt, read the label.")
         }
     }
@@ -314,7 +315,7 @@ struct ScannerScreen: View {
     private func reset() {
         product = nil
         verdict = nil
-        messageErreur = nil
+        errorMessage = nil
         canContribute = false
         scanner.rearm()
     }
@@ -376,22 +377,22 @@ struct ProductSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             if isWorking {
                 HStack(spacing: 11) {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(Tone.onFill)
                     Text("Reading the label…")
                         .scaledFont(Type.body, weight: .medium)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Tone.onFill)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else if let error {
                 Text(error)
                     .scaledFont(Type.body)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Tone.onFill)
             } else if let v = verdict, let p = product {
                 /* VoiceOver reads the verdict first, as one announcement:
                  * the product, the answer, and the child it is for. */
                 Text(headline(v))
                     .scaledFont(Type.display, weight: .bold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Tone.onFill)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
                     .accessibilityLabel(Text("\(p.name ?? String(localized: "This product")). \(headline(v)). \(subline(v, p))"))
@@ -399,28 +400,30 @@ struct ProductSheet: View {
 
                 Text(subline(v, p))
                     .scaledFont(Type.body)
-                    .foregroundStyle(.white.opacity(0.88))
+                    .foregroundStyle(Tone.onFill2)
                     .padding(.top, 7)
 
                 /* What the verdict is made of, in one line. */
                 Text("From the printed ingredient list. Always check the package.")
-                    .scaledFont(Type.label)
-                    .foregroundStyle(.white.opacity(0.62))
+                    .scaledFont(Type.note)
+                    .foregroundStyle(Tone.onFill2)
                     .padding(.top, 5)
 
-                /* The offending allergen is solid white, the rest translucent.
-                 * The culprit is seen before anything is read. */
+                /* The offending fragments come first, solid white; the rest
+                 * are outlined. The culprit is seen before anything is read. */
+                let flagged = v.flaggedIngredients ?? []
                 let names = Self.splitIngredients(p.ingredientsText)
-                if !names.isEmpty {
-                    FlowTags(names: Array(names.prefix(9)),
-                             highlighted: Set(v.allergensFound))
+                let ordered = names.filter { FlowTags.isFlagged($0, by: flagged) }
+                    + names.filter { !FlowTags.isFlagged($0, by: flagged) }
+                if !ordered.isEmpty {
+                    FlowTags(names: Array(ordered.prefix(9)), flagged: flagged)
                         .padding(.top, 15)
                 }
 
                 if let attribution = p.attribution {
                     Text(attribution)
-                        .scaledFont(Type.micro)
-                        .foregroundStyle(.white.opacity(0.55))
+                        .scaledFont(Type.note)
+                        .foregroundStyle(Tone.onFill2)
                         .padding(.top, 12)
                 }
             }
@@ -441,14 +444,19 @@ struct ProductSheet: View {
                     .buttonStyle(.plain)
                 }
 
+                /* Outlined, not tinted: a white wash over the fill would take
+                 * the white text under 4.5:1. */
                 Button(action: onDismiss) {
                     Text("Scan another")
                         .scaledFont(Type.body, weight: .medium)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Tone.onFill)
                         .frame(maxWidth: .infinity)
                         .frame(height: Layout.tapTarget)
-                        .background(Color.white.opacity(0.18),
-                                    in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .strokeBorder(Tone.onFill2, lineWidth: 1)
+                        }
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
             }
@@ -459,16 +467,17 @@ struct ProductSheet: View {
         .padding(.top, 24)
         .padding(.bottom, 22)
         .frame(maxWidth: .infinity, alignment: .leading)
+        /* Opaque: a fill that lets the camera through can fall under 4.5:1
+         * behind white text over a bright shelf. */
         .background {
             RoundedRectangle(cornerRadius: Layout.sheetRadius, style: .continuous)
-                .fill(LinearGradient(colors: [background, background.opacity(0.82)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .fill(background)
                 .overlay {
                     RoundedRectangle(cornerRadius: Layout.sheetRadius, style: .continuous)
                         .strokeBorder(.white.opacity(0.28), lineWidth: 0.75)
                 }
         }
-        .shadow(color: .black.opacity(0.6), radius: 30, y: 14)
+        .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
         .padding(.horizontal, 14)
         /* A bottom inset, not a fixed offset: the tab bar's height varies. */
         .padding(.bottom, 10)
@@ -488,13 +497,13 @@ struct ProductSheet: View {
     /// view and is read without reading.
     private var background: Color {
         switch verdict?.status {
-        case .safe: return Tone.yes
-        case .avoid: return Tone.no
+        case .safe: return Tone.yesFill
+        case .avoid: return Tone.noFill
         /* Caution shares the swap amber with uncertain, and is separated by
          * its words rather than its colour. Both mean "stop and read"; a
          * fourth colour in a viewfinder is a fourth thing to learn. */
-        case .uncertain, .caution, .unreadable: return Tone.swap
-        case nil: return Tone.brand
+        case .uncertain, .caution, .unreadable: return Tone.swapFill
+        case nil: return Tone.brandFill
         }
     }
 
@@ -503,7 +512,7 @@ struct ProductSheet: View {
         switch v.status {
         case .safe: return String(format: String(localized: "Good for %@"), who)
         case .avoid: return String(format: String(localized: "Not for %@"), who)
-        case .uncertain: return String(localized: "I am not sure")
+        case .uncertain: return String(localized: "Check the label")
         case .unreadable: return String(localized: "Nothing to read")
         case .caution: return String(localized: "Made near it")
         }
@@ -531,10 +540,19 @@ struct ProductSheet: View {
     }
 }
 
-/// Tags that wrap: the culprit is opaque white; the rest recede.
+/// Tags that wrap: the culprit is opaque white; the rest are outlined.
 private struct FlowTags: View {
     let names: [String]
-    let highlighted: Set<String>
+    let flagged: [String]
+
+    /// A tag is flagged when it holds, or sits inside, a fragment the engine
+    /// flagged: the two split the label slightly differently.
+    static func isFlagged(_ name: String, by flagged: [String]) -> Bool {
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return flagged.contains { f in
+            name.range(of: f, options: options) != nil || f.range(of: name, options: options) != nil
+        }
+    }
 
     var body: some View {
         WrappingRow(spacing: 6, lineSpacing: 6) {
@@ -545,16 +563,15 @@ private struct FlowTags: View {
     }
 
     private func tag(_ name: String) -> some View {
-        let flagged = highlighted.contains { $0.caseInsensitiveCompare(name) == .orderedSame }
+        let isOn = Self.isFlagged(name, by: flagged)
         return Text(name)
-            .scaledFont(Type.label, weight: flagged ? .bold : .regular)
-            .foregroundStyle(flagged ? Color.black.opacity(0.82) : Color.white)
+            .scaledFont(Type.label, weight: isOn ? .bold : .regular)
+            .foregroundStyle(isOn ? Color.black.opacity(0.82) : Tone.onFill)
             .lineLimit(1)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(flagged ? AnyShapeStyle(.white)
-                                : AnyShapeStyle(Color.white.opacity(0.2)),
-                        in: Capsule())
+            .background(isOn ? Tone.onFill : Color.clear, in: Capsule())
+            .overlay { Capsule().strokeBorder(Tone.onFill2, lineWidth: isOn ? 0 : 1) }
     }
 }
 
@@ -632,12 +649,12 @@ struct ProductDetailSheet: View {
     private var profile: ChildProfile { app.activeProfile }
 
     /// The allergens that are a problem, and the ones that are not.
-    private var bloquants: [String] {
+    private var blocking: [String] {
         profile.allergens.filter { a in
             verdict.allergensFound.contains { $0.caseInsensitiveCompare(a) == .orderedSame }
         }
     }
-    private var sains: [String] { profile.allergens.filter { !bloquants.contains($0) } }
+    private var fine: [String] { profile.allergens.filter { !blocking.contains($0) } }
 
     /// The measured height of the content, so the sheet stops where it ends.
     @State private var measuredHeight: CGFloat = 0
@@ -685,7 +702,7 @@ struct ProductDetailSheet: View {
                     .kerning(-0.35)
                     .foregroundStyle(Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
-                if let brand = product.marque {
+                if let brand = product.brand {
                     Text(brand)
                         .scaledFont(Type.label)
                         .foregroundStyle(Tone.text2)
@@ -697,7 +714,7 @@ struct ProductDetailSheet: View {
                 VerdictBadge(status: verdict.status, firstName: profile.firstName)
                     .padding(.top, 8)
                 Text("From the printed ingredient list. Always check the package.")
-                    .scaledFont(Type.micro)
+                    .scaledFont(Type.note)
                     .foregroundStyle(Tone.text3)
                     .padding(.top, 6)
             }
@@ -710,21 +727,19 @@ struct ProductDetailSheet: View {
     /// blocks takes space, what is fine takes a line.
     @ViewBuilder
     private var reason: some View {
-        if !bloquants.isEmpty {
+        if !blocking.isEmpty {
             VStack(alignment: .leading, spacing: 5) {
                 Text("The reason")
-                    .scaledFont(Type.micro, weight: .bold, design: .monospaced)
-                    .kerning(1.6)
-                    .foregroundStyle(Tone.no)
+                    .eyebrow(Tone.no)
 
                 Text(String(format: String(localized: "Contains %@"),
-                            app.allergenNames(bloquants).joined(separator: ", ")))
+                            app.allergenNames(blocking).joined(separator: ", ")))
                     .scaledFont(Type.body, weight: .bold)
                     .kerning(-0.3)
                     .foregroundStyle(Tone.text)
 
                 Text("Read from the ingredient list, not from a database tag.")
-                    .scaledFont(Type.label)
+                    .scaledFont(Type.note)
                     .foregroundStyle(Tone.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -746,17 +761,17 @@ struct ProductDetailSheet: View {
     /// Everything that is fine, on one line.
     @ViewBuilder
     private var clearLine: some View {
-        if !sains.isEmpty {
+        if !fine.isEmpty {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark")
                     .scaledFont(Type.micro, weight: .bold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Tone.onFill)
                     .frame(width: 20, height: 20)
-                    .background(Tone.yes, in: Circle())
+                    .background(Tone.yesFill, in: Circle())
 
                 Text(String(format: String(localized: "%@ — none present, no trace warning."),
-                            app.allergenNames(sains).joined(separator: ", ")))
-                    .scaledFont(Type.label)
+                            app.allergenNames(fine).joined(separator: ", ")))
+                    .scaledFont(Type.note)
                     .foregroundStyle(Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -800,9 +815,9 @@ struct ProductDetailSheet: View {
             .buttonStyle(.plain)
             .background(Tone.text.opacity(0.025))
 
-            if showFullList, let texte = product.ingredientsText {
-                marked(texte)
-                    .scaledFont(Type.micro)
+            if showFullList, let ingredients = product.ingredientsText {
+                marked(ingredients)
+                    .scaledFont(Type.caption)
                     .foregroundStyle(Tone.text2)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -823,19 +838,19 @@ struct ProductDetailSheet: View {
     /// The word that produced the verdict, highlighted in the list.
     ///
     /// A parent should be able to check the app rather than take its word.
-    private func marked(_ texte: String) -> Text {
-        let cibles = app.allergenNames(bloquants).map { $0.lowercased() }
+    private func marked(_ ingredients: String) -> Text {
+        let targets = app.allergenNames(blocking).map { $0.lowercased() }
         var out = Text("")
-        var rest = Substring(texte)
+        var rest = Substring(ingredients)
 
-        while let plage = rest.range(of: cibles.first(where: {
+        while let range = rest.range(of: targets.first(where: {
             rest.lowercased().contains($0)
         }) ?? "\u{0}", options: .caseInsensitive) {
-            out = out + Text(rest[..<plage.lowerBound])
-            out = out + Text(rest[plage])
+            out = out + Text(rest[..<range.lowerBound])
+            out = out + Text(rest[range])
                 .foregroundColor(Tone.no)
                 .fontWeight(.semibold)
-            rest = rest[plage.upperBound...]
+            rest = rest[range.upperBound...]
         }
         return out + Text(rest)
     }
@@ -878,11 +893,11 @@ struct ProductDetailSheet: View {
             /* The disclaimer where the risk is: a parent reading a green
              * verdict in an aisle never sees Settings. */
             Text(Settings.medicalDisclaimer)
-                .scaledFont(Type.micro)
+                .scaledFont(Type.note)
                 .foregroundStyle(Tone.text3)
                 .fixedSize(horizontal: false, vertical: true)
             Text("From Open Food Facts, ODbL. Bouchées re-derives every allergen from the ingredient list rather than trusting the database tags.")
-                .scaledFont(Type.micro)
+                .scaledFont(Type.note)
                 .foregroundStyle(Tone.text3)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -967,7 +982,7 @@ private struct ScannerTopBar: View {
 
 /// The verdict, in one line, with the child's name in it.
 private struct VerdictBadge: View {
-    let status: ProductVerdict.Statut
+    let status: ProductVerdict.Status
     let firstName: String
 
     var body: some View {
@@ -977,10 +992,10 @@ private struct VerdictBadge: View {
             Text(phrase)
                 .scaledFont(Type.label, weight: .bold)
         }
-        .foregroundStyle(tint)
+        .foregroundStyle(Tone.onFill)
         .padding(.horizontal, 11)
         .padding(.vertical, 5)
-        .background(tint.opacity(0.1), in: Capsule())
+        .background(tint, in: Capsule())
     }
 
     private var symbol: String {
@@ -993,11 +1008,13 @@ private struct VerdictBadge: View {
         }
     }
 
+    /// Solid, like the card it repeats: a verdict tone on its own wash is
+    /// under 4.5:1.
     private var tint: Color {
         switch status {
-        case .safe: return Tone.yes
-        case .avoid: return Tone.no
-        case .uncertain, .caution, .unreadable: return Tone.swap
+        case .safe: return Tone.yesFill
+        case .avoid: return Tone.noFill
+        case .uncertain, .caution, .unreadable: return Tone.swapFill
         }
     }
 
@@ -1005,7 +1022,7 @@ private struct VerdictBadge: View {
         switch status {
         case .safe: return String(format: String(localized: "Good for %@"), firstName)
         case .avoid: return String(format: String(localized: "Not for %@"), firstName)
-        case .uncertain: return String(localized: "I am not sure")
+        case .uncertain: return String(localized: "Check the label")
         case .unreadable: return String(localized: "Nothing to read")
         case .caution: return String(localized: "Made near it")
         }

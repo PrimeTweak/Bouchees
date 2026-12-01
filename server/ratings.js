@@ -5,13 +5,13 @@ const fs = require("fs");
 const path = require("path");
 
 const MIN_VOTES = 5;   /* below this, a recipe does not appear in the ranking */
-const WEIGHT = 8;            /* poids de l'ancrage, en votes fictifs */
+const WEIGHT = 8;            /* the anchor's weight, counted as imaginary votes */
 
 /* The anchor is fixed, and that is deliberate: the usual anchor is the
  * observed average of all ratings. */
 const ANCHOR = 3.5;
 
-const FILE = process.env.BOUCHEES_NOTES || path.join(__dirname, "ratings.json");
+const FILE = path.join(process.env.DATA_DIR || __dirname, "ratings.json");
 
 function read() {
   try { return JSON.parse(fs.readFileSync(FILE, "utf8")); }
@@ -21,16 +21,16 @@ function write(db) {
   fs.writeFileSync(FILE, JSON.stringify(db, null, 2));
 }
 
-/* ratings[recipeId][voter] = { rating, le } — voter is a hash of the account,
+/* ratings[recipeId][voter] = { rating, at, band } — voter is a hash of the account,
  * never the address itself. */
 /* The age band the ranking groups by: a parent wants what other parents
  * of the same age cooked. */
-const BANDES = [6, 9, 12, 24, 48];
-function bande(ageMonths) {
+const AGE_BANDS = [6, 9, 12, 24, 48];
+function ageBand(ageMonths) {
   const a = Number(ageMonths);
   if (!Number.isFinite(a)) return null;
-  let out = BANDES[0];
-  BANDES.forEach(function (b) { if (a >= b) out = b; });
+  let out = AGE_BANDS[0];
+  AGE_BANDS.forEach(function (b) { if (a >= b) out = b; });
   return out;
 }
 
@@ -43,7 +43,7 @@ function rate(recipeId, email, rating, ageMonths) {
 
   const db = read();
   if (!db.ratings[recipeId]) db.ratings[recipeId] = {};
-  db.ratings[recipeId][email] = { rating: n, le: new Date().toISOString(), bande: bande(ageMonths) };
+  db.ratings[recipeId][email] = { rating: n, at: new Date().toISOString(), band: ageBand(ageMonths) };
   write(db);
   return { ok: true, aggregate: aggregate(recipeId, db) };
 }
@@ -69,22 +69,22 @@ function aggregate(recipeId, db) {
   const r = db.ratings[recipeId] || {};
   const values = Object.values(r).map((x) => x.rating);
   if (!values.length) return { recipeId: recipeId, votes: 0, average: null, score: null };
-  const checksum = values.reduce((a, b) => a + b, 0);
+  const sum = values.reduce((a, b) => a + b, 0);
   return {
     recipeId: recipeId,
     votes: values.length,
-    average: Math.round((checksum / values.length) * 10) / 10
+    average: Math.round((sum / values.length) * 10) / 10
   };
 }
 
 /* Overall average, kept for reporting only. The anchor is fixed; see
  * ANCHOR above. */
 function overallAverage(db) {
-  let checksum = 0, n = 0;
+  let sum = 0, n = 0;
   Object.values(db.ratings).forEach(function (byAccount) {
-    Object.values(byAccount).forEach(function (x) { checksum += x.rating; n++; });
+    Object.values(byAccount).forEach(function (x) { sum += x.rating; n++; });
   });
-  return n ? checksum / n : 3.5;
+  return n ? sum / n : 3.5;
 }
 
 /* The ranking: identifiers and scores only. The caller fetches the
@@ -92,19 +92,19 @@ function overallAverage(db) {
 /* Ranked within one age band. An entry with no band stays out: it cannot
  * be attributed to an age. */
 function ranking(limit, ageMonths) {
-  const cible = bande(ageMonths);
-  if (cible !== null) return rankingDeBande(limit, cible);
+  const band = ageBand(ageMonths);
+  if (band !== null) return rankingInBand(limit, band);
   return rankingGlobal(limit);
 }
 
-function rankingDeBande(limit, cible) {
+function rankingInBand(limit, band) {
   const db = read();
   const out = [];
   Object.keys(db.ratings).forEach(function (recipeId) {
-    const notes = Object.values(db.ratings[recipeId]).filter(function (e) { return e.bande === cible; });
-    if (notes.length < MIN_VOTES) return;
-    const somme = notes.reduce(function (a, e) { return a + e.rating; }, 0);
-    out.push({ recipeId: recipeId, votes: notes.length, average: Math.round((somme / notes.length) * 10) / 10 });
+    const entries = Object.values(db.ratings[recipeId]).filter(function (e) { return e.band === band; });
+    if (entries.length < MIN_VOTES) return;
+    const sum = entries.reduce(function (a, e) { return a + e.rating; }, 0);
+    out.push({ recipeId: recipeId, votes: entries.length, average: Math.round((sum / entries.length) * 10) / 10 });
   });
   out.sort(function (a, b) { return b.average - a.average || b.votes - a.votes; });
   return limit ? out.slice(0, limit) : out;
@@ -117,9 +117,9 @@ function rankingGlobal(limit) {
   Object.keys(db.ratings).forEach(function (recipeId) {
     const a = aggregate(recipeId, db);
     if (a.votes < MIN_VOTES) return;
-    const checksum = Object.values(db.ratings[recipeId]).reduce((s, x) => s + x.rating, 0);
+    const sum = Object.values(db.ratings[recipeId]).reduce((s, x) => s + x.rating, 0);
     /* Bayesian average: (weight * anchor + total) / (weight + votes) */
-    const score = (WEIGHT * ANCHOR + checksum) / (WEIGHT + a.votes);
+    const score = (WEIGHT * ANCHOR + sum) / (WEIGHT + a.votes);
     out.push({
       recipeId: recipeId,
       votes: a.votes,
@@ -162,7 +162,7 @@ function progress() {
 }
 
 module.exports = {
-  bande: bande,
+  ageBand: ageBand,
   TOP: 15,
   MIN_VOTES: MIN_VOTES, WEIGHT: WEIGHT, ANCHOR: ANCHOR,
   rate: rate, removeRating: removeRating, ratingBy: ratingBy,

@@ -236,7 +236,11 @@ struct RecipesScreen: View {
     @ViewBuilder
     private var weekStrip: some View {
         @Bindable var e = app
-        WeekRail(selected: $e.selectedWeek, slots: app.weekSlots)
+        WeekRail(selected: $e.selectedWeek, slots: app.weekSlots.map { (slot: WeekSlot) -> WeekSlot in
+            var s = slot
+            s.readable = readableCount(week: slot.offset)
+            return s
+        })
             .padding(.horizontal, Layout.gutter)
             .padding(.top, 16)
     }
@@ -394,19 +398,27 @@ struct RecipesScreen: View {
         }
     }
 
+    /// Recipes a locked week opens before the offer: the days ahead of the
+    /// one that fades.
+    private func readableCount(week offset: Int) -> Int {
+        app.picks(week: offset).sorted { $0.key < $1.key }
+            .prefix(WeekPlan.glimpseDays - 1)
+            .reduce(0) { $0 + [$1.value.meal, $1.value.snack].compactMap { $0 }.count }
+    }
+
     /// The date under a day header: "Monday 31", and the month when it turns.
     private func dayTitle(_ dayIndex: Int, slot: WeekSlot) -> String {
-        let nom = String(localized: WeekDay.fullValues[dayIndex])
-        guard let d = slot.date(day: dayIndex) else { return nom }
+        let name = String(localized: WeekDay.fullValues[dayIndex])
+        guard let d = slot.date(day: dayIndex) else { return name }
         let cal = Calendar.current
         let f = DateFormatter()
         f.locale = .current
         /* The month appears on the first of a month and on the first day of
          * the week — enough to place the week without repeating it seven
          * times. */
-        let premierDuMois = cal.component(.day, from: d) == 1
-        f.setLocalizedDateFormatFromTemplate(premierDuMois || dayIndex == 0 ? "dMMM" : "d")
-        return nom + " " + f.string(from: d)
+        let firstOfMonth = cal.component(.day, from: d) == 1
+        f.setLocalizedDateFormatFromTemplate(firstOfMonth || dayIndex == 0 ? "dMMM" : "d")
+        return name + " " + f.string(from: d)
     }
 
 // (EmptyDay follows the screen, at file scope)
@@ -510,7 +522,7 @@ extension RecipesScreen {
                         .padding(.horizontal, 15)
                         .padding(.vertical, 8)
                         .background(Tone.brandGradient, in: Capsule())
-                        .shadow(color: Tone.brandDeep.opacity(0.3), radius: 8, y: 4)
+                        .shadow(color: Tone.brandFill.opacity(0.3), radius: 8, y: 4)
                         .padding(.top, 13)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -535,7 +547,7 @@ extension RecipesScreen {
 
     private var disclaimer: some View {
         Text(Settings.medicalDisclaimer)
-            .scaledFont(Type.label)
+            .scaledFont(Type.note)
             .foregroundStyle(Tone.text3)
             .lineSpacing(2)
             .padding(.horizontal, Layout.gutter)
@@ -861,7 +873,7 @@ struct RecipeRow: View {
             .frame(width: Layout.thumb, height: Layout.thumb)
             .background(recipe.isSnack ? Tone.swap.opacity(0.10) : .clear,
                         in: RoundedRectangle(cornerRadius: Layout.thumbRadius, style: .continuous))
-                .shadow(color: .black.opacity(recipe.isSnack ? 0.18 : 0.4), radius: 7, y: 4)
+                .shadow(color: .black.opacity(recipe.isSnack ? 0.12 : 0.2), radius: 7, y: 4)
                 .saturation(result.status == .notAdaptable ? 0.3 : 1)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -870,16 +882,24 @@ struct RecipeRow: View {
                     .foregroundStyle(Tone.text)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                Text(recipe.subtitle)
-                    .scaledFont(Type.body)
-                    .foregroundStyle(Tone.text2)
-                    .lineLimit(1)
+                /* The verdict leads the line when there is something to know;
+                 * "Ready" is the quiet default. Ink on the word, colour on the
+                 * mark: amber on today's field is 4:1. */
+                HStack(spacing: 6) {
+                    if result.status != .asIs {
+                        VerdictMark(status: result.status, size: 8)
+                    }
+                    subtitleLine
+                        .scaledFont(Type.body)
+                        .foregroundStyle(Tone.text2)
+                        .lineLimit(1)
+                }
             }
 
             Spacer(minLength: 8)
 
-            /* Set by "Done" in cooking mode. Ink, not verdict green: the row
-             * carries no verdict any more, and a green mark read as one. */
+            /* Set by "Done" in cooking mode. Ink, not verdict green: a green
+             * mark would read as the verdict. */
             if cooked {
                 Image(systemName: "checkmark")
                     .scaledFont(Type.micro, weight: .semibold)
@@ -891,11 +911,16 @@ struct RecipeRow: View {
         .padding(.vertical, 13)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        /* The row shows no verdict; VoiceOver still says it. */
         .accessibilityHint(Text(spoken))
     }
 
-    /// What VoiceOver reads: the dot carries no word, so the label does.
+    private var subtitleLine: Text {
+        guard result.status != .asIs else { return Text(recipe.subtitle) }
+        return Text(Verdict.token(result)).fontWeight(.semibold).foregroundColor(Tone.text)
+            + Text(" \u{00B7} " + recipe.subtitle)
+    }
+
+    /// What VoiceOver adds: the mark carries no word, and "Ready" is not shown.
     private var spoken: String {
         switch result.status {
         case .asIs: return String(localized: "Ready as is")

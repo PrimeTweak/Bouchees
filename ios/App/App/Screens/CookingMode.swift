@@ -3,6 +3,9 @@
 // CookingMode.swift
 
 import SwiftUI
+import UIKit
+/* The system sound at the end of a timer. */
+import AudioToolbox
 
 struct CookingMode: View {
     let recipe: Recipe
@@ -122,10 +125,11 @@ struct CookingMode: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(relevant, id: \.listID) { i in
                         VStack(alignment: .leading, spacing: 2) {
+                            /* Ink on the wash; the arrow carries the amber. */
                             Text(String(format: String(localized: "%@ replaces %@."),
                                         i.toName ?? "", i.name))
                                 .scaledFont(Type.secondary, weight: .semibold)
-                                .foregroundStyle(Tone.swap)
+                                .foregroundStyle(Tone.text)
                             if let ratio = i.ratio {
                                 Text(ratio)
                                     .scaledFont(Type.secondary)
@@ -176,8 +180,10 @@ struct CookingMode: View {
                         .foregroundStyle(Tone.canvas)
                         .frame(width: 42, height: 42)
                         .background(Tone.text, in: Circle())
+                        .tapArea(42)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(running ? Text("Pause timer") : Text("Start timer"))
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 18)
@@ -204,21 +210,8 @@ struct CookingMode: View {
                 withAnimation(.soft(0.25)) { forward() }
             } label: {
                 Text(step == steps.count - 1 ? "Done" : "Next step")
-                    .scaledFont(Type.body, weight: .semibold)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 58)
-                    .background {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .fill(Tone.brandGradient)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                    .strokeBorder(.white.opacity(0.3), lineWidth: 0.75)
-                            }
-                    }
-                    .shadow(color: Tone.brandDeep.opacity(0.44), radius: 16, y: 10)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PrimaryButton(height: 58))
         }
         .padding(.top, 15)
         .padding(.bottom, 30)
@@ -269,10 +262,16 @@ struct CookingMode: View {
         return String(format: "%02d:%02d", s / 60, s % 60)
     }
 
+    /// At zero: a haptic and the system alert sound, since the parent is
+    /// looking at the pan rather than the screen.
     private func advanceTimer() {
         guard running, let s = secondsLeft, s > 0 else { return }
         secondsLeft = s - 1
-        if secondsLeft == 0 { running = false }
+        if secondsLeft == 0 {
+            running = false
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            AudioServicesPlaySystemSound(1005)
+        }
     }
 
     private func forward() {
@@ -325,10 +324,11 @@ private struct HowWasIt: View {
             HStack(spacing: 6) {
                 Image(systemName: "checkmark")
                     .scaledFont(Type.micro, weight: .bold)
+                    .foregroundStyle(Tone.yes)
                 Text("Cooked")
                     .scaledFont(Type.label, weight: .semibold)
+                    .foregroundStyle(Tone.text)
             }
-            .foregroundStyle(Tone.yes)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(Tone.yes.opacity(0.08), in: Capsule())
@@ -361,7 +361,7 @@ private struct IngredientsSheet: View {
                 Text("Ingredients").eyebrow().padding(.bottom, 10)
                 ForEach(ingredients.filter { $0.status != .omitted }) { i in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(i.qty.display + (i.unit.isEmpty ? "" : " " + i.unit))
+                        Text(i.displayQuantity)
                             .scaledFont(Type.caption, weight: .regular, design: .monospaced)
                             .foregroundStyle(Tone.text2)
                             .frame(width: 66, alignment: .leading)
@@ -370,7 +370,7 @@ private struct IngredientsSheet: View {
                             .foregroundStyle(Tone.text)
                         if i.status == .swapped {
                             Text(String(format: String(localized: "replaces %@"), i.name))
-                                .scaledFont(Type.micro, weight: .semibold)
+                                .scaledFont(Type.note, weight: .semibold)
                                 .foregroundStyle(Tone.swap)
                         }
                         Spacer(minLength: 0)

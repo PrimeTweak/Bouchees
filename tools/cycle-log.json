@@ -1,10 +1,10 @@
 {
-  "le": "2026-09-13T02:49:38.903Z",
-  "recettes": null,
+  "at": "2026-09-13T02:49:38.903Z",
+  "recipes": null,
   "images": {
-    "generees": 41,
-    "acceptees": 41,
-    "rejetees": [],
-    "photosARevoir": 31
+    "generated": 41,
+    "accepted": 41,
+    "rejected": [],
+    "photosToReview": 31
   }
 }

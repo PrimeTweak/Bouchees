@@ -1,77 +1,76 @@
-/* Tests du engine — node tests/test.js */
+/* Engine tests — node tests/test.js */
 "use strict";
-/* Everything in this file is written in English, with one deliberate
- * exception: the FIXTURES that feed the French normaliser. */
+/* Everything in this file is written in English, except the fixtures that
+ * stand for French input: labels, a partner feed, the web page's bridge. */
 const assert = require("assert");
 const path = require("path");
 const fs = require("fs");
 
-/* Ratings must go to a throwaway file. Set BEFORE any require de : qui
- * serveur.js celui-ci charge notes.js, fige son chemin au premier load. */
-process.env.BOUCHEES_NOTES = "/tmp/bouchees-notes-tests.json";
-try { fs.unlinkSync(process.env.BOUCHEES_NOTES); } catch (e) {}
+/* Ratings must go to a throwaway folder, set BEFORE anything loads
+ * ratings.js: it reads DATA_DIR once, on first load. */
+process.env.DATA_DIR = fs.mkdtempSync(path.join(require("os").tmpdir(), "bouchees-tests-"));
 
 const Engine = require(path.join(__dirname, "..", "engine", "engine.js"));
 const read = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", f), "utf8"));
-const lire2 = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
+const readRoot = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
 
 const data = {
   catalogue: read("ingredients.json"),
   substitutions: read("substitutions.json"),
   base: read("base.json")
 };
-const recettes = read("recipes.json");
-const parId = Object.fromEntries(recettes.map((r) => [r.id, r]));
+const seedRecipes = read("recipes.json");
+const byId = Object.fromEntries(seedRecipes.map((r) => [r.id, r]));
 
 let n = 0;
 /* Async tests run one after another, not all at once. Two server tests
  * that each replace global.fetch used to overlap: one test's stub answered
  * the other's calls, which passed on a fast machine and failed on CI. */
-let chaine = Promise.resolve();
-const enAttente = [];
+let chain = Promise.resolve();
+const pending = [];
 function test(name, fn) {
   n++;
   if (fn.constructor.name === "AsyncFunction") {
     /* Started only when the previous async test has finished. */
-    chaine = chaine.then(fn).then(
+    chain = chain.then(fn).then(
       function () { console.log("  ok  " + name); },
       function (e) { console.error("FAILED " + name + "\n      " + e.message); process.exitCode = 1; });
-    enAttente.push(chaine);
+    pending.push(chain);
     return;
   }
   try { fn(); console.log("  ok  " + name); }
   catch (e) { console.error("FAILED " + name + "\n      " + e.message); process.exitCode = 1; }
 }
-const adapter = (id, allergens, ageMois) =>
-  Engine.adapterRecette(parId[id], { allergens, ageMois }, data);
+const adapter = (id, allergens, ageMonths) =>
+  Engine.adaptRecipe(byId[id], { allergens, ageMonths }, data);
 const ing = (res, id) => res.ingredients.find((i) => i.id === id);
 
 /* ---------- data integrity ---------- */
 
 test("data: every recipe references ingredients from the catalogue", () => {
-  for (const r of recettes) for (const u of r.ingredients)
+  for (const r of seedRecipes) for (const u of r.ingredients)
     assert(data.catalogue[u.id], r.id + " → ingredient unknown : " + u.id);
 });
 
 test("data: every substitution option exists and every allergen is known", () => {
-  const familles = new Set(data.base.allergens.map((a) => a.id));
-  for (const regle of data.substitutions) {
-    assert(data.catalogue[regle.target], "target inconnue : " + regle.target);
-    for (const o of regle.options)
-      assert(o.id === "_omit" || data.catalogue[o.id], regle.target + " → option inconnue : " + o.id);
+  const families = new Set(data.base.allergens.map((a) => a.id));
+  for (const rule of data.substitutions) {
+    assert(data.catalogue[rule.target], "unknown target: " + rule.target);
+    for (const o of rule.options)
+      assert(o.id === "_omit" || data.catalogue[o.id], rule.target + " → unknown option: " + o.id);
   }
   for (const [id, def] of Object.entries(data.catalogue))
-    for (const a of def.allergens) assert(familles.has(a), id + " → famille inconnue : " + a);
+    for (const a of def.allergens) assert(families.has(a), id + " → unknown family: " + a);
   for (const r of data.base.ageRules)
     if (r.action.type === "swap") assert(data.catalogue[r.action.to], "swap to unknown : " + r.action.to);
 });
 
 test("data: age rules for one target run youngest band to oldest", () => {
-  const parCible = {};
+  const byTarget = {};
   for (const r of data.base.ageRules) {
-    if (parCible[r.target] !== undefined)
-      assert(r.beforeMonths > parCible[r.target], "ageRules out of order for " + r.target);
-    parCible[r.target] = r.beforeMonths;
+    if (byTarget[r.target] !== undefined)
+      assert(r.beforeMonths > byTarget[r.target], "ageRules out of order for " + r.target);
+    byTarget[r.target] = r.beforeMonths;
   }
 });
 
@@ -145,8 +144,8 @@ test("meatballs without mustard: the mustard is dropped, the recipe still works"
  * and oil" while the engine had just replaced the egg and the milk. */
 
 test("steps: the replacement name appears in the step text", () => {
-  const res = Engine.adapterRecette(parId["banana-oat-muffins"],
-    { allergens: ["milk", "egg"], ageMois: 24 }, data);
+  const res = Engine.adaptRecipe(byId["banana-oat-muffins"],
+    { allergens: ["milk", "egg"], ageMonths: 24 }, data);
   /* The wet-mixture step, wherever it sits: the standard moved it. */
   const step = res.steps.map((x) => x.toLowerCase()).find((x) => x.includes("applesauce")) || "";
   assert.ok(step.includes("applesauce"), "the replacement is named");
@@ -155,8 +154,8 @@ test("steps: the replacement name appears in the step text", () => {
 });
 
 test("steps: the original text stays available", () => {
-  const res = Engine.adapterRecette(parId["banana-oat-muffins"],
-    { allergens: ["milk", "egg"], ageMois: 24 }, data);
+  const res = Engine.adaptRecipe(byId["banana-oat-muffins"],
+    { allergens: ["milk", "egg"], ageMonths: 24 }, data);
   assert.ok(res.stepsOriginal.some((x) => /\begg\b/i.test(x)), "stepsOriginal untouched");
 });
 
@@ -164,8 +163,8 @@ test("steps: a leading allergen word is consumed with the noun", () => {
   /* Replacing only "butter" in "peanut butter" would leave "peanut sunflower
    * seed butter" — the allergen still in the sentence. */
   let touche = null;
-  recettes.forEach((r) => {
-    const res = Engine.adapterRecette(r, { allergens: ["peanut"], ageMois: 36 }, data);
+  seedRecipes.forEach((r) => {
+    const res = Engine.adaptRecipe(r, { allergens: ["peanut"], ageMonths: 36 }, data);
     (res.steps || []).forEach((st) => {
       const t = (typeof st === "string" ? st : st.text || "").toLowerCase();
       if (/\bpeanut\b/.test(t)) touche = r.id + ": " + t;
@@ -175,20 +174,20 @@ test("steps: a leading allergen word is consumed with the noun", () => {
 });
 
 test("steps: plurals are matched", () => {
-  let trouve = null;
-  recettes.forEach((r) => {
-    const res = Engine.adapterRecette(r, { allergens: ["egg"], ageMois: 36 }, data);
+  let found = null;
+  seedRecipes.forEach((r) => {
+    const res = Engine.adaptRecipe(r, { allergens: ["egg"], ageMonths: 36 }, data);
     (res.steps || []).forEach((st) => {
       const t = (typeof st === "string" ? st : st.text || "").toLowerCase();
-      if (/\beggs?\b/.test(t)) trouve = r.id + ": " + t;
+      if (/\beggs?\b/.test(t)) found = r.id + ": " + t;
     });
   });
-  assert.ok(!trouve, "no step says egg or eggs for an egg-avoiding profile — " + trouve);
+  assert.ok(!found, "no step says egg or eggs for an egg-avoiding profile — " + found);
 });
 
 test("steps: a recipe with no swap keeps its steps identical", () => {
-  const r = parId["banana-oat-muffins"];
-  const res = Engine.adapterRecette(r, { allergens: [], ageMois: 24 }, data);
+  const r = byId["banana-oat-muffins"];
+  const res = Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data);
   assert.deepStrictEqual(res.steps, r.steps, "untouched when nothing is swapped");
 });
 
@@ -198,43 +197,43 @@ test("steps: a recipe with no swap keeps its steps identical", () => {
  * the data. The engine was clean; the corpus was not. */
 
 test("units: no accented character in any unit", () => {
-  const fautifs = [];
-  recettes.forEach((r) => {
+  const offending = [];
+  seedRecipes.forEach((r) => {
     (r.ingredients || []).forEach((i) => {
-      if (i.unit && /[\u00C0-\u017F]/.test(i.unit)) fautifs.push(r.id + ": " + i.unit);
+      if (i.unit && /[\u00C0-\u017F]/.test(i.unit)) offending.push(r.id + ": " + i.unit);
     });
   });
-  assert.deepStrictEqual(fautifs, [], "every unit is written in English");
+  assert.deepStrictEqual(offending, [], "every unit is written in English");
 });
 
 test("units: the unit is a measure, not a preparation", () => {
   /* "ml haches" packed two things into one field. A unit is ml, g, unit,
    * clove — the preparation belongs in its own key. */
-  const connus = ["ml", "g", "kg", "l", "unit", "clove", "pinch", "slice", "tsp", "tbsp", "cup"];
-  const inconnus = new Set();
-  recettes.forEach((r) => {
+  const known = ["ml", "g", "kg", "l", "unit", "clove", "pinch", "slice", "tsp", "tbsp", "cup"];
+  const unknown = new Set();
+  seedRecipes.forEach((r) => {
     (r.ingredients || []).forEach((i) => {
-      if (i.unit && !connus.includes(i.unit)) inconnus.add(i.unit);
+      if (i.unit && !known.includes(i.unit)) unknown.add(i.unit);
     });
   });
-  assert.deepStrictEqual([...inconnus], [], "no compound units");
+  assert.deepStrictEqual([...unknown], [], "no compound units");
 });
 
 /* ---------- the week's shopping list ---------- */
 
 test("shopping: the list carries the replacement, never the allergen", () => {
-  const liste = Engine.listeEpicerie(recettes.slice(0, 7),
-    { allergens: ["milk", "egg"], ageMois: 24 }, data);
-  liste.forEach((l) => {
+  const list = Engine.shoppingList(seedRecipes.slice(0, 7),
+    { allergens: ["milk", "egg"], ageMonths: 24 }, data);
+  list.forEach((l) => {
     assert.ok(!/^(cow's milk|egg)$/i.test(l.name),
       "an avoided ingredient never appears: " + l.name);
   });
 });
 
 test("shopping: a swap says what it replaces", () => {
-  const liste = Engine.listeEpicerie(recettes.slice(0, 7),
-    { allergens: ["egg"], ageMois: 24 }, data);
-  const swaps = liste.filter((l) => l.replaces);
+  const list = Engine.shoppingList(seedRecipes.slice(0, 7),
+    { allergens: ["egg"], ageMonths: 24 }, data);
+  const swaps = list.filter((l) => l.replaces);
   if (swaps.length) {
     assert.ok(swaps.every((l) => typeof l.replaces === "string" && l.replaces.length),
       "every swapped line names the original");
@@ -242,8 +241,8 @@ test("shopping: a swap says what it replaces", () => {
 });
 
 test("shopping: quantities add only within the same unit", () => {
-  const liste = Engine.listeEpicerie(recettes, { allergens: [], ageMois: 36 }, data);
-  liste.forEach((l) => {
+  const list = Engine.shoppingList(seedRecipes, { allergens: [], ageMonths: 36 }, data);
+  list.forEach((l) => {
     const unites = l.quantities.map((q) => q.unit);
     assert.strictEqual(new Set(unites).size, unites.length,
       l.name + ": one entry per unit, never a total across units");
@@ -251,17 +250,17 @@ test("shopping: quantities add only within the same unit", () => {
 });
 
 test("shopping: every line lands in a known aisle", () => {
-  const connus = ["produce", "protein", "refrigerated", "pantry", "frozen", "other"];
-  const liste = Engine.listeEpicerie(recettes, { allergens: [], ageMois: 36 }, data);
-  liste.forEach((l) => {
-    assert.ok(connus.includes(l.aisle), l.name + " has aisle " + l.aisle);
+  const known = ["produce", "protein", "refrigerated", "pantry", "frozen", "other"];
+  const list = Engine.shoppingList(seedRecipes, { allergens: [], ageMonths: 36 }, data);
+  list.forEach((l) => {
+    assert.ok(known.includes(l.aisle), l.name + " has aisle " + l.aisle);
   });
 });
 
 test("shopping: an ingredient shared by several recipes appears once", () => {
-  const liste = Engine.listeEpicerie(recettes, { allergens: [], ageMois: 36 }, data);
-  const noms = liste.map((l) => l.name.toLowerCase());
-  assert.strictEqual(new Set(noms).size, noms.length, "no duplicate line");
+  const list = Engine.shoppingList(seedRecipes, { allergens: [], ageMonths: 36 }, data);
+  const names = list.map((l) => l.name.toLowerCase());
+  assert.strictEqual(new Set(names).size, names.length, "no duplicate line");
 });
 
 /* ---------- a week is a week ---------- */
@@ -272,16 +271,16 @@ test("shopping: an ingredient shared by several recipes appears once", () => {
 
 test("shopping: a free batch never produces an empty list", () => {
   const fs = require("fs");
-  const manif = path.join(__dirname, "..", "dist", "manifest.json");
-  if (!fs.existsSync(manif)) return;
-  const m = JSON.parse(fs.readFileSync(manif, "utf8"));
+  const manifestEntry = path.join(__dirname, "..", "dist", "manifest.json");
+  if (!fs.existsSync(manifestEntry)) return;
+  const m = JSON.parse(fs.readFileSync(manifestEntry, "utf8"));
   (m.free || []).forEach((id) => {
     const f = path.join(__dirname, "..", "dist", "batches", id + ".json");
     if (!fs.existsSync(f)) return;
     const lot = JSON.parse(fs.readFileSync(f, "utf8"));
     const arr = Array.isArray(lot) ? lot : (lot.recipes || []);
-    const liste = Engine.listeEpicerie(arr, { allergens: ["milk", "egg"], ageMois: 24 }, data);
-    assert.ok(liste.length > 0, id + " produced an empty shopping list");
+    const list = Engine.shoppingList(arr, { allergens: ["milk", "egg"], ageMonths: 24 }, data);
+    assert.ok(list.length > 0, id + " produced an empty shopping list");
   });
 });
 
@@ -304,20 +303,20 @@ test("bridge: every exported function runs in a bare context", () => {
     substitutions: read("substitutions.json"),
     base: read("base.json")
   });
-  vm.runInContext("PONT.load(d);", ctx);
+  vm.runInContext("BRIDGE.load(d);", ctx);
 
-  ctx.r = JSON.stringify(recettes.slice(0, 5));
+  ctx.r = JSON.stringify(seedRecipes.slice(0, 5));
   ctx.p = JSON.stringify({ ageMonths: 24, allergens: ["milk", "egg"] });
 
-  const liste = JSON.parse(vm.runInContext("PONT.shoppingList(r, p);", ctx));
-  assert.ok(Array.isArray(liste) && liste.length > 0,
+  const list = JSON.parse(vm.runInContext("BRIDGE.shoppingList(r, p);", ctx));
+  assert.ok(Array.isArray(list) && list.length > 0,
     "shoppingList returned nothing through the bridge");
 
-  const adapte = JSON.parse(vm.runInContext("PONT.adaptBatch(r, p);", ctx));
-  assert.ok(Array.isArray(adapte) && adapte.length === 5, "adaptBatch works");
+  const adapted = JSON.parse(vm.runInContext("BRIDGE.adaptBatch(r, p);", ctx));
+  assert.ok(Array.isArray(adapted) && adapted.length === 5, "adaptBatch works");
 
-  const stade = JSON.parse(vm.runInContext("PONT.stage(24);", ctx));
-  assert.ok(stade, "stage works");
+  const stage = JSON.parse(vm.runInContext("BRIDGE.stage(24);", ctx));
+  assert.ok(stage, "stage works");
 });
 
 test("bridge: shoppingList carries quantities and replacements", () => {
@@ -334,14 +333,14 @@ test("bridge: shoppingList carries quantities and replacements", () => {
     substitutions: read("substitutions.json"),
     base: read("base.json")
   });
-  vm.runInContext("PONT.load(d);", ctx);
-  ctx.r = JSON.stringify(recettes);
+  vm.runInContext("BRIDGE.load(d);", ctx);
+  ctx.r = JSON.stringify(seedRecipes);
   ctx.p = JSON.stringify({ ageMonths: 24, allergens: ["milk", "egg"] });
 
-  const liste = JSON.parse(vm.runInContext("PONT.shoppingList(r, p);", ctx));
-  assert.ok(liste.some((l) => l.quantities.length > 0), "quantities survive");
-  assert.ok(liste.some((l) => l.replaces), "replacements are named");
-  liste.forEach((l) => {
+  const list = JSON.parse(vm.runInContext("BRIDGE.shoppingList(r, p);", ctx));
+  assert.ok(list.some((l) => l.quantities.length > 0), "quantities survive");
+  assert.ok(list.some((l) => l.replaces), "replacements are named");
+  list.forEach((l) => {
     assert.ok(typeof l.name === "string" && l.name.length, "each line has a name");
     assert.ok(typeof l.aisle === "string" && l.aisle.length, "each line has an aisle");
   });
@@ -367,7 +366,7 @@ function ratio(a, b) {
 }
 
 test("contrast: every semantic colour clears 4.5:1 on its canvas", () => {
-  const clair = 0xFBF9F6, sombre = 0x0B0A09;
+  const clair = 0xFBF9F6, dark = 0x0B0A09;
   const paires = [
     ["text",  0x17140F, 0xF4F1EC],
     ["text2", 0x6B635A, 0x948C83],
@@ -377,7 +376,7 @@ test("contrast: every semantic colour clears 4.5:1 on its canvas", () => {
     ["brand", 0xC03A20, 0xFF7A5C]
   ];
   paires.forEach(([nom, l, d]) => {
-    const rl = ratio(l, clair), rd = ratio(d, sombre);
+    const rl = ratio(l, clair), rd = ratio(d, dark);
     assert.ok(rl >= 4.5, nom + " light is " + rl.toFixed(1) + ":1, needs 4.5");
     assert.ok(rd >= 4.5, nom + " dark is " + rd.toFixed(1) + ":1, needs 4.5");
   });
@@ -442,12 +441,41 @@ test("barcode: junk in, nothing out", () => {
   assert.deepEqual(Barcode.forms(null), []);
 });
 
+/* ---------- swapped quantities ---------- */
+
+test("swap: two eggs become a measured amount, not two units of applesauce", () => {
+  const recipe = { id: "t", name: "t", category: "breakfast", minAgeMonths: 6, steps: [],
+                   ingredients: [{ id: "egg", qty: 2, unit: "unit" }] };
+  const egg = Engine.adaptRecipe(recipe, { allergens: ["egg"], ageMonths: 24 }, data).ingredients[0];
+  assert.equal(egg.status, "swapped");
+  assert.notEqual(egg.unit, "unit", "the count was kept as the substitute's unit: " + egg.ratio);
+  assert.ok(egg.qty > 2, egg.qty + " " + egg.unit + " for " + egg.ratio);
+});
+
+test("swap: a rate scales, a share applies, and grams against millilitres say so", () => {
+  const adapt = (ingredient, allergens) => Engine.adaptRecipe({ id: "t", name: "t", category: "dinner",
+    minAgeMonths: 6, steps: [], ingredients: [ingredient] }, { allergens: allergens, ageMonths: 24 }, data).ingredients[0];
+  const flour = adapt({ id: "wheat_flour", qty: 30, unit: "ml", role: "binder" }, ["wheat"]);
+  assert.equal(flour.ratio, "half the amount of flour");
+  assert.equal(flour.qty, 15, "half of 30 ml came out as " + flour.qty);
+  const every = ["imported/imported-recipes.json", "generated/generated-recipes.json"]
+    .reduce((all, f) => all.concat(read(f)), read("recipes.json"));
+  for (const recipe of every.filter((r) => r.ingredients)) {
+    for (const combo of [["milk"], ["egg"], ["wheat"]]) {
+      Engine.adaptRecipe(recipe, { allergens: combo, ageMonths: 24 }, data).ingredients
+        .filter((i) => i.status === "swapped" && /^\d+ (ml|g)\b.* per /.test(i.ratio || ""))
+        .forEach((i) => assert.ok(i.unit === i.ratio.split(" ")[1] || /the recipe uses/.test(i.ratio),
+          recipe.id + ": " + i.toName + " kept " + i.qty + " " + i.unit + " for " + i.ratio));
+    }
+  }
+});
+
 /* ---------- the label lexicon ---------- */
 
 /* Real labels François scanned came back "not sure" on words a person
  * reads without hesitating. */
 
-function evaluerEtiquette(texte, evites) {
+function readLabel(text, avoided) {
   const vm = require("vm");
   const ctx = { module: { exports: {} }, console, JSON };
   vm.createContext(ctx);
@@ -462,14 +490,14 @@ function evaluerEtiquette(texte, evites) {
     base: read("base.json"),
     lexicon: read("label-lexicon.json")
   });
-  vm.runInContext("PONT.load(d);", ctx);
-  ctx.t = texte;
-  ctx.a = JSON.stringify(evites);
-  return JSON.parse(vm.runInContext("PONT.evaluateLabel(t, a);", ctx));
+  vm.runInContext("BRIDGE.load(d);", ctx);
+  ctx.t = text;
+  ctx.a = JSON.stringify(avoided);
+  return JSON.parse(vm.runInContext("BRIDGE.evaluateLabel(t, a);", ctx));
 }
 
 test("label: an enriched pasta box is read, not shrugged at", () => {
-  const v = evaluerEtiquette(
+  const v = readLabel(
     "durum wheat semolina, niacin, ferrous sulphate, thiamine mononitrate, " +
     "riboflavin, folic acid", ["milk", "egg", "peanut"]);
   assert.equal(v.status, "safe", "every word on this box is readable");
@@ -477,20 +505,34 @@ test("label: an enriched pasta box is read, not shrugged at", () => {
 });
 
 test("label: the same box IS wheat for a wheat-free child", () => {
-  const v = evaluerEtiquette("durum wheat semolina, niacin", ["wheat"]);
+  const v = readLabel("durum wheat semolina, niacin", ["wheat"]);
   assert.equal(v.status, "avoid", "semolina is wheat");
 });
 
 test("label: milk hides behind sodium caseinate", () => {
-  const v = evaluerEtiquette(
+  const v = readLabel(
     "sugar, sodium caseinate, natural flavour", ["milk"]);
   assert.equal(v.status, "avoid", "caseinate is a milk protein");
 });
 
-/* ---------- etiquettes : "contient" contre "peut contenir" ---------- */
+/* ---------- labels: "contains" against "may contain" ---------- */
+
+test("label: the fragment that named the allergen is reported, for highlighting", () => {
+  const v = readLabel("wheat flour, sugar, skim milk powder, salt", ["milk"]);
+  assert.equal(v.status, "avoid");
+  assert.deepEqual(v.flaggedIngredients, ["skim milk powder"]);
+  const clean = readLabel("rice, water, salt", ["milk"]);
+  assert.deepEqual(clean.flaggedIngredients, [], "nothing flagged on a clean label");
+  assert.deepEqual(readLabel("", ["milk"]).flaggedIngredients, [], "nor on an empty one");
+});
+
+test("label: a may-contain warning flags nothing in the list", () => {
+  const v = readLabel("wheat flour, sugar. May contain peanuts.", ["peanut"]);
+  assert.deepEqual(v.flaggedIngredients, []);
+});
 
 test("label: a factory warning is caution, not avoid", () => {
-  const v = evaluerEtiquette(
+  const v = readLabel(
     "wheat flour, sugar, canola oil. May contain peanuts.", ["peanut"]);
   assert.equal(v.status, "caution", "a warning is not an ingredient");
   assert.deepEqual(v.allergensFound, [], "nothing is declared present");
@@ -498,7 +540,7 @@ test("label: a factory warning is caution, not avoid", () => {
 });
 
 test("label: the same allergen IN the list is still avoid", () => {
-  const v = evaluerEtiquette(
+  const v = readLabel(
     "wheat flour, peanut butter, sugar", ["peanut"]);
   assert.equal(v.status, "avoid", "peanut butter is an ingredient");
 });
@@ -507,7 +549,7 @@ test("label: THE FALSE SAFE — 'may contain less than 2%' is a list, not a warn
   /* American labels open a sub-list of ingredients with the same two words a
    * cross-contamination warning uses. Reading it as a warning would turn real
    * whey into "caution" for a milk-allergic child. */
-  const v = evaluerEtiquette(
+  const v = readLabel(
     "enriched macaroni, salt. May contain less than 2% of: whey, butterfat.",
     ["milk"]);
   assert.equal(v.status, "avoid", "whey in a percentage sub-list IS present");
@@ -515,7 +557,7 @@ test("label: THE FALSE SAFE — 'may contain less than 2%' is a list, not a warn
 });
 
 test("label: a warning does not swallow the sentence after it", () => {
-  const v = evaluerEtiquette(
+  const v = readLabel(
     "rice flour, sugar. May contain tree nuts. Contains: milk.", ["milk", "tree_nut"]);
   assert.equal(v.status, "avoid", "the milk after the warning still counts");
   assert.ok(v.allergensFound.length >= 1, "milk is declared");
@@ -523,7 +565,7 @@ test("label: a warning does not swallow the sentence after it", () => {
 });
 
 test("label: an allergen both present and warned about is named once", () => {
-  const v = evaluerEtiquette(
+  const v = readLabel(
     "wheat flour, peanut butter. May contain peanuts.", ["peanut"]);
   assert.equal(v.status, "avoid");
   assert.equal(v.mayContain.length, 0,
@@ -534,7 +576,7 @@ test("label: French warnings are read too", () => {
   ["Peut contenir des traces d'arachides.",
    "Fabriqué dans une usine qui utilise des arachides.",
    "Traces possibles d'arachides."].forEach((sentence) => {
-    const v = evaluerEtiquette("farine de riz, sucre. " + sentence, ["peanut"]);
+    const v = readLabel("farine de riz, sucre. " + sentence, ["peanut"]);
     assert.equal(v.status, "caution", sentence + " should read as a warning");
   });
 });
@@ -544,65 +586,65 @@ test("label: English warning wordings are read too", () => {
    "Manufactured in a facility that also processes peanuts.",
    "Made on shared equipment with peanuts.",
    "Produced in a plant that handles peanuts."].forEach((sentence) => {
-    const v = evaluerEtiquette("rice flour, sugar. " + sentence, ["peanut"]);
+    const v = readLabel("rice flour, sugar. " + sentence, ["peanut"]);
     assert.equal(v.status, "caution", sentence + " should read as a warning");
   });
 });
 
 test("label: an unread word outranks a warning", () => {
   /* A known risk a parent can weigh must never hide an unmeasured one. */
-  const v = evaluerEtiquette(
+  const v = readLabel(
     "rice flour, zorbulax gum. May contain peanuts.", ["peanut"]);
   assert.equal(v.status, "uncertain", "the unreadable word wins");
   assert.equal(v.mayContain.length, 1, "the warning still travels");
 });
 
 test("label: a warning about an allergen the child does not avoid is silent", () => {
-  const v = evaluerEtiquette(
+  const v = readLabel(
     "rice flour, sugar. May contain peanuts.", ["milk"]);
   assert.equal(v.status, "safe", "a peanut warning is nothing to a milk profile");
   assert.equal(v.mayContain.length, 0);
 });
 
 test("label: no warning at all still reaches safe", () => {
-  const v = evaluerEtiquette("rice flour, sugar, salt", ["peanut"]);
+  const v = readLabel("rice flour, sugar, salt", ["peanut"]);
   assert.equal(v.status, "safe");
   assert.equal(v.mayContain.length, 0);
 });
 
 test("label: whey, lactose and butterfat are all milk", () => {
   ["whey powder", "lactose", "butterfat", "milk solids"].forEach((t) => {
-    assert.equal(evaluerEtiquette("sugar, " + t, ["milk"]).status, "avoid",
+    assert.equal(readLabel("sugar, " + t, ["milk"]).status, "avoid",
       t + " should read as milk");
   });
 });
 
 test("label: soy lecithin is soy", () => {
-  assert.equal(evaluerEtiquette("cocoa, soy lecithin", ["soy"]).status, "avoid");
+  assert.equal(readLabel("cocoa, soy lecithin", ["soy"]).status, "avoid");
 });
 
 test("label: a French Quebec label reads the same", () => {
-  const v = evaluerEtiquette(
+  const v = readLabel(
     "semoule de ble dur, niacine, sulfate ferreux, riboflavine", ["wheat"]);
   assert.equal(v.status, "avoid", "the French name resolves too");
 });
 
 test("label: the longest term wins — peanut butter is not butter", () => {
-  const v = evaluerEtiquette("peanut butter, oats, honey", ["milk"]);
+  const v = readLabel("peanut butter, oats, honey", ["milk"]);
   assert.equal(v.status, "safe", "peanut butter must not read as dairy butter");
 });
 
 test("label: an unknown word still blocks a safe verdict", () => {
-  const v = evaluerEtiquette("sugar, zorblatt extract", ["milk"]);
+  const v = readLabel("sugar, zorblatt extract", ["milk"]);
   assert.notEqual(v.status, "safe", "an unread word is never safe");
 });
 
 test("label: the lexicon covers the eleven allergen families", () => {
   const lex = read("label-lexicon.json");
-  const familles = new Set(Object.values(lex.allergens));
+  const families = new Set(Object.values(lex.allergens));
   ["wheat", "milk", "egg", "peanut", "tree_nut", "soy", "sesame",
    "fish", "shellfish", "mustard", "sulphites"].forEach((f) => {
-    assert.ok(familles.has(f), f + " has no term in the lexicon");
+    assert.ok(families.has(f), f + " has no term in the lexicon");
   });
   assert.ok(Object.keys(lex.allergens).length > 200, "at least 200 allergen terms");
   assert.ok(lex.safe.length > 300, "at least 300 safe terms");
@@ -624,8 +666,8 @@ function planInitial(ids) {
 function planMove(days, id, to) {
   const out = {};
   Object.keys(days).forEach((k) => {
-    const reste = days[k].filter((x) => x !== id);
-    if (reste.length) out[k] = reste;
+    const rest = days[k].filter((x) => x !== id);
+    if (rest.length) out[k] = rest;
   });
   (out[to] = out[to] || []).push(id);
   return out;
@@ -694,11 +736,11 @@ test("week: the plan is deterministic — the same week opens the same way", () 
 test("week: no recipe is ever lost by moving", () => {
   const ids = ["a", "b", "c", "d", "e", "f", "g"];
   let p = planInitial(ids);
-  [["a", 6], ["g", 0], ["d", 6], ["b", 3]].forEach(([id, jour]) => {
-    p = planMove(p, id, jour);
+  [["a", 6], ["g", 0], ["d", 6], ["b", 3]].forEach(([id, day]) => {
+    p = planMove(p, id, day);
   });
-  const restants = Object.values(p).flat().sort();
-  assert.deepEqual(restants, ids.slice().sort(), "every recipe is still somewhere");
+  const remaining = Object.values(p).flat().sort();
+  assert.deepEqual(remaining, ids.slice().sort(), "every recipe is still somewhere");
 });
 
 /* ---------- age rules ---------- */
@@ -759,7 +801,7 @@ test("no valid substitute → status non_adaptable with a blocking alert (gated 
     base: data.base,
     substitutions: [{ target: "egg", role: "binder", options: [{ id: "aquafaba", ratio: "45 ml", minAgeMonths: 12 }] }]
   };
-  const r = Engine.adapterRecette(parId["fluffy-pancakes"], { allergens: ["egg"], ageMois: 8 }, donneesTest);
+  const r = Engine.adaptRecipe(byId["fluffy-pancakes"], { allergens: ["egg"], ageMonths: 8 }, donneesTest);
   assert.equal(r.status, "not_adaptable");
   assert(r.alerts.some((a) => a.level === "blocking"));
   assert.equal(ing(r, "egg").status, "blocked");
@@ -767,7 +809,7 @@ test("no valid substitute → status non_adaptable with a blocking alert (gated 
 
 test("an avoided ingredient with no rule at all blocks the recipe", () => {
   const donneesTest = { catalogue: data.catalogue, base: data.base, substitutions: [] };
-  const r = Engine.adapterRecette(parId["silky-hummus"], { allergens: ["sesame"], ageMois: 12 }, donneesTest);
+  const r = Engine.adaptRecipe(byId["silky-hummus"], { allergens: ["sesame"], ageMonths: 12 }, donneesTest);
   assert.equal(r.status, "not_adaptable");
 });
 
@@ -783,8 +825,8 @@ test("same input, same output: identical serialisation across three calls", () =
 /* ---------- property test: the safety invariant ---------- */
 
 test("INVARIANT: no adapted recipe holds an avoided allergen, none under its minimum age", () => {
-  const familles = data.base.allergens.map((a) => a.id);
-  const combos = familles.map((f) => [f]).concat([
+  const families = data.base.allergens.map((a) => a.id);
+  const combos = families.map((f) => [f]).concat([
     ["milk", "soy"], ["egg", "wheat"], ["milk", "egg"], ["peanut", "sesame"],
     ["peanut", "tree_nut", "sesame", "soy"], ["milk", "egg", "wheat", "soy"],
     ["fish", "wheat"], ["milk", "wheat"]
@@ -792,18 +834,18 @@ test("INVARIANT: no adapted recipe holds an avoided allergen, none under its min
   const ages = [6, 8, 9, 12, 18, 24, 48, 60];
   let verifies = 0;
 
-  for (const recette of recettes)
+  for (const recipe of seedRecipes)
     for (const combo of combos)
-      for (const ageMois of ages) {
-        const r = Engine.adapterRecette(recette, { allergens: combo, ageMois }, data);
+      for (const ageMonths of ages) {
+        const r = Engine.adaptRecipe(recipe, { allergens: combo, ageMonths }, data);
         if (r.status === "not_adaptable") { verifies++; continue; }
-        const croise = r.remainingAllergens.filter((a) => combo.includes(a));
-        assert.equal(croise.length, 0,
-          recette.id + " [" + combo + "] at " + ageMois + " months leaks: " + croise);
+        const crossed = r.remainingAllergens.filter((a) => combo.includes(a));
+        assert.equal(crossed.length, 0,
+          recipe.id + " [" + combo + "] at " + ageMonths + " months leaks: " + crossed);
         for (const i of r.ingredients) if (i.status === "swapped") {
-          const regle = data.substitutions.find((s) => s.target === i.id && s.role === i.role);
-          const opt = regle && regle.options.find((o) => o.id === i.to);
-          if (opt) assert(opt.minAgeMonths <= ageMois, i.id + "→" + i.to + " under its minimum age at " + ageMois + " months");
+          const rule = data.substitutions.find((s) => s.target === i.id && s.role === i.role);
+          const opt = rule && rule.options.find((o) => o.id === i.to);
+          if (opt) assert(opt.minAgeMonths <= ageMonths, i.id + "→" + i.to + " under its minimum age at " + ageMonths + " months");
         }
         verifies++;
       }
@@ -813,8 +855,8 @@ test("INVARIANT: no adapted recipe holds an avoided allergen, none under its min
 /* ---------- batch 3 : normaliseur ---------- */
 
 const { normalizeLine } = require(path.join(__dirname, "..", "ingest", "normalizer.js"));
-const lexique = lire2("ingest/lexicon.json");
-const norm = (l) => normalizeLine(l, lexique, data.catalogue);
+const lexiconData = readRoot("ingest/lexicon.json");
+const norm = (l) => normalizeLine(l, lexiconData, data.catalogue);
 
 test("normaliser: 2 cups all-purpose flour becomes wheat flour, 500 ml", () => {
   const r = norm("2 cups all-purpose flour");
@@ -881,90 +923,90 @@ test("importer: a curated role overrides the default one", () => {
 
 test("end to end: fried rice without soy takes coconut aminos", () => {
   const r = importation.imported.find((x) => x.id === "vegetable-fried-rice");
-  const res = Engine.adapterRecette(r, { allergens: ["soy"], ageMois: 12 }, data);
+  const res = Engine.adaptRecipe(r, { allergens: ["soy"], ageMonths: 12 }, data);
   assert.equal(res.ingredients.find((i) => i.id === "soy_sauce").to, "coconut_aminos");
 });
 
 test("end to end: risotto without shellfish swaps shrimp for chicken", () => {
   const r = importation.imported.find((x) => x.id === "creamy-shrimp-and-pea-risotto");
-  const res = Engine.adapterRecette(r, { allergens: ["shellfish"], ageMois: 12 }, data);
+  const res = Engine.adaptRecipe(r, { allergens: ["shellfish"], ageMonths: 12 }, data);
   assert.equal(res.ingredients.find((i) => i.id === "shrimp").to, "chicken");
 });
 
 test("end to end: granola without sulphites replaces the dried apricots", () => {
   const r = importation.imported.find((x) => x.id === "soft-apricot-granola");
-  const res = Engine.adapterRecette(r, { allergens: ["sulphites"], ageMois: 24 }, data);
+  const res = Engine.adaptRecipe(r, { allergens: ["sulphites"], ageMonths: 24 }, data);
   assert.equal(res.ingredients.find((i) => i.id === "dried_apricots").to, "raisins");
 });
 
 /* ---------- wider invariant: seed plus imported ---------- */
 
 test("INVARIANT across the whole corpus: no leak, nothing under age", () => {
-  const familles = data.base.allergens.map((a) => a.id);
-  const combos = familles.map((f) => [f]).concat([
+  const families = data.base.allergens.map((a) => a.id);
+  const combos = families.map((f) => [f]).concat([
     ["milk", "soy"], ["egg", "wheat"], ["soy", "wheat"], ["shellfish", "fish"],
     ["sulphites", "tree_nut"], ["milk", "egg", "wheat", "soy"]
   ]);
   const ages = [6, 9, 12, 24, 48];
-  const corpus = recettes.concat(importation.imported);
+  const corpus = seedRecipes.concat(importation.imported);
   let verifies = 0;
-  for (const recette of corpus)
+  for (const recipe of corpus)
     for (const combo of combos)
-      for (const ageMois of ages) {
-        const r = Engine.adapterRecette(recette, { allergens: combo, ageMois }, data);
+      for (const ageMonths of ages) {
+        const r = Engine.adaptRecipe(recipe, { allergens: combo, ageMonths }, data);
         if (r.status === "not_adaptable") { verifies++; continue; }
-        const croise = r.remainingAllergens.filter((a) => combo.includes(a));
-        assert.equal(croise.length, 0, recette.id + " [" + combo + "] laisse passer : " + croise);
+        const crossed = r.remainingAllergens.filter((a) => combo.includes(a));
+        assert.equal(crossed.length, 0, recipe.id + " [" + combo + "] laisse passer : " + crossed);
         verifies++;
       }
-  console.log("      " + verifies + " combinaisons (corpus de " + corpus.length + " recettes)");
+  console.log("      " + verifies + " combinations (corpus of " + corpus.length + " recipes)");
 });
 
 /* ---------- visual system ---------- */
 
 const Illustration = require(path.join(__dirname, "..", "web", "illustration.js"));
-const corpusVisuel = recettes.concat(importation.imported);
+const visualCorpus = seedRecipes.concat(importation.imported);
 
 test("illustration: all thirty recipes produce well-formed SVG", () => {
-  for (const r of corpusVisuel) {
-    const res = Engine.adapterRecette(r, { allergens: [], ageMois: 24 }, data);
-    const svg = Illustration.plat(res, data.catalogue, r.category);
+  for (const r of visualCorpus) {
+    const res = Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data);
+    const svg = Illustration.dish(res, data.catalogue, r.category);
     assert(svg.startsWith("<svg") && svg.endsWith("</svg>"), r.id);
-    assert(!/undefined|NaN|null/.test(svg), r.id + " contient une valeur invalide");
+    assert(!/undefined|NaN|null/.test(svg), r.id + " holds an invalid value");
     assert(!/<\/script/i.test(svg), r.id);
   }
 });
 
 test("illustration: the same recipe and profile give the same SVG", () => {
-  const r = parId["mac-and-cheese-with-hidden-squash"];
-  const f = () => Illustration.plat(Engine.adapterRecette(r, { allergens: ["milk"], ageMois: 12 }, data), data.catalogue, r.category);
+  const r = byId["mac-and-cheese-with-hidden-squash"];
+  const f = () => Illustration.dish(Engine.adaptRecipe(r, { allergens: ["milk"], ageMonths: 12 }, data), data.catalogue, r.category);
   assert.equal(f(), f());
 });
 
 test("illustration: the image CHANGES when the recipe adapts", () => {
-  const r = parId["date-energy-bites"];
-  const before = Illustration.plat(Engine.adapterRecette(r, { allergens: [], ageMois: 24 }, data), data.catalogue, r.category);
-  const after = Illustration.plat(Engine.adapterRecette(r, { allergens: ["peanut"], ageMois: 24 }, data), data.catalogue, r.category);
+  const r = byId["date-energy-bites"];
+  const before = Illustration.dish(Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data), data.catalogue, r.category);
+  const after = Illustration.dish(Engine.adaptRecipe(r, { allergens: ["peanut"], ageMonths: 24 }, data), data.catalogue, r.category);
   assert.notEqual(before, after, "a stock photo could not do this");
 });
 
 test("illustration: a dropped ingredient leaves the image", () => {
-  const r = parId["turkey-and-apple-meatballs"];
-  const avec = Illustration.plat(Engine.adapterRecette(r, { allergens: [], ageMois: 24 }, data), data.catalogue, r.category);
-  const sans = Illustration.plat(Engine.adapterRecette(r, { allergens: ["mustard"], ageMois: 24 }, data), data.catalogue, r.category);
-  assert.notEqual(avec, sans);
+  const r = byId["turkey-and-apple-meatballs"];
+  const withIt = Illustration.dish(Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data), data.catalogue, r.category);
+  const sans = Illustration.dish(Engine.adaptRecipe(r, { allergens: ["mustard"], ageMonths: 24 }, data), data.catalogue, r.category);
+  assert.notEqual(withIt, sans);
 });
 
 test("illustration: every catalogue ingredient has a colour and a shape", () => {
   for (const [id, def] of Object.entries(data.catalogue)) {
-    const v = Illustration.visuelDe(id, def.roles[0], data.catalogue);
+    const v = Illustration.visualOf(id, def.roles[0], data.catalogue);
     assert(Array.isArray(v) && /^#[0-9A-Fa-f]{6}$/.test(v[0]), id + " → couleur invalide");
   }
 });
 
 test("illustration: every allergen family has its glyph", () => {
   for (const a of data.base.allergens) {
-    const g = Illustration.glyphe(a.id);
+    const g = Illustration.glyph(a.id);
     assert(/<(path|circle|ellipse)/.test(g), a.id + " → glyphe manquant");
   }
 });
@@ -979,47 +1021,47 @@ const Images = require(path.join(__dirname, "..", "generation", "images.js"));
 const Stripe = require(path.join(__dirname, "..", "server", "stripe.js"));
 const Server = require(path.join(__dirname, "..", "server", "server.js"));
 const crypto2 = require("crypto");
-let corpusComplet = recettes.concat(importation.imported);
-try { corpusComplet = corpusComplet.concat(lire2("data/generated/generated-recipes.json")); } catch (e) {}
+let fullCorpus = seedRecipes.concat(importation.imported);
+try { fullCorpus = fullCorpus.concat(readRoot("data/generated/generated-recipes.json")); } catch (e) {}
 
 /* --- B : rapport de gaps --- */
 
 test("gaps: an 18-month recipe does not count as usable at 6 months", () => {
-  const cases = Gaps.analyse(corpusComplet);
-  const c = cases.find((x) => x.ageMois === 6 && x.profile.length === 1 && x.profile[0] === "milk");
-  const tropVieilles = corpusComplet.filter((r) => r.minAgeMonths > 6).length;
-  assert.equal(c.outOfAge, tropVieilles);
-  assert.equal(c.as_is + c.adapted + c.not_adaptable + c.outOfAge, corpusComplet.length);
+  const cases = Gaps.analyse(fullCorpus);
+  const c = cases.find((x) => x.ageMonths === 6 && x.profile.length === 1 && x.profile[0] === "milk");
+  const tooOld = fullCorpus.filter((r) => r.minAgeMonths > 6).length;
+  assert.equal(c.outOfAge, tooOld);
+  assert.equal(c.as_is + c.adapted + c.not_adaptable + c.outOfAge, fullCorpus.length);
 });
 
 test("gaps: the ranking puts the emptiest combinations first", () => {
-  const cl = Gaps.classify(Gaps.analyse(corpusComplet));
+  const cl = Gaps.classify(Gaps.analyse(fullCorpus));
   for (let i = 1; i < cl.length; i++) assert(cl[i - 1].missing >= cl[i].missing);
 });
 
 test("gaps: the brief merges identical gaps instead of repeating them", () => {
-  const cmd = Gaps.commande(Gaps.classify(Gaps.analyse(corpusComplet)));
-  const cles = cmd.map((c) => c.categories[0] + "|" + c.evite.join(","));
+  const cmd = Gaps.brief(Gaps.classify(Gaps.analyse(fullCorpus)));
+  const cles = cmd.map((c) => c.categories[0] + "|" + c.avoids.join(","));
   assert.equal(new Set(cles).size, cles.length, "the commission holds duplicates");
 });
 
 test("gaps: a truncated corpus opens a visible gap", () => {
-  const ampute = corpusComplet.filter((r) => r.category !== "Snack");
-  const cl = Gaps.classify(Gaps.analyse(ampute));
-  assert(cl[0].missingCategories["Snack"] >= Gaps.SEUIL_CATEGORIE - 0);
+  const trimmed = fullCorpus.filter((r) => r.category !== "Snack");
+  const cl = Gaps.classify(Gaps.analyse(trimmed));
+  assert(cl[0].missingCategories["Snack"] >= Gaps.CATEGORY_THRESHOLD - 0);
 });
 
 /* --- A : publication --- */
 
 test("publishing: every recipe has a card and a body, and nothing else", () => {
-  const r = Publisher.publier();
-  assert.equal(r.catalogue.length, corpusComplet.length, "one card per recipe");
-  assert.equal(Object.keys(r.bodies).length, corpusComplet.length, "one body per recipe");
+  const r = Publisher.publish();
+  assert.equal(r.catalogue.length, fullCorpus.length, "one card per recipe");
+  assert.equal(Object.keys(r.bodies).length, fullCorpus.length, "one body per recipe");
   assert.equal(r.unknownCategory.length, 0, "neither Meal nor Snack: " + r.unknownCategory);
 });
 
 test("publishing: the catalogue holds NO ingredient and NO step, only what is public", () => {
-  const r = Publisher.publier();
+  const r = Publisher.publish();
   const txt = JSON.stringify(r.catalogue);
   assert(!/"ingredients"|"steps"/.test(txt), "the catalogue leaks a body");
   r.catalogue.forEach((c) => {
@@ -1031,7 +1073,7 @@ test("publishing: the catalogue holds NO ingredient and NO step, only what is pu
 });
 
 test("publishing: the adaptability matrix says as_is only where the allergen is absent", () => {
-  const r = Publisher.publier();
+  const r = Publisher.publish();
   r.catalogue.forEach((c) => {
     c.allergens.forEach((a) => {
       assert.notEqual(c.adaptability[a], "as_is", c.id + " contains " + a + " yet says as_is");
@@ -1040,49 +1082,49 @@ test("publishing: the adaptability matrix says as_is only where the allergen is 
 });
 
 test("publishing: the safety tables sit outside the bodies", () => {
-  const r = Publisher.publier();
-  assert(r.securite.substitutions.length > 0 && r.securite.base.allergens.length === 11);
+  const r = Publisher.publish();
+  assert(r.safety.substitutions.length > 0 && r.safety.base.allergens.length === 11);
   Object.values(r.bodies).forEach((b) => { assert(!b.substitutions && !b.allergenesTable, b.id); });
 });
 
 test("publishing: the free list only names recipes that exist", () => {
-  const r = Publisher.publier();
+  const r = Publisher.publish();
   const ids = new Set(r.catalogue.map((c) => c.id));
   r.manifest.free.forEach((id) => assert(ids.has(id), "free names a ghost: " + id));
   assert(r.manifest.free.length >= 10, "the free list is the free tier; it cannot be empty");
 });
 
-/* --- C : prompt et validateur --- */
+/* --- C: prompt and validator --- */
 
 test("prompt: offers only ingredients compatible with the brief", () => {
-  const autorises = RecipePrompt.ingredientsAutorises(data.catalogue, ["milk", "egg"]);
-  autorises.forEach((id) => {
+  const allowed = RecipePrompt.allowedIngredients(data.catalogue, ["milk", "egg"]);
+  allowed.forEach((id) => {
     const a = data.catalogue[id].allergens;
     assert(!a.includes("milk") && !a.includes("egg"), id + " should not be offered");
   });
-  assert(autorises.includes("applesauce") && !autorises.includes("butter"));
+  assert(allowed.includes("applesauce") && !allowed.includes("butter"));
 });
 
 test("validator: rejects an ingredient the model invented", () => {
-  const faux = { id: "test-invente", name: "Test", category: "Collation", minAgeMonths: 12, timeMinutes: 10,
+  const faux = { id: "test-invented", name: "Test", category: "Snack", minAgeMonths: 12, timeMinutes: 10,
     ingredients: [{ id: "graines_de_tournesol_grillees", qty: 100, unit: "ml" }, { id: "banana", qty: 1, unit: "unit" }],
-    steps: ["Mélanger les ingredients.", "Servir tiède."] };
-  const v = Validator.validate(faux, { evite: [], ageMois: 12, categories: ["Collation"] }, data);
+    steps: ["Mix the ingredients.", "Serve warm."] };
+  const v = Validator.validate(faux, { avoids: [], ageMonths: 12, categories: ["Snack"] }, data);
   assert.equal(v.ok, false);
-  assert(v.erreurs.some((x) => /hors catalogue/.test(x)));
+  assert(v.errors.some((x) => /outside the catalogue/.test(x)));
 });
 
 test("validator: rejects a recipe holding the excluded allergen", () => {
-  const faux = { id: "test-fuite", name: "Test", category: "Collation", minAgeMonths: 12, timeMinutes: 10,
+  const faux = { id: "test-leak", name: "Test", category: "Snack", minAgeMonths: 12, timeMinutes: 10,
     ingredients: [{ id: "cow_milk", qty: 250, unit: "ml", role: "liquid" }, { id: "banana", qty: 1, unit: "unit" }],
-    steps: ["Mélanger les ingredients.", "Servir frais."] };
-  const v = Validator.validate(faux, { evite: ["milk"], ageMois: 12, categories: ["Collation"] }, data);
+    steps: ["Mix the ingredients.", "Serve cold."] };
+  const v = Validator.validate(faux, { avoids: ["milk"], ageMonths: 12, categories: ["Snack"] }, data);
   assert.equal(v.ok, false);
-  assert(v.erreurs.some((x) => /allergen the commission excludes/.test(x)));
+  assert(v.errors.some((x) => /allergen the brief excludes/.test(x)));
 });
 
 test("validator: accepts a compliant recipe and flags the ambiguous role", () => {
-  const bonne = { id: "test-conforme", name: "Compote de pommes et banane", category: "Snack",
+  const compliant = { id: "test-compliant", name: "Applesauce and banana", category: "Snack",
     servings: "4 portions", minAgeMonths: 6, timeMinutes: 10,
     ingredients: [{ id: "applesauce", qty: 250, unit: "ml", role: "binder" },
                   { id: "banana", qty: 1, unit: "unit" }, { id: "cinnamon", qty: 1, unit: "ml" }],
@@ -1092,123 +1134,123 @@ test("validator: accepts a compliant recipe and flags the ambiguous role", () =>
             "Spoon into 4 small bowls.",
             "Chill 20 minutes, until cold and slightly set.",
             "Serve at 6 months as is; keeps 2 days in the fridge."] };
-  const v = Validator.validate(bonne, { evite: ["milk", "egg", "wheat"], ageMois: 6, categories: ["Snack"] }, data);
-  assert.equal(v.ok, true, v.erreurs.join(" / "));
+  const v = Validator.validate(compliant, { avoids: ["milk", "egg", "wheat"], ageMonths: 6, categories: ["Snack"] }, data);
+  assert.equal(v.ok, true, v.errors.join(" / "));
 });
 
 test("validator: refuses a taken id and marketing superlatives", () => {
-  const d = { id: "banana-oat-muffins", name: "Les meilleurs muffins", category: "Collation",
+  const d = { id: "banana-oat-muffins", name: "The best muffins", category: "Snack",
     minAgeMonths: 12, timeMinutes: 20, ingredients: [{ id: "banana", qty: 1, unit: "unit" }, { id: "rolled_oats", qty: 250, unit: "ml" }],
-    steps: ["Mélanger les ingredients.", "Cuire vingt minutes."] };
-  const v = Validator.validate(d, { evite: [], ageMois: 12, categories: ["Collation"] }, data, corpusComplet.map((r) => r.id));
+    steps: ["Mix the ingredients.", "Bake twenty minutes."] };
+  const v = Validator.validate(d, { avoids: [], ageMonths: 12, categories: ["Snack"] }, data, fullCorpus.map((r) => r.id));
   assert.equal(v.ok, false);
-  assert(v.erreurs.some((x) => /déjà utilisé/.test(x)));
+  assert(v.errors.some((x) => /already used/.test(x)));
 });
 
 /* --- D : images --- */
 
 test("images: the prompt NAMES the dish, not only its ingredients", () => {
-  const m = parId["banana-oat-muffins"];
-  const pm = Images.promptPour(m, data);
-  assert(pm.positif.toLowerCase().startsWith("homemade banana oat muffins"),
-    "le titre doit mener : " + pm.positif.slice(0, 60));
-  assert(/muffins in paper liners/.test(pm.positif),
+  const m = byId["banana-oat-muffins"];
+  const pm = Images.promptFor(m, data);
+  assert(pm.positive.toLowerCase().startsWith("homemade banana oat muffins"),
+    "the title must lead: " + pm.positive.slice(0, 60));
+  assert(/muffins in paper liners/.test(pm.positive),
     "the shape comes from servings");
-  assert.equal(pm.plat, m.name, "the dish name is passed to the vision check");
+  assert.equal(pm.dish, m.name, "the dish name is passed to the vision check");
 
-  const pain = Images.promptPour(parId["banana-bread"], data);
-  assert(/a loaf on a board/.test(pain.positif), "1 loaf gives a loaf, not a bowl");
+  const loafRecipe = Images.promptFor(byId["banana-bread"], data);
+  assert(/a loaf on a board/.test(loafRecipe.positive), "1 loaf gives a loaf, not a bowl");
 
-  const r = parId["squash-and-coconut-soup"];
-  const p = Images.promptPour(r, data);
+  const r = byId["squash-and-coconut-soup"];
+  const p = Images.promptFor(r, data);
   /* Image models are trained on English captions: the prompt has to come out
    * in English, with the ingredient names translated. */
-  assert(/butternut squash/i.test(p.positif), "l'ingredient dominant must be nommé en anglais");
-  assert(/coconut milk/i.test(p.positif));
-  assert(!/courge|lait de coco/i.test(p.positif), "no mot français ne must rester");
-  assert(/no visible egg/.test(p.negatif), "les exclusions doivent be explicites");
+  assert(/butternut squash/i.test(p.positive), "the main ingredient must be named in English");
+  assert(/coconut milk/i.test(p.positive));
+  assert(!/courge|lait de coco/i.test(p.positive), "no French word may remain");
+  assert(/no visible egg/.test(p.negative), "the exclusions must be explicit");
   /* The review list is for a human reader, and it now names the dish first. */
-  assert(p.aVerifier[0].startsWith("the dish looks like"));
-  assert(p.aVerifier.some((x) => /^check:/.test(x)));
+  assert(p.toVerify[0].startsWith("the dish looks like"));
+  assert(p.toVerify.some((x) => /^check:/.test(x)));
 });
 
 test("images: the framing varies but stays stable for one recipe", () => {
-  const a = Images.promptPour(parId["squash-and-coconut-soup"], data).positif;
-  const b = Images.promptPour(parId["squash-and-coconut-soup"], data).positif;
-  assert.equal(a, b, "same recipe, same cadrage — sinon l'image change at chaque passage");
+  const a = Images.promptFor(byId["squash-and-coconut-soup"], data).positive;
+  const b = Images.promptFor(byId["squash-and-coconut-soup"], data).positive;
+  assert.equal(a, b, "same recipe, same framing — otherwise the image changes on every run");
 
-  const cadrages = new Set();
-  corpusComplet.forEach((r) => {
-    const p = Images.promptPour(r, data).positif;
-    const trouve = Images.CADRAGES.find((c) => p.includes(c));
-    if (trouve) cadrages.add(trouve);
+  const framings = new Set();
+  fullCorpus.forEach((r) => {
+    const p = Images.promptFor(r, data).positive;
+    const found = Images.FRAMINGS.find((c) => p.includes(c));
+    if (found) framings.add(found);
   });
-  assert(cadrages.size >= 3, "le corpus doit couvrir plusieurs cadrages, pas un gabarit unique");
+  assert(framings.size >= 3, "the corpus must cover several framings, not one template");
 });
 
 test("images: an unreviewed photo is never published", () => {
-  const r = parId["fluffy-pancakes"];
-  const emp = Images.empreinte(r);
-  const res = Engine.adapterRecette(r, { allergens: [], ageMois: 24 }, data);
-  const sansRevision = { [r.id]: { fichier: "images/x.webp", empreinte: emp } };
-  assert.equal(Images.visuelPour(r, res, sansRevision, false).type, "illustration");
-  const avecRevision = { [r.id]: { fichier: "images/x.webp", empreinte: emp, revisePar: "François", largeur: 1664 } };
-  assert.equal(Images.visuelPour(r, res, avecRevision, false).type, "photo");
+  const r = byId["fluffy-pancakes"];
+  const emp = Images.fingerprint(r);
+  const res = Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data);
+  const sansRevision = { [r.id]: { file: "images/x.webp", fingerprint: emp } };
+  assert.equal(Images.visualFor(r, res, sansRevision, false).type, "illustration");
+  const withReview = { [r.id]: { file: "images/x.webp", fingerprint: emp, reviewedBy: "François", width: 1664 } };
+  assert.equal(Images.visualFor(r, res, withReview, false).type, "photo");
 });
 
 test("images: once a swap happens the photo gives way to the drawing", () => {
-  const r = parId["fluffy-pancakes"];
-  const manifest = { [r.id]: { fichier: "images/x.webp", empreinte: Images.empreinte(r), revisePar: "François", largeur: 1664 } };
-  const adaptee = Engine.adapterRecette(r, { allergens: ["milk"], ageMois: 24 }, data);
-  const v = Images.visuelPour(r, adaptee, manifest, false);
+  const r = byId["fluffy-pancakes"];
+  const manifest = { [r.id]: { file: "images/x.webp", fingerprint: Images.fingerprint(r), reviewedBy: "François", width: 1664 } };
+  const adaptedRecipe = Engine.adaptRecipe(r, { allergens: ["milk"], ageMonths: 24 }, data);
+  const v = Images.visualFor(r, adaptedRecipe, manifest, false);
   assert.equal(v.type, "illustration");
   assert(/would show something else/.test(v.reason));
 });
 
 test("images: a stale fingerprint invalidates the photo", () => {
-  const r = parId["fluffy-pancakes"];
-  const v = Images.validerEntree({ fichier: "x.webp", empreinte: "000000000000", revisePar: "François", largeur: 1664 }, r, false);
+  const r = byId["fluffy-pancakes"];
+  const v = Images.validateEntry({ file: "x.webp", fingerprint: "000000000000", reviewedBy: "François", width: 1664 }, r, false);
   assert.equal(v.ok, false);
-  assert(v.erreurs.some((x) => /stale fingerprint/.test(x)));
+  assert(v.errors.some((x) => /stale fingerprint/.test(x)));
 });
 
 test("images: a photo below the display width is refused", () => {
-  /* L'affichage exige 1320 px sur un iPhone Pro Max, et la vue recadre
-   * before de remplir. */
-  const r = parId["fluffy-pancakes"];
-  const base = { fichier: "images/x.png", empreinte: Images.empreinte(r),
-                 revisePar: "François" };
-  const petite = Images.validerEntree(Object.assign({}, base, { largeur: 1216 }), r, false);
-  assert.equal(petite.ok, false, "1216 px must be refusé");
-  assert(petite.erreurs.some((e) => /too small/.test(e)));
+  /* The display needs 1320 px on an iPhone Pro Max, and the view crops
+   * before it fills. */
+  const r = byId["fluffy-pancakes"];
+  const base = { file: "images/x.png", fingerprint: Images.fingerprint(r),
+                 reviewedBy: "François" };
+  const petite = Images.validateEntry(Object.assign({}, base, { width: 1216 }), r, false);
+  assert.equal(petite.ok, false, "1216 px must be refused");
+  assert(petite.errors.some((e) => /too small/.test(e)));
 
-  const bonne = Images.validerEntree(Object.assign({}, base, { largeur: 1664 }), r, false);
-  assert.equal(bonne.ok, true, bonne.erreurs.join(" / "));
+  const bonne = Images.validateEntry(Object.assign({}, base, { width: 1664 }), r, false);
+  assert.equal(bonne.ok, true, bonne.errors.join(" / "));
 });
 
 test("images: a manifest outliving its file publishes nothing", () => {
-  const r = parId["fluffy-pancakes"];
-  const entry = { fichier: "images/nexiste-pas.png", empreinte: Images.empreinte(r),
-                   revisePar: "vérification automatique (test)", largeur: 1664,
-                   verification: { moteur: "test", reconnus: 3, attendus: 5 } };
-  const v = Images.validerEntree(entry, r);
+  const r = byId["fluffy-pancakes"];
+  const entry = { file: "images/does-not-exist.png", fingerprint: Images.fingerprint(r),
+                   reviewedBy: "automatic check (test)", width: 1664,
+                   verification: { engine: "test", recognized: 3, expected: 5 } };
+  const v = Images.validateEntry(entry, r);
   assert.equal(v.ok, false, "the disk is the truth, not the manifest");
-  assert(v.erreurs.some((x) => /introuvable/.test(x)));
+  assert(v.errors.some((x) => /not found/.test(x)));
 
-  const plan = Images.aGenerer([r], data, { [r.id]: entry });
-  assert.equal(plan.length, 1, "la recipe must repasser au plan de génération");
+  const plan = Images.toGenerate([r], data, { [r.id]: entry });
+  assert.equal(plan.length, 1, "the recipe must go back into the generation plan");
   assert.equal(plan[0].state, "file missing");
 });
 
-/* --- F : droits et Stripe --- */
+/* --- F: entitlements and Stripe --- */
 
 
 
 test("entitlement: a late payment keeps access briefly, then loses it", () => {
   const hier = new Date(Date.now() - 864e5).toISOString();
-  const vieux = new Date(Date.now() - 30 * 864e5).toISOString();
+  const old = new Date(Date.now() - 30 * 864e5).toISOString();
   assert.equal(Server.subscriptionActive({ subscription: { status: "past_due", periodEnd: hier } }), true);
-  assert.equal(Server.subscriptionActive({ subscription: { status: "past_due", periodEnd: vieux } }), false);
+  assert.equal(Server.subscriptionActive({ subscription: { status: "past_due", periodEnd: old } }), false);
   assert.equal(Server.subscriptionActive({ subscription: { status: "ended" } }), false);
 });
 
@@ -1234,137 +1276,137 @@ test("stripe: subscription statuses translate correctly", () => {
   assert.equal(e("checkout.session.completed", { customer_email: null }), null);
 });
 
-/* ---------- cycle automatique (v0.5) ---------- */
+/* ---------- automatic cycle (v0.5) ---------- */
 
 const Vision = require(path.join(__dirname, "..", "generation", "vision.js"));
 const Coherence = require(path.join(__dirname, "..", "generation", "coherence.js"));
-const MoteursImage = require(path.join(__dirname, "..", "generation", "image-engines.js"));
-const MoteursTexte = require(path.join(__dirname, "..", "generation", "text-engines.js"));
+const ImageEngines = require(path.join(__dirname, "..", "generation", "image-engines.js"));
+const TextEngines = require(path.join(__dirname, "..", "generation", "text-engines.js"));
 
-const visionQuiVoit = (aliments) => ({ name: "test", disponible: () => true,
-  decrire: async () => JSON.stringify({ aliments, lisible: true, incertitudes: [] }) });
+const visionThatSees = (aliments) => ({ name: "test", available: () => true,
+  describe: async () => JSON.stringify({ foods: aliments, readable: true, uncertainties: [] }) });
 
 test("vision: plant false friends do not trigger their family", () => {
-  const f = (t) => Vision.famillesDe(Vision.normaliser(t));
-  assert.deepEqual(f("lait de coco"), []);
-  assert.deepEqual(f("beurre de tournesol"), []);
-  assert.deepEqual(f("noix de coco"), []);
-  assert.deepEqual(f("poudre at pâte"), []);
-  assert.deepEqual(f("pâtes de riz"), []);
+  const f = (t) => Vision.familiesOf(Vision.normalize(t));
+  assert.deepEqual(f("coconut milk"), []);
+  assert.deepEqual(f("sunflower seed butter"), []);
+  assert.deepEqual(f("coconut"), []);
+  assert.deepEqual(f("baking powder"), []);
+  assert.deepEqual(f("rice pasta"), []);
   assert.deepEqual(f("milk"), ["milk"]);
-  assert.deepEqual(f("beurre d'arachide"), ["peanut"]);
-  assert.deepEqual(f("pâtes"), ["wheat"]);
+  assert.deepEqual(f("peanut butter"), ["peanut"]);
+  assert.deepEqual(f("pasta"), ["wheat"]);
 });
 
 test("vision: an intruder found in the image rejects it", async () => {
-  const r = parId["squash-and-coconut-soup"];
-  const v = await Vision.verifier(Buffer.from("x"), r, data,
-    { moteur: visionQuiVoit(["courge", "lait de coco", "noix de Grenoble"]) });
+  const r = byId["squash-and-coconut-soup"];
+  const v = await Vision.verify(Buffer.from("x"), r, data,
+    { engine: visionThatSees(["squash", "coconut milk", "walnut"]) });
   assert.equal(v.ok, false);
-  assert(/noix/i.test(v.erreurs.join(" ")));
+  assert(/walnut/i.test(v.errors.join(" ")));
 });
 
 test("vision: a faithful image is accepted", async () => {
-  const r = parId["squash-and-coconut-soup"];
-  const noms = r.ingredients.map((u) => data.catalogue[u.id].name);
-  const v = await Vision.verifier(Buffer.from("x"), r, data, { moteur: visionQuiVoit(noms) });
-  assert.equal(v.ok, true, v.erreurs.join(" / "));
-  assert(v.reconnus >= 2);
+  const r = byId["squash-and-coconut-soup"];
+  const names = r.ingredients.map((u) => data.catalogue[u.id].name);
+  const v = await Vision.verify(Buffer.from("x"), r, data, { engine: visionThatSees(names) });
+  assert.equal(v.ok, true, v.errors.join(" / "));
+  assert(v.recognized >= 2);
 });
 
 test("vision: a failure or a missing engine rejects, never accepts by default", async () => {
-  const r = parId["squash-and-coconut-soup"];
-  const panne = { name: "x", decrire: async () => { throw new Error("réseau"); } };
-  const illisible = { name: "x", decrire: async () => "je ne sais pas" };
-  assert.equal((await Vision.verifier(Buffer.from("x"), r, data, { moteur: panne })).ok, false);
-  assert.equal((await Vision.verifier(Buffer.from("x"), r, data, { moteur: illisible })).ok, false);
-  assert.equal((await Vision.verifier(Buffer.from("x"), r, data, { moteur: Vision.MOTEURS.absent })).ok, false);
+  const r = byId["squash-and-coconut-soup"];
+  const broken = { name: "x", describe: async () => { throw new Error("network"); } };
+  const unreadable = { name: "x", describe: async () => "I do not know" };
+  assert.equal((await Vision.verify(Buffer.from("x"), r, data, { engine: broken })).ok, false);
+  assert.equal((await Vision.verify(Buffer.from("x"), r, data, { engine: unreadable })).ok, false);
+  assert.equal((await Vision.verify(Buffer.from("x"), r, data, { engine: Vision.ENGINES.absent })).ok, false);
 });
 
 test("vision: a choking risk rejects the image, allergen or not", async () => {
-  const r = parId["fluffy-pancakes"];
-  const v = await Vision.verifier(Buffer.from("x"), r, data,
-    { moteur: visionQuiVoit(["milk", "egg", "farine de blé", "raisins entiers"]) });
+  const r = byId["fluffy-pancakes"];
+  const v = await Vision.verify(Buffer.from("x"), r, data,
+    { engine: visionThatSees(["milk", "egg", "wheat flour", "whole grapes"]) });
   assert.equal(v.ok, false);
-  assert(/étouffement/.test(v.erreurs.join(" ")));
+  assert(/choking hazard/.test(v.errors.join(" ")));
 });
 
 test("vision: an image of a different dish goes to review", async () => {
-  const r = parId["squash-and-coconut-soup"];
-  const v = await Vision.verifier(Buffer.from("x"), r, data,
-    { moteur: visionQuiVoit(["spaghetti", "meatballs"]) });
+  const r = byId["squash-and-coconut-soup"];
+  const v = await Vision.verify(Buffer.from("x"), r, data,
+    { engine: visionThatSees(["spaghetti", "meatballs"]) });
   assert.equal(v.ok, true, "should publish for review");
-  assert(v.avertissements.some((m) => /to review/.test(m)), "not flagged");
+  assert(v.warnings.some((m) => /to review/.test(m)), "not flagged");
 });
 
 test("manifest: an automatic review with no vision verdict publishes nothing", () => {
-  const r = parId["squash-and-coconut-soup"];
-  const emp = Images.empreinte(r);
-  const res = Engine.adapterRecette(r, { allergens: [], ageMois: 24 }, data);
-  const complet = { [r.id]: { fichier: "i.png", empreinte: emp, largeur: 1664,
-    revisePar: "vérification automatique (test)", verification: { moteur: "test", reconnus: 3, attendus: 5 } } };
-  assert.equal(Images.visuelPour(r, res, complet, false).type, "photo");
-  const sansVerdict = { [r.id]: { fichier: "i.png", empreinte: emp, largeur: 1664,
-    revisePar: "vérification automatique (test)" } };
-  assert.equal(Images.visuelPour(r, res, sansVerdict, false).type, "illustration");
-  const rienVu = { [r.id]: { fichier: "i.png", empreinte: emp, largeur: 1664,
-    revisePar: "vérification automatique (test)", verification: { moteur: "test", reconnus: 0, attendus: 5 } } };
-  assert.equal(Images.visuelPour(r, res, rienVu, false).type, "illustration");
-  const visionAbsente = { [r.id]: { fichier: "i.png", empreinte: emp, largeur: 1664,
-    revisePar: "vérification automatique (absent)", verification: { moteur: "absent", reconnus: 2, attendus: 5 } } };
-  assert.equal(Images.visuelPour(r, res, visionAbsente, false).type, "illustration");
+  const r = byId["squash-and-coconut-soup"];
+  const emp = Images.fingerprint(r);
+  const res = Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data);
+  const full = { [r.id]: { file: "i.png", fingerprint: emp, width: 1664,
+    reviewedBy: "automatic check (test)", verification: { engine: "test", recognized: 3, expected: 5 } } };
+  assert.equal(Images.visualFor(r, res, full, false).type, "photo");
+  const sansVerdict = { [r.id]: { file: "i.png", fingerprint: emp, width: 1664,
+    reviewedBy: "automatic check (test)" } };
+  assert.equal(Images.visualFor(r, res, sansVerdict, false).type, "illustration");
+  const nothingSeen = { [r.id]: { file: "i.png", fingerprint: emp, width: 1664,
+    reviewedBy: "automatic check (test)", verification: { engine: "test", recognized: 0, expected: 5 } } };
+  assert.equal(Images.visualFor(r, res, nothingSeen, false).type, "illustration");
+  const absentVision = { [r.id]: { file: "i.png", fingerprint: emp, width: 1664,
+    reviewedBy: "automatic check (absent)", verification: { engine: "absent", recognized: 2, expected: 5 } } };
+  assert.equal(Images.visualFor(r, res, absentVision, false).type, "illustration");
 });
 
 test("agreement: word boundaries hold, a substring is not a match", () => {
-  assert.equal(Coherence.contient("mash with a fork", Coherence.OVEN_WORDS), false);
-  assert.equal(Coherence.contient("bake in the oven at 180 °C", Coherence.OVEN_WORDS), true);
-  assert.equal(Coherence.contient("enfournez la plaque", Coherence.OVEN_WORDS), true);
+  assert.equal(Coherence.contains("mash with a fork", Coherence.OVEN_WORDS), false);
+  assert.equal(Coherence.contains("bake in the oven at 180 °C", Coherence.OVEN_WORDS), true);
+  assert.equal(Coherence.contains("enfournez la plaque", Coherence.OVEN_WORDS), true);
 });
 
 test("agreement: catches the misses a test bake would have revealed", () => {
   const base = { id: "t", name: "Test", category: "Repas", servings: "4 portions", minAgeMonths: 12, timeMinutes: 30 };
-  const liquide = Coherence.verifier(Object.assign({}, base, {
+  const liquid = Coherence.verify(Object.assign({}, base, {
     ingredients: [{ id: "wheat_flour", qty: 100, unit: "ml", role: "flour" },
                   { id: "cow_milk", qty: 600, unit: "ml", role: "liquid" }],
     steps: ["Mix the flour and the milk.", "Bake at 180 °C for 20 minutes."] }), data);
-  assert.equal(liquide.ok, false);
+  assert.equal(liquid.ok, false);
 
-  const sansTemp = Coherence.verifier(Object.assign({}, base, {
+  const sansTemp = Coherence.verify(Object.assign({}, base, {
     ingredients: [{ id: "wheat_flour", qty: 250, unit: "ml", role: "flour" },
                   { id: "cow_milk", qty: 250, unit: "ml", role: "liquid" }],
     steps: ["Mix the flour and the milk.", "Bake for 20 minutes."] }), data);
-  assert(sansTemp.erreurs.some((e) => /température/.test(e)));
+  assert(sansTemp.errors.some((e) => /temperature/.test(e)));
 
-  const cru = Coherence.verifier(Object.assign({}, base, {
+  const cru = Coherence.verify(Object.assign({}, base, {
     ingredients: [{ id: "chicken", qty: 300, unit: "g", role: "protein" }, { id: "rice", qty: 250, unit: "ml" }],
     steps: ["Mix the chicken and rice in a bowl.", "Serve immediately."] }), data);
-  assert(cru.erreurs.some((e) => /raw protein/.test(e)));
+  assert(cru.errors.some((e) => /raw protein/.test(e)));
 });
 
 test("agreement: the whole existing corpus passes, no false positive", () => {
-  const mauvaises = corpusComplet.filter((r) => !Coherence.verifier(r, data).ok);
-  assert.equal(mauvaises.length, 0,
-    mauvaises.map((r) => r.id + " : " + Coherence.verifier(r, data).erreurs.join(" ; ")).join(" | "));
+  const bad = fullCorpus.filter((r) => !Coherence.verify(r, data).ok);
+  assert.equal(bad.length, 0,
+    bad.map((r) => r.id + " : " + Coherence.verify(r, data).errors.join(" ; ")).join(" | "));
 });
 
 test("engines: an adapter is always available, and the fallback is simulation", async () => {
-  assert.equal(MoteursTexte.choisir("simule").name, "simule");
-  assert.equal(MoteursImage.choisir("simule").name, "simule");
-  const img = await MoteursImage.MOTEURS.simule.generer({ prompt: "test", negatif: "", largeur: 64, hauteur: 48 });
-  assert(Buffer.isBuffer(img.octets) && img.octets.length > 50);
-  assert.equal(img.octets.slice(1, 4).toString("ascii"), "PNG", "le mode simulé must produire un vrai PNG");
+  assert.equal(TextEngines.choose("simulated").name, "simulated");
+  assert.equal(ImageEngines.choose("simulated").name, "simulated");
+  const img = await ImageEngines.ENGINES.simulated.generate({ prompt: "test", negative: "", width: 64, height: 48 });
+  assert(Buffer.isBuffer(img.bytes) && img.bytes.length > 50);
+  assert.equal(img.bytes.slice(1, 4).toString("ascii"), "PNG", "the simulated mode must produce a real PNG");
 });
 
 test("engines: the model JSON is extracted even when buried in prose", () => {
-  const sale = 'Voici les recettes :\n```json\n[{"id":"a"},{"id":"b"}]\n```\nBon appétit!';
-  assert.equal(MoteursTexte.extraireJSON(sale).length, 2);
+  const sale = 'Here are the recipes:\n```json\n[{"id":"a"},{"id":"b"}]\n```\nEnjoy!';
+  assert.equal(TextEngines.extractJSON(sale).length, 2);
 });
 
-/* ---------- iOS : StoreKit et pont natif (v0.6) ---------- */
+/* ---------- iOS: StoreKit and the native bridge (v0.6) ---------- */
 
 const Apple = require(path.join(__dirname, "..", "server", "apple.js"));
 /* Receipts signed under a throwaway root by tools/apple-fixtures.js. */
-const receipts = lire2("tests/fixtures/apple-receipts.json");
+const receipts = readRoot("tests/fixtures/apple-receipts.json");
 const testRoot = { rootSha256: receipts.rootSha256 };
 const b64url = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
 
@@ -1425,35 +1467,35 @@ test("apple: a notification is read through both signatures, and its type outran
 
 /* --- the JS bridge Swift calls, pulled out of the template and exercised here --- */
 
-function chargerPont() {
+function loadBridge() {
   const src = fs.readFileSync(path.join(__dirname, "..", "web", "template.html"), "utf8");
-  const debut = src.indexOf("window.evaluerProduitScanne = function");
+  const start = src.indexOf("window.evaluerProduitScanne = function");
   const finish = src.indexOf("/* The native side owns");
-  assert(debut !== -1 && finish > debut, "the native bridge is missing from the template");
-  const sansAcc = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const nomAll = (id) => { const a = data.base.allergens.find((x) => x.id === id); return a ? a.name.toLowerCase() : id; };
-  const listeFr = (t) => t.length < 2 ? t.join("") : t.slice(0, -1).join(", ") + " et " + t[t.length - 1];
+  assert(start !== -1 && finish > start, "the native bridge is missing from the template");
+  const stripAccents = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const allergenName = (id) => { const a = data.base.allergens.find((x) => x.id === id); return a ? a.name.toLowerCase() : id; };
+  const frenchList = (t) => t.length < 2 ? t.join("") : t.slice(0, -1).join(", ") + " et " + t[t.length - 1];
   return new Function("donnees", "sansAcc", "nomAll", "listeFr",
-    "var window={};" + src.slice(debut, finish) + "return window.evaluerProduitScanne;")(data, sansAcc, nomAll, listeFr);
+    "var window={};" + src.slice(start, finish) + "return window.evaluerProduitScanne;")(data, stripAccents, allergenName, frenchList);
 }
 
 test("scanner: a label holding the avoided allergen returns avoid", () => {
-  const f = chargerPont();
+  const f = loadBridge();
   const r = f({ texte: "Farine de blé, sucre, lait de vache, beurre, sel", evites: ["milk"] });
   assert.equal(r.status, "avoid");
   assert(r.allergensFound.length > 0);
 });
 
 test("scanner: an unrecognised ingredient returns uncertain, never safe", () => {
-  const f = chargerPont();
+  const f = loadBridge();
   const r = f({ texte: "Riz, gomme xanthane E415, poulet", evites: ["milk"] });
   assert.equal(r.status, "uncertain");
   assert(r.unknownIngredients.length > 0);
-  assert(/étiquette/.test(r.message), "le message must renvoyer at l'label");
+  assert(/étiquette/.test(r.message), "the message must point to the label");
 });
 
 test("scanner: apostrophe and case variants are recognised", () => {
-  const f = chargerPont();
+  const f = loadBridge();
   ["FLOCONS D'AVOINE, BANANE, CANNELLE", "Flocons d avoine, banane, cannelle",
    "flocons d\u2019avoine, banane, cannelle"].forEach((t) => {
     assert.equal(f({ texte: t, evites: ["peanut"] }).status, "safe", t);
@@ -1461,13 +1503,13 @@ test("scanner: apostrophe and case variants are recognised", () => {
 });
 
 test("scanner: soy sauce triggers wheat too, from the catalogue", () => {
-  const f = chargerPont();
+  const f = loadBridge();
   assert.equal(f({ texte: "Riz, sauce soya, gingembre", evites: ["wheat"] }).status, "avoid");
   assert.equal(f({ texte: "Riz, sauce soya, gingembre", evites: ["soy"] }).status, "avoid");
 });
 
 test("scanner: a fully recognised label with no avoided allergen is safe", () => {
-  const f = chargerPont();
+  const f = loadBridge();
   const r = f({ texte: "Banane, pomme, cannelle", evites: ["milk", "egg", "peanut"] });
   assert.equal(r.status, "safe");
   assert.equal(r.unknownIngredients.length, 0);
@@ -1476,7 +1518,7 @@ test("scanner: a fully recognised label with no avoided allergen is safe", () =>
 test("iOS: the template hands subscription to StoreKit, no web checkout", () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "web", "template.html"), "utf8");
   assert(/if\(SOUS_IOS\)\{ versNatif\("subscription"\); return; \}/.test(src),
-    "le chemin iOS doit court-circuiter Stripe (rule 3.1.1)");
+    "the iOS path must bypass Stripe (rule 3.1.1)");
   const apresIOS = src.slice(src.indexOf('if(SOUS_IOS){ versNatif("subscription"); return; }'));
   assert(apresIOS.indexOf("api/paiement") > 0, "the Stripe route still exists for the web");
 });
@@ -1490,13 +1532,13 @@ const Ratings = require(path.join(__dirname, "..", "server", "ratings.js"));
 
 
 
-test("notes : bornes, remplacement et retrait", () => {
+test("ratings: bounds, replacement and removal", () => {
   assert.equal(Ratings.rate("r1", "a@x.ca", 6).ok, false);
   assert.equal(Ratings.rate("r1", "a@x.ca", 0).ok, false);
   assert.equal(Ratings.rate("r1", "a@x.ca", 3.5).ok, false);
   Ratings.rate("r1", "a@x.ca", 5);
   Ratings.rate("r1", "a@x.ca", 3);
-  assert.equal(Ratings.aggregate("r1").votes, 1, "un account ne vote qu'une fois");
+  assert.equal(Ratings.aggregate("r1").votes, 1, "an account votes once");
   assert.equal(Ratings.aggregate("r1").average, 3);
   Ratings.removeRating("r1", "a@x.ca");
   assert.equal(Ratings.aggregate("r1").votes, 0);
@@ -1504,18 +1546,18 @@ test("notes : bornes, remplacement et retrait", () => {
 
 test("ranking: the five-vote threshold is respected", () => {
   ["a", "b", "c", "d"].forEach((p) => Ratings.rate("presque", p + "@x.ca", 5));
-  assert(!Ratings.ranking().some((c) => c.recipeId === "presque"), "4 votes : absente");
+  assert(!Ratings.ranking().some((c) => c.recipeId === "presque"), "4 votes: absent");
   Ratings.rate("presque", "e@x.ca", 5);
-  assert(Ratings.ranking().some((c) => c.recipeId === "presque"), "5 votes : présente");
+  assert(Ratings.ranking().some((c) => c.recipeId === "presque"), "5 votes: present");
 });
 
 test("ranking: a proven recipe outranks a 5/5 with five votes", () => {
   for (let i = 0; i < 60; i++) Ratings.rate("eprouvee", "g" + i + "@x.ca", i < 50 ? 5 : 4);
   const cl = Ratings.ranking();
   const petite = cl.find((c) => c.recipeId === "presque");
-  const grande = cl.find((c) => c.recipeId === "eprouvee");
-  assert(grande.score > petite.score,
-    "l'ancrage fixe must protéger le classement : " + grande.score + " vs " + petite.score);
+  const large = cl.find((c) => c.recipeId === "eprouvee");
+  assert(large.score > petite.score,
+    "the fixed anchor must protect the ranking: " + large.score + " vs " + petite.score);
   assert.equal(petite.average, 5, "its raw average stays perfect, only the score tempers it");
 });
 
@@ -1527,91 +1569,91 @@ test("ranking: sorted, and another person rating is never exposed", () => {
 });
 
 test("vision: a cooked dish need not show its raw ingredients", async () => {
-  const crepes = parId["fluffy-pancakes"];
-  const voit = (aliments, plat) => ({ nom: "test", disponible: () => true,
-    decrire: async () => JSON.stringify({ aliments, plat, lisible: true, incertitudes: [] }) });
+  const crepes = byId["fluffy-pancakes"];
+  const sees = (aliments, plat) => ({ name: "test", available: () => true,
+    describe: async () => JSON.stringify({ foods: aliments, dish: plat, readable: true, uncertainties: [] }) });
 
-  const cuit = await Vision.verifier(Buffer.from("x"), crepes, data,
-    { moteur: voit(["pancakes", "plate", "butter"], "a stack of pancakes") });
-  assert.equal(cuit.ok, true, cuit.erreurs.join(" / "));
-  assert(cuit.avertissements.some((a) => /cooked dish/.test(a)),
-    "l'absence d'ingredient brut must be notée, pas fatale");
+  const cooked = await Vision.verify(Buffer.from("x"), crepes, data,
+    { engine: sees(["pancakes", "plate", "butter"], "a stack of pancakes") });
+  assert.equal(cooked.ok, true, cooked.errors.join(" / "));
+  assert(cooked.warnings.some((a) => /cooked dish/.test(a)),
+    "a missing raw ingredient must be noted, not fatal");
 
-  const rien = await Vision.verifier(Buffer.from("x"), crepes, data,
-    { moteur: voit(["bowl", "spoon"], "a bowl of soup") });
-  assert.equal(rien.ok, true, "should publish for review");
-  assert(rien.avertissements.some((m) => /to review/.test(m)), "not flagged");
+  const nothing = await Vision.verify(Buffer.from("x"), crepes, data,
+    { engine: sees(["bowl", "spoon"], "a bowl of soup") });
+  assert.equal(nothing.ok, true, "should publish for review");
+  assert(nothing.warnings.some((m) => /to review/.test(m)), "not flagged");
 });
 
 test("images: the prompt stays short and names the cooked state", () => {
-  const p = Images.promptPour(parId["fluffy-pancakes"], data).positif;
+  const p = Images.promptFor(byId["fluffy-pancakes"], data).positive;
   assert(p.length < 500, "prompt trop long : " + p.length + " characters");
   assert(/cooked and ready to eat/.test(p),
-    "l'état cuit must be dit, sinon FLUX étale les ingredients crus");
+    "the cooked state must be stated, or FLUX lays the ingredients out raw");
   assert(p.toLowerCase().startsWith("homemade fluffy pancakes"));
 });
 
 test("vision: the DISH must match, not only the ingredients", async () => {
-  const muffins = parId["banana-oat-muffins"];
-  const voit = (plat) => ({ nom: "test", disponible: () => true,
-    decrire: async () => JSON.stringify({
-      aliments: ["banana", "oats", "egg"], plat: plat, lisible: true, incertitudes: [] }) });
+  const muffins = byId["banana-oat-muffins"];
+  const sees = (plat) => ({ name: "test", available: () => true,
+    describe: async () => JSON.stringify({
+      foods: ["banana", "oats", "egg"], dish: plat, readable: true, uncertainties: [] }) });
 
-  const gruau = await Vision.verifier(Buffer.from("x"), muffins, data,
-    { moteur: voit("a bowl of oats with a raw egg") });
-  assert.equal(gruau.ok, true, "should publish for review");
-  assert(gruau.avertissements.some((m) => /to review/.test(m)), "not flagged");
+  const oatmeal = await Vision.verify(Buffer.from("x"), muffins, data,
+    { engine: sees("a bowl of oats with a raw egg") });
+  assert.equal(oatmeal.ok, true, "should publish for review");
+  assert(oatmeal.warnings.some((m) => /to review/.test(m)), "not flagged");
 
-  const vrais = await Vision.verifier(Buffer.from("x"), muffins, data,
-    { moteur: voit("a tray of muffins") });
-  assert.equal(vrais.ok, true, vrais.erreurs.join(" / "));
+  const realOnes = await Vision.verify(Buffer.from("x"), muffins, data,
+    { engine: sees("a tray of muffins") });
+  assert.equal(realOnes.ok, true, realOnes.errors.join(" / "));
 });
 
 test("vision: the shape comes from the servings field too", async () => {
-  const pain = parId["banana-bread"];
-  const voit = (plat) => ({ nom: "test", disponible: () => true,
-    decrire: async () => JSON.stringify({
-      aliments: ["banana", "wheat flour", "egg"], plat: plat, lisible: true, incertitudes: [] }) });
+  const loafRecipe = byId["banana-bread"];
+  const sees = (plat) => ({ name: "test", available: () => true,
+    describe: async () => JSON.stringify({
+      foods: ["banana", "wheat flour", "egg"], dish: plat, readable: true, uncertainties: [] }) });
 
-  const bol = await Vision.verifier(Buffer.from("x"), pain, data,
-    { moteur: voit("a bowl of porridge") });
-  assert.equal(bol.ok, true, "should publish for review");
-  assert(bol.avertissements.some((m) => /to review/.test(m)), "not flagged");
+  const bowl = await Vision.verify(Buffer.from("x"), loafRecipe, data,
+    { engine: sees("a bowl of porridge") });
+  assert.equal(bowl.ok, true, "should publish for review");
+  assert(bowl.warnings.some((m) => /to review/.test(m)), "not flagged");
 
-  const miche = await Vision.verifier(Buffer.from("x"), pain, data,
-    { moteur: voit("a sliced loaf on a board") });
-  assert.equal(miche.ok, true, miche.erreurs.join(" / "));
+  const loaf = await Vision.verify(Buffer.from("x"), loafRecipe, data,
+    { engine: sees("a sliced loaf on a board") });
+  assert.equal(loaf.ok, true, loaf.errors.join(" / "));
 });
 
 test("vision: one ingredient and no dish identified goes to review", async () => {
-  const r = parId["banana-oat-muffins"];
-  const flou = { name: "test", disponible: () => true, decrire: async () => JSON.stringify({
-    aliments: ["banana"], lisible: true, incertitudes: ["could be couscous or polenta"] }) };
-  const v = await Vision.verifier(Buffer.from("x"), r, data, { moteur: flou });
-  assert.equal(v.ok, true, "should publish for review: " + v.erreurs.join(" / "));
-  assert(v.avertissements.some((m) => /dish was not identified/.test(m)), "not flagged for review");
+  const r = byId["banana-oat-muffins"];
+  const blurry = { name: "test", available: () => true, describe: async () => JSON.stringify({
+    foods: ["banana"], readable: true, uncertainties: ["could be couscous or polenta"] }) };
+  const v = await Vision.verify(Buffer.from("x"), r, data, { engine: blurry });
+  assert.equal(v.ok, true, "should publish for review: " + v.errors.join(" / "));
+  assert(v.warnings.some((m) => /dish was not identified/.test(m)), "not flagged for review");
 });
 
 test("vision: a baked dish showing one ingredient passes when the dish IS identified", async () => {
-  const r = parId["banana-oat-muffins"];
+  const r = byId["banana-oat-muffins"];
   /* The real photo: muffins with oats on top, the banana and the egg inside.
    * Hedging on the crumb says nothing about resemblance. */
-  const vrai = { name: "test", disponible: () => true, decrire: async () => JSON.stringify({
-    plat: "banana oat muffins", aliments: ["rolled oats"], lisible: true,
-    incertitudes: ["the crumb could suggest oat flour"] }) };
-  const v = await Vision.verifier(Buffer.from("x"), r, data, { moteur: vrai });
-  assert.equal(v.ok, true, v.erreurs.join(" / "));
+  const real = { name: "test", available: () => true, describe: async () => JSON.stringify({
+    dish: "banana oat muffins", foods: ["rolled oats"], readable: true,
+    uncertainties: ["the crumb could suggest oat flour"] }) };
+  const v = await Vision.verify(Buffer.from("x"), r, data, { engine: real });
+  assert.equal(v.ok, true, v.errors.join(" / "));
 });
 
 test("vision: a hedge on a texture word goes to review; a hedge on a thing rejects", async () => {
-  const sansLait = JSON.parse(JSON.stringify(parId["banana-oat-muffins"]));
-  sansLait.ingredients = sansLait.ingredients.filter((i) => i.id !== "cow_milk" && i.id !== "butter");
-  const doute = { name: "test", disponible: () => true, decrire: async () => JSON.stringify({
-    plat: "banana oat muffins", aliments: ["rolled oats", "banana"], lisible: true,
-    incertitudes: ["could be butter or oil on top"] }) };
-  const v = await Vision.verifier(Buffer.from("x"), sansLait, data, { moteur: doute });
-  assert.equal(v.ok, true, "a butter hedge should publish for review: " + v.erreurs.join(" / "));
-  assert(v.avertissements.some((m) => /to review/.test(m)), "not flagged for review");
+  const milkFree = JSON.parse(JSON.stringify(byId["banana-oat-muffins"]));
+  milkFree.ingredients = milkFree.ingredients.filter((i) => i.id !== "cow_milk" && i.id !== "butter");
+  const doubt = { name: "test", available: () => true, describe: async () => JSON.stringify({
+    dish: "banana oat muffins", foods: ["rolled oats", "banana"], readable: true,
+    uncertainties: ["could be butter or oil on top"] }) };
+  const v = await Vision.verify(Buffer.from("x"), milkFree, data, { engine: doubt });
+  assert.equal(v.ok, true, "a butter hedge should publish for review: " + v.errors.join(" / "));
+  assert(v.warnings.some((m) => /to review/.test(m)), "not flagged for review");
 });
 
 const Barcode2 = require(path.join(__dirname, "..", "engine", "barcode.js"));
@@ -1655,24 +1697,20 @@ test("barcode: a GTIN-14 carton code reaches the retail EAN-13 with its own chec
   assert(Barcode2.forms("10012345678902").indexOf("0012345678905") !== -1);
 });
 
-/* ---------- serveur : les correctifs du rapport QA (build 119) ---------- */
+/* ---------- server: the fixes from the QA report (build 119) ---------- */
 
 /* A real instance on a free port, so what is tested is the wire, not the
- * functions behind it. The accounts and the product cache go to files the
- * test owns, and never to the repository's. */
-let serveursDeTest = 0;
-async function serveurDeTest(db, options) {
+ * functions behind it. Accounts and the product cache go to a folder the
+ * test owns, never to the repository's. */
+let testServerCount = 0;
+async function testServer(db, options) {
   const http = require("http");
-  /* One file per instance. The tests run in parallel, and a shared file
-   * meant one test's empty accounts overwrote another's fixture between
-   * its write and its first request. */
-  const seq = process.pid + "-" + (++serveursDeTest);
-  const accounts = path.join(require("os").tmpdir(), "bouchees-test-accounts-" + seq + ".json");
-  const cache = path.join(require("os").tmpdir(), "bouchees-test-cache-" + seq + ".json");
-  process.env.BOUCHEES_COMPTES = accounts;
-  process.env.BOUCHEES_PRODUCT_CACHE = cache;
-  fs.writeFileSync(accounts, JSON.stringify(db || { accounts: {}, tokens: {} }));
-  try { fs.unlinkSync(cache); } catch (e) {}
+  /* One folder per instance: the tests run in parallel, and a shared file
+   * let one test's empty accounts overwrite another's fixture. */
+  const seq = process.pid + "-" + (++testServerCount);
+  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "bouchees-test-" + seq + "-"));
+  process.env.DATA_DIR = dir;
+  fs.writeFileSync(path.join(dir, "accounts.json"), JSON.stringify(db || { accounts: {}, tokens: {} }));
   delete require.cache[require.resolve("../server/server.js")];
   const S = require("../server/server.js");
   const srv = S.createServer(options || { allowInsecureLogin: false });
@@ -1682,9 +1720,9 @@ async function serveurDeTest(db, options) {
    * already gone, and the whole suite hangs at the end. */
   srv.unref();
   const base = "http://127.0.0.1:" + srv.address().port;
-  function call(method, chemin, body, headers) {
+  function call(method, route, body, headers) {
     return new Promise((res) => {
-      const r = http.request(base + chemin, { method: method, headers: headers || {}, agent: false }, (resp) => {
+      const r = http.request(base + route, { method: method, headers: headers || {}, agent: false }, (resp) => {
         let d = ""; resp.on("data", (c) => d += c);
         resp.on("end", () => { let j = null; try { j = JSON.parse(d); } catch (e) {} res({ status: resp.statusCode, json: j }); });
       });
@@ -1698,14 +1736,14 @@ async function serveurDeTest(db, options) {
 }
 
 test("server: sign-in answers 503 until it is real", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   const r = await t.call("POST", "/api/login", JSON.stringify({ email: "a@b.co" }), { "content-type": "application/json" });
   assert.equal(r.status, 503, "a token must not be handed to an unverified address");
   t.close();
 });
 
 test("server: a body over the ceiling is refused with 413, not swallowed as bad JSON", async () => {
-  const t = await serveurDeTest(null, { allowInsecureLogin: true });
+  const t = await testServer(null, { allowInsecureLogin: true });
   const r = await t.call("POST", "/api/login", "x".repeat(t.S._MAX_BODY + 1024), { "content-type": "application/json" });
   assert.equal(r.status, 413);
   t.close();
@@ -1714,7 +1752,7 @@ test("server: a body over the ceiling is refused with 413, not swallowed as bad 
 test("server: a token older than the TTL no longer authenticates, a fresh one does, and the store holds hashes only", async () => {
   const S0 = require("../server/server.js");
   const h = S0._hashToken;
-  const t = await serveurDeTest({
+  const t = await testServer({
     accounts: { "x@y.z": { email: "x@y.z", subscription: null } },
     tokens: {
       [h("vieux")]: { email: "x@y.z", issuedAt: Date.now() - S0._TOKEN_TTL_MS - 1000 },
@@ -1732,7 +1770,7 @@ test("server: a token older than the TTL no longer authenticates, a fresh one do
 });
 
 test("server: a spent budget answers 503 with a retry delay and touches no network", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   t.S._OffBudget._reset(); t.S._ProductCache._reset();
   for (let i = 0; i < 12; i++) t.S._OffBudget.take();
   const r = await t.call("GET", "/api/product?code=064200115209");
@@ -1742,7 +1780,7 @@ test("server: a spent budget answers 503 with a retry delay and touches no netwo
 });
 
 test("server: the product cache answers hits and remembered misses without spending budget", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   t.S._OffBudget._reset(); t.S._ProductCache._reset();
   for (let i = 0; i < 12; i++) t.S._OffBudget.take();   // budget gone: any network path would 503
   t.S._ProductCache.set("0064200115209", { hit: true, payload: { code: "0064200115209", name: "Cheddar" } });
@@ -1755,19 +1793,19 @@ test("server: the product cache answers hits and remembered misses without spend
 });
 
 test("server: the cache key is the canonical thirteen-digit form, whichever form was scanned", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   t.S._OffBudget._reset(); t.S._ProductCache._reset();
   for (let i = 0; i < 12; i++) t.S._OffBudget.take();
   t.S._ProductCache.set("0064200115209", { hit: true, payload: { name: "Cheddar" } });
-  const douze = await t.call("GET", "/api/product?code=064200115209");
-  const treize = await t.call("GET", "/api/product?code=0064200115209");
-  assert.equal(douze.json.name, "Cheddar", "UPC-A reaches the entry");
-  assert.equal(treize.json.name, "Cheddar", "EAN-13 reaches the same entry");
+  const twelve = await t.call("GET", "/api/product?code=064200115209");
+  const thirteen = await t.call("GET", "/api/product?code=0064200115209");
+  assert.equal(twelve.json.name, "Cheddar", "UPC-A reaches the entry");
+  assert.equal(thirteen.json.name, "Cheddar", "EAN-13 reaches the same entry");
   t.close();
 });
 
 test("server: a QR with no GTIN answers 400 with a clear reason, never a lookup", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   t.S._OffBudget._reset(); t.S._ProductCache._reset();
   const r = await t.call("GET", "/api/product?code=" + encodeURIComponent("https://example.com/promo"));
   assert.equal(r.status, 400);
@@ -1776,10 +1814,10 @@ test("server: a QR with no GTIN answers 400 with a clear reason, never a lookup"
 });
 
 test("server: a full miss spends one unit per request made, and nothing before the first", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   t.S._OffBudget._reset(); t.S._ProductCache._reset();
   /* NO NETWORK IN THIS TEST, WHATEVER THE MACHINE HAS. */
-  const vraiFetch = global.fetch;
+  const realFetch = global.fetch;
   let appels = 0;
   global.fetch = async function () {
     appels++;
@@ -1789,15 +1827,15 @@ test("server: a full miss spends one unit per request made, and nothing before t
   };
   try {
     const code = "036000291452";                         // a UPC-A: two forms
-    const requetes = Barcode2.forms(code).length;        // food per form; no siblings
+    const requests = Barcode2.forms(code).length;        // food per form; no siblings
     await t.call("GET", "/api/product?code=" + code);
-    assert.equal(appels, requetes, "every step of the plan is tried on a miss");
-    let restants = 0;
-    while (t.S._OffBudget.take()) restants++;
-    assert.equal(restants, 12 - requetes,
-      requetes + " requests must cost " + requetes + " units, not " + (requetes + 1));
+    assert.equal(appels, requests, "every step of the plan is tried on a miss");
+    let remaining = 0;
+    while (t.S._OffBudget.take()) remaining++;
+    assert.equal(remaining, 12 - requests,
+      requests + " requests must cost " + requests + " units, not " + (requests + 1));
   } finally {
-    global.fetch = vraiFetch;
+    global.fetch = realFetch;
   }
   t.close();
 });
@@ -1805,7 +1843,7 @@ test("server: a full miss spends one unit per request made, and nothing before t
 /* ---------- the wall, on a live instance ---------- */
 
 test("wall: the catalogue is public and carries no body", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   const r = await t.call("GET", "/api/catalogue");
   assert.equal(r.status, 200);
   assert(r.json.catalogue.length > 10);
@@ -1814,7 +1852,7 @@ test("wall: the catalogue is public and carries no body", async () => {
 });
 
 test("wall: a free body goes to anyone, a paid body never leaves without a subscription", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   const cat = (await t.call("GET", "/api/catalogue")).json.catalogue;
   const free = cat.find((c) => c.free), paid = cat.find((c) => !c.free);
   assert(free && paid, "the pool needs both kinds for this test");
@@ -1830,7 +1868,7 @@ test("wall: a free body goes to anyone, a paid body never leaves without a subsc
 });
 
 test("wall: a subscriber reads every body", async () => {
-  const t = await serveurDeTest({
+  const t = await testServer({
     accounts: { "s@b.co": { email: "s@b.co", subscription: { status: "active" } } },
     tokens: { [require("../server/server.js")._hashToken("tok")]: { email: "s@b.co", issuedAt: Date.now() } }
   });
@@ -1842,7 +1880,7 @@ test("wall: a subscriber reads every body", async () => {
 });
 
 test("wall: a malformed id never reaches the file system", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   const r = await t.call("GET", "/api/recipes?ids=" + encodeURIComponent("../manifest"));
   assert.equal(r.status, 404, "an id outside the catalogue is not looked up");
   t.close();
@@ -1852,7 +1890,7 @@ test("wall: a malformed id never reaches the file system", async () => {
 /* Same hash, same choice, same fallback. If the Swift drifts from this, the
  * app's rotation drifts from what these tests promise. */
 (function () {
-  const cat = Publisher.publier().catalogue;
+  const cat = Publisher.publish().catalogue;
 function mix(h,v){h=BigInt.asUintN(64,(h^v)*0xBF58476D1CE4E5B9n);h=BigInt.asUintN(64,(h^(h>>31n))*0x94D049BB133111EBn);return h^(h>>29n);}
 function score(seed,day,id){let h=seed^0x9E3779B97F4A7C15n;h=mix(h,BigInt.asUintN(64,BigInt(day)));for(const b of Buffer.from(id))h=mix(h,BigInt(b));return h;}
 function choose(seed,day,cands,hist,isMeal,gap){if(!cands.length)return null;const last={};for(const [d,p] of Object.entries(hist)){const dd=+d;if(dd>=day)continue;const id=isMeal?p.meal:p.snack;if(id&&(last[id]??-1e9)<dd)last[id]=dd;}
@@ -1878,12 +1916,12 @@ function run(seed,days,gap){const h={};for(let d=0;d<days;d++)h[d]=pick(seed,d,c
     /* A parent flips to last week and to next week; the four recipes each
      * preview shows must not be the ones already on this week's list. */
     const A = run(12345n, 21, 112);
-    const jour = (d) => [A[d].meal, A[d].snack].filter(Boolean);
-    const courante = new Set([].concat(...[7, 8, 9, 10, 11, 12, 13].map(jour)));
-    const passee = [].concat(...[0, 1].map(jour));
-    const prochaine = [].concat(...[14, 15].map(jour));
-    const chevauche = passee.concat(prochaine).filter((id) => courante.has(id));
-    assert.equal(chevauche.length, 0, "previewed and already on this week: " + chevauche.join(", "));
+    const day = (d) => [A[d].meal, A[d].snack].filter(Boolean);
+    const courante = new Set([].concat(...[7, 8, 9, 10, 11, 12, 13].map(day)));
+    const past = [].concat(...[0, 1].map(day));
+    const next = [].concat(...[14, 15].map(day));
+    const overlaps = past.concat(next).filter((id) => courante.has(id));
+    assert.equal(overlaps.length, 0, "previewed and already on this week: " + overlaps.join(", "));
   });
 
   test("sequence: past the free window, a recipe waits the whole pool before returning", () => {
@@ -1903,7 +1941,7 @@ function run(seed,days,gap){const h={};for(let d=0;d<days;d++)h[d]=pick(seed,d,c
   test("sequence: never proposes a dish the engine cannot adapt for the child", () => {
     /* The whole point of the app. The pool is filtered before the sequence
      * picks, so a week can hold nothing a family cannot eat. */
-    const cat = Publisher.publier().catalogue;
+    const cat = Publisher.publish().catalogue;
     const profiles = [["milk", "egg", "peanut", "tree_nut"], ["milk", "egg", "wheat"],
                       ["peanut", "tree_nut", "sesame"], ["fish", "shellfish"], ["milk"]];
     const ages = [6, 9, 12, 24, 48];
@@ -1941,7 +1979,7 @@ function run(seed,days,gap){const h={};for(let d=0;d<days;d++)h[d]=pick(seed,d,c
 })();
 
 test("shopping: a pantry staple is flagged and counted apart", () => {
-  const l = Engine.listeEpicerie(recettes.slice(0, 10), { allergens: [], ageMois: 18 }, data);
+  const l = Engine.shoppingList(seedRecipes.slice(0, 10), { allergens: [], ageMonths: 18 }, data);
   const staples = l.filter((i) => i.staple), buys = l.filter((i) => !i.staple);
   assert(staples.length > 0, "the corpus uses no staple at all?");
   /* Every staple comes from the catalogue's own flag; the list below is what
@@ -1982,13 +2020,13 @@ test("standard: the rewritten free recipes all pass it", () => {
     "banana-oat-muffins", "fluffy-pancakes", "pasta-in-rose-sauce-with-chicken"];
   rewritten.forEach((id) => {
     assert(free.indexOf(id) !== -1, id + " is meant to be free");
-    const e = Validator.standard(parId[id], data.catalogue);
+    const e = Validator.standard(byId[id], data.catalogue);
     assert.equal(e.length, 0, id + ": " + e.join(" / "));
   });
 });
 
 test("publishing: every source on a card decodes — source, license, an optional url", () => {
-  const r = Publisher.publier();
+  const r = Publisher.publish();
   r.catalogue.forEach((c) => {
     if (!c.source) return;
     assert.equal(typeof c.source.source, "string", c.id + ": source without a source key — the phone drops the card");
@@ -1999,7 +2037,7 @@ test("publishing: every source on a card decodes — source, license, an optiona
 });
 
 test("wall: no file of the repository is reachable by URL — bodies, corpus, accounts, source, demo", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   const paid = read("../dist/catalogue.json").find((c) => !c.free);
   const forbidden = ["/dist/recipes/" + paid.id + ".json", "/dist/catalogue.json", "/data/recipes.json",
     "/data/generated/generated-recipes.json", "/server/server.js", "/server/accounts.json", "/.gitignore",
@@ -2017,7 +2055,7 @@ test("wall: no file of the repository is reachable by URL — bodies, corpus, ac
 });
 
 test("wall: a forged or unsigned receipt as bearer entitles nothing", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   const paid = read("../dist/catalogue.json").find((c) => !c.free);
   const fake = Buffer.from('{"alg":"ES256"}').toString("base64url") + "." +
     Buffer.from('{"expiresDate":' + (Date.now() + 864e5) + ',"bundleId":"ca.bouchees.app"}').toString("base64url") + ".AAAA";
@@ -2032,31 +2070,31 @@ test("label: nothing to read is never safe", () => {
   /* A green verdict on no information is the worst answer an allergy app can
    * give. Empty, blank and unreadable text all have to say so. */
   ["", "   ", "###@@@", "Ingredients:"].forEach((t) => {
-    const r = evaluerEtiquette(t, ["milk"]);
+    const r = readLabel(t, ["milk"]);
     assert.notEqual(r.status, "safe", JSON.stringify(t) + " came back safe");
   });
   /* One recognised ingredient, no allergen: that IS a clean label. The old
    * list held "sucre" here, which pushed the threshold to two fragments and
    * turned every single-ingredient product into "nothing to read". */
-  assert.equal(evaluerEtiquette("sucre", ["milk"]).status, "safe");
+  assert.equal(readLabel("sucre", ["milk"]).status, "safe");
 });
 
 test("label: a may-contain warning is surfaced as caution, never hidden", () => {
   /* A trace warning is information the parent decides on — it must not be
    * swallowed by the unknown-ingredient branch, which is what the heading
    * word "Ingredients:" used to trigger. */
-  const cas = ["ingredients: sucre, sel. Peut contenir des traces de lait.",
+  const labels = ["ingredients: sucre, sel. Peut contenir des traces de lait.",
                "ingredients: sugar, salt. May contain traces of milk.",
                "sucre, sel. Peut contenir des traces de lait."];
-  cas.forEach((t) => {
-    const r = evaluerEtiquette(t, ["milk"]);
+  labels.forEach((t) => {
+    const r = readLabel(t, ["milk"]);
     assert.equal(r.status, "caution", t.slice(0, 40) + " -> " + r.status);
     assert.deepEqual(r.mayContain, ["milk"]);
   });
 });
 
 test("label: a heading word is not an ingredient", () => {
-  const r = evaluerEtiquette("ingredients: farine de ble, sucre, sel", ["milk"]);
+  const r = readLabel("ingredients: farine de ble, sucre, sel", ["milk"]);
   assert.equal(r.status, "safe");
   assert.equal(r.unknownIngredients.length, 0, JSON.stringify(r.unknownIngredients));
 });
@@ -2064,7 +2102,7 @@ test("label: a heading word is not an ingredient", () => {
 test("engine: an ingredient the catalogue does not know is never called safe", () => {
   const r = { id: "x", name: "X", category: "Meal", minAgeMonths: 6, steps: ["Mix."],
               ingredients: [{ id: "creme_inconnue", qty: 100, unit: "ml", role: "dairy" }] };
-  const a = Engine.adapterRecette(r, { allergens: ["milk"], ageMois: 24 }, data);
+  const a = Engine.adaptRecipe(r, { allergens: ["milk"], ageMonths: 24 }, data);
   assert.equal(a.status, "not_adaptable");
 });
 
@@ -2072,7 +2110,7 @@ test("plan: exchanging two recipes keeps every day's count", () => {
   /* A move takes from one day and gives to another, which is how a week
    * ends up [2,2,2,2,3,2,1]. An exchange cannot do that. */
   const plan = { 0: ["a", "b"], 1: ["c", "d"], 2: ["e", "f"] };
-  const echanger = (p, x, y) => {
+  const swap = (p, x, y) => {
     let px = null, py = null;
     for (const day of Object.keys(p)) {
       const ix = p[day].indexOf(x); if (ix >= 0) px = [day, ix];
@@ -2082,11 +2120,11 @@ test("plan: exchanging two recipes keeps every day's count", () => {
     p[px[0]][px[1]] = y; p[py[0]][py[1]] = x;
     return p;
   };
-  const avant = Object.keys(plan).map((d) => plan[d].length);
-  echanger(plan, "b", "e");                 /* across two days */
-  echanger(plan, "c", "d");                 /* inside one day */
+  const before = Object.keys(plan).map((d) => plan[d].length);
+  swap(plan, "b", "e");                 /* across two days */
+  swap(plan, "c", "d");                 /* inside one day */
   const apres = Object.keys(plan).map((d) => plan[d].length);
-  assert.deepEqual(apres, avant, "an exchange changed a day's count");
+  assert.deepEqual(apres, before, "an exchange changed a day's count");
   assert.deepEqual(plan[0], ["a", "e"]);
   assert.deepEqual(plan[1], ["d", "c"]);
   assert.deepEqual(plan[2], ["b", "f"]);
@@ -2106,16 +2144,16 @@ test("commission: no line repeats in a run, and every line has a hero ingredient
   /* Eleven of fourteen rejections in one run were the same dish written
    * again: the commission repeated its lines, and the model was never told
    * what existed. */
-  const r = Gaps.report(corpusComplet, data, { perRun: 20 });
-  const cles = r.commande.map((l) => l.categories[0] + "|" + l.ageMois + "|" + l.evite.join(",") + "|" + (l.hero || ""));
+  const r = Gaps.report(fullCorpus, data, { perRun: 20 });
+  const cles = r.brief.map((l) => l.categories[0] + "|" + l.ageMonths + "|" + l.avoids.join(",") + "|" + (l.hero || ""));
   assert.equal(new Set(cles).size, cles.length, "a commission line repeats: " + cles.join(" ; "));
-  const sansVedette = r.commande.filter((l) => !l.passePartout && l.reason.startsWith("pool:") && !l.hero);
+  const sansVedette = r.brief.filter((l) => !l.universal && l.reason.startsWith("pool:") && !l.hero);
   assert.equal(sansVedette.length, 0, "a pool line has no hero ingredient");
 });
 
 test("prompt: the model is told what already exists and what this run wrote", () => {
-  const ligne = { n: 2, ageMois: 9, categories: ["Meal"], evite: ["milk"], reason: "test", hero: "lentils" };
-  const p = RecipePrompt.construire(ligne, data, { existants: ["Turkey rice bowl"], ecritsCeTour: ["Salmon patties"] });
+  const line = { n: 2, ageMonths: 9, categories: ["Meal"], avoids: ["milk"], reason: "test", hero: "lentils" };
+  const p = RecipePrompt.build(line, data, { existing: ["Turkey rice bowl"], writtenThisRound: ["Salmon patties"] });
   assert(/NOT AGAIN/.test(p), "no exclusion block");
   assert(/Turkey rice bowl/.test(p), "the pool is not named");
   assert(/Salmon patties/.test(p), "this run's drafts are not named");
@@ -2139,10 +2177,10 @@ test("photos: every published card ships with a thumbnail, and both files answer
   /* A client with no thumbnail downloaded two megabytes per row; the
    * repository shipped none, because only a Mac script made them. */
   const cat = read("../dist/catalogue.json");
-  const avec = cat.filter((c) => c.image);
-  const sans = avec.filter((c) => !c.thumb);
+  const withIt = cat.filter((c) => c.image);
+  const sans = withIt.filter((c) => !c.thumb);
   assert.equal(sans.length, 0, "published without a thumbnail: " + sans.map((c) => c.id).join(", "));
-  avec.forEach((c) => {
+  withIt.forEach((c) => {
     assert(fs.existsSync(path.join(__dirname, "..", c.image)), c.id + ": photo file missing");
     assert(fs.existsSync(path.join(__dirname, "..", c.thumb)), c.id + ": thumbnail file missing");
   });
@@ -2170,7 +2208,7 @@ test("scanner: one lookup per form of the code, food only — no sibling databas
 
 test("scanner: the product seed ships in the repository and the cache answers from it", () => {
   const seedPath = path.join(__dirname, "..", "data", "products-seen.json");
-  assert(fs.existsSync(seedPath), "data/products-seen.json missing — Render's disk is wiped on deploy");
+  assert(fs.existsSync(seedPath), "data/products-seen.json missing — a new server would start with no product cache");
   const seed = JSON.parse(fs.readFileSync(seedPath, "utf8"));
   assert(typeof seed === "object" && !Array.isArray(seed), "the seed is not a code-keyed object");
   Object.keys(seed).forEach((k) => {
@@ -2182,25 +2220,25 @@ test("scanner: the product seed ships in the repository and the cache answers fr
 test("scanner: a single-ingredient label is a verdict, not unreadable", () => {
   /* Quaker oats, "100% rolled oats", came back "Nothing to read"; the rule
    * demanded two fragments. Peanuts alone is the verdict that matters. */
-  const oats = evaluerEtiquette("100% rolled oats", ["milk", "egg", "peanut"]);
+  const oats = readLabel("100% rolled oats", ["milk", "egg", "peanut"]);
   assert.equal(oats.status, "safe", "oats alone: " + oats.status + " — " + oats.message);
-  const peanuts = evaluerEtiquette("Peanuts", ["peanut"]);
+  const peanuts = readLabel("Peanuts", ["peanut"]);
   assert.equal(peanuts.status, "avoid", "peanuts alone: " + peanuts.status);
-  const heading = evaluerEtiquette("Ingredients:", ["milk"]);
+  const heading = readLabel("Ingredients:", ["milk"]);
   assert.equal(heading.status, "unreadable", "a bare heading must stay unreadable: " + heading.status);
-  const empty = evaluerEtiquette("", ["milk"]);
+  const empty = readLabel("", ["milk"]);
   assert.equal(empty.status, "unreadable", "empty text must stay unreadable");
 });
 
 test("server: twenty parents scanning the same product at once share one lookup", async () => {
   /* A launch is everyone scanning the same box. Without sharing, twenty
    * requests for one code spent the whole minute's budget on one product. */
-  /* Through serveurDeTest like every other server test: a fresh module,
+  /* Through testServer like every other server test: a fresh module,
    * its own cache file, no table inherited from the test before. */
-  const t = await serveurDeTest();
+  const t = await testServer();
   t.S._OffBudget._reset(); t.S._ProductCache._reset();
   const http = require("http");
-  const fetchAvant = global.fetch;
+  const fetchBefore = global.fetch;
   let sorties = 0;
   global.fetch = async () => {
     sorties++;
@@ -2211,21 +2249,37 @@ test("server: twenty parents scanning the same product at once share one lookup"
   const un = () => new Promise((r) => http.get({ port: t.port, path: "/api/product?code=065633130111" }, (x) => { x.resume(); x.on("end", () => r(x.statusCode)); }));
   const codes = await Promise.all(Array.from({ length: 20 }, un));
   t.close();
-  global.fetch = fetchAvant;
+  global.fetch = fetchBefore;
   assert(codes.every((c) => c === 200), "a parent got " + codes.find((c) => c !== 200));
   assert.equal(sorties, 1, "twenty identical scans made " + sorties + " outbound calls");
+});
+
+test("server: a product carries the Open Food Facts attribution, cached or fresh", async () => {
+  const t = await testServer();
+  t.S._OffBudget._reset(); t.S._ProductCache._reset();
+  const fetchBefore = global.fetch;
+  global.fetch = async () => ({ status: 200, headers: { get: () => "application/json" },
+    json: async () => ({ status: 1, product: { product_name: "Oats", ingredients_text: "Oats." } }) });
+  const fresh = await t.call("GET", "/api/product?code=065633130111");
+  t.S._ProductCache.set("0057000000001", { hit: true, payload: { code: "0057000000001", assignment: "old" } });
+  const cached = await t.call("GET", "/api/product?code=0057000000001");
+  global.fetch = fetchBefore;
+  t.close();
+  assert(/Open Food Facts/.test(fresh.json.attribution), "a fresh lookup has no attribution");
+  assert(/Open Food Facts/.test(cached.json.attribution), "a cached entry has no attribution");
+  assert.equal(cached.json.assignment, undefined, "the old key is still sent");
 });
 
 test("importer: a document with no licence field is quarantined, never imported", () => {
   /* The adapters used to default to "see the provider's terms", which
    * labelled team-written templates as third-party data and nearly cost
    * four recipes at the legal audit. */
-  const doc = lire2("ingest/sources/mealdb-fixture.json");
+  const doc = readRoot("ingest/sources/mealdb-fixture.json");
   const sans = Object.assign({}, doc); delete sans.license;
   const tmp = path.join(require("os").tmpdir(), "bouchees-nolicence-" + process.pid);
   fs.mkdirSync(tmp, { recursive: true });
   fs.writeFileSync(path.join(tmp, "mealdb-fixture.json"), JSON.stringify(sans));
-  const r = importAll({ dossierSources: tmp });
+  const r = importAll({ sourcesFolder: tmp });
   assert.equal(r.imported.length, 0, "imported without a licence");
   assert(r.quarantine.some((q) => q.reason === "licence missing"), r.quarantine.map((q) => q.reason).join(","));
 });
@@ -2235,10 +2289,10 @@ test("prompts: a dish named triangles is not mistaken for the framing", () => {
    * "flatbread triangles", then reported the dish as a framing with no
    * distance — and a hundred photos stopped for it. */
   const Images = require(path.join(__dirname, "..", "generation", "images.js"));
-  const construire = Images.promptPour || Images.construirePrompt || Images.prompt;
+  const build = Images.promptFor || Images.buildPrompt || Images.prompt;
   const r = { id: "flatbread-triangles", name: "Sweet potato coconut flatbread triangles", category: "Snack",
               servings: "8 triangles", ingredients: [{ id: "sweet_potato" }, { id: "wheat_flour" }], steps: [] };
-  const parts = construire(r, data).positif.split(". ");
+  const parts = build(r, data).positive.split(". ");
   assert(/\b(close|30 cm|tight|very close)\b/i.test(parts[3]), "the fourth part is not the framing: " + parts[3]);
 });
 
@@ -2280,10 +2334,10 @@ test("preflight: its image count matches the cycle's, on the same corpus", () =>
   /* The pre-flight read data/recipes.json alone and announced "3 images on
    * 25 recipes" while the cycle went on to make 56 of 149. */
   const Images = require(path.join(__dirname, "..", "generation", "images.js"));
-  const manifeste = read("../generation/images/manifest.json");
-  const attendu = Images.aGenerer(corpusComplet, data, manifeste).length;
-  const vu = corpusComplet.filter((r) => !manifeste[r.id]).length;
-  assert.equal(vu, attendu, "pre-flight would say " + vu + ", the cycle makes " + attendu);
+  const manifest = read("../generation/images/manifest.json");
+  const expected = Images.toGenerate(fullCorpus, data, manifest).length;
+  const vu = fullCorpus.filter((r) => !manifest[r.id]).length;
+  assert.equal(vu, expected, "pre-flight would say " + vu + ", the cycle makes " + expected);
 });
 
 test("prompts: the checker reads the same corpus the cycle photographs", () => {
@@ -2292,82 +2346,82 @@ test("prompts: the checker reads the same corpus the cycle photographs", () => {
   const { execFileSync } = require("child_process");
   const out = execFileSync(process.execPath,
     [path.join(__dirname, "..", "tools", "check-prompts.js")], { encoding: "utf8" });
-  const vues = Number((out.match(/(\d+) recipes/) || [])[1]);
-  assert.equal(vues, corpusComplet.length,
-               "the checker read " + vues + " prompts, the cycle photographs " + corpusComplet.length);
+  const readCount = Number((out.match(/(\d+) recipes/) || [])[1]);
+  assert.equal(readCount, fullCorpus.length,
+               "the checker read " + readCount + " prompts, the cycle photographs " + fullCorpus.length);
 });
 
 test("vision: a whole nut is never cleared by a look-alike", async () => {
   /* Rolled oats read as "walnut" and are cleared; whole walnut halves are
    * what this check exists to catch and no texture explains them. */
-  const muffins = parId["carrot-and-maple-muffins"] || parId["banana-oat-muffins"];
-  const flocons = await Vision.verifier(Buffer.from("x"), muffins, data,
-    { moteur: visionQuiVoit(["carrot", "walnut"]) });
-  const entiere = await Vision.verifier(Buffer.from("x"), muffins, data,
-    { moteur: visionQuiVoit(["carrot", "whole walnut halves"]) });
-  assert.equal(entiere.ok, false, "whole walnut halves passed");
-  const crevette = await Vision.verifier(Buffer.from("x"), muffins, data,
-    { moteur: visionQuiVoit(["carrot", "shrimp"]) });
-  assert.equal(crevette.ok, false, "a shrimp passed");
-  void flocons;
+  const muffins = byId["carrot-and-maple-muffins"] || byId["banana-oat-muffins"];
+  const flakes = await Vision.verify(Buffer.from("x"), muffins, data,
+    { engine: visionThatSees(["carrot", "walnut"]) });
+  const whole = await Vision.verify(Buffer.from("x"), muffins, data,
+    { engine: visionThatSees(["carrot", "whole walnut halves"]) });
+  assert.equal(whole.ok, false, "whole walnut halves passed");
+  const shrimp = await Vision.verify(Buffer.from("x"), muffins, data,
+    { engine: visionThatSees(["carrot", "shrimp"]) });
+  assert.equal(shrimp.ok, false, "a shrimp passed");
+  void flakes;
 });
 
 test("vision: a hedge never rejects; a look-alike passes clean, the rest goes to review", async () => {
   /* Three rejected photos, opened one by one, showed the model naming a
    * textures: pan-seared crust as "breadcrumb" with certainty, chia as "almond" as a hedge. */
-  const soupe = parId["squash-and-coconut-soup"];
-  const nomsSoupe = soupe.ingredients.map((u) => data.catalogue[u.id].name);
-  const avec = (r, noms, doutes) => Vision.verifier(Buffer.from("x"), r, data,
-    { moteur: { name: "test", disponible: () => true,
-                decrire: async () => JSON.stringify({ aliments: noms, lisible: true,
-                                                      incertitudes: doutes, plat: r.name }) } });
-  const doute = await avec(soupe, nomsSoupe, ["could be butter"]);
-  assert.equal(doute.ok, true, "a hedge on a look-alike still rejected: " + doute.erreurs.join(" / "));
-  const galettes = parId["lentil-and-carrot-patties"];
-  const sansSosie = await avec(galettes, galettes.ingredients.map((u) => data.catalogue[u.id].name), ["could be shrimp"]);
-  assert.equal(sansSosie.ok, true, "a hedge is not a sighting: it should publish for review");
-  assert(sansSosie.avertissements.some((m) => /to review/.test(m)), "the shrimp hedge was not flagged");
+  const soup = byId["squash-and-coconut-soup"];
+  const soupNames = soup.ingredients.map((u) => data.catalogue[u.id].name);
+  const withIt = (r, names, doubts) => Vision.verify(Buffer.from("x"), r, data,
+    { engine: { name: "test", available: () => true,
+                describe: async () => JSON.stringify({ foods: names, readable: true,
+                                                      uncertainties: doubts, dish: r.name }) } });
+  const doubt = await withIt(soup, soupNames, ["could be butter"]);
+  assert.equal(doubt.ok, true, "a hedge on a look-alike still rejected: " + doubt.errors.join(" / "));
+  const patties = byId["lentil-and-carrot-patties"];
+  const noLookAlike = await withIt(patties, patties.ingredients.map((u) => data.catalogue[u.id].name), ["could be shrimp"]);
+  assert.equal(noLookAlike.ok, true, "a hedge is not a sighting: it should publish for review");
+  assert(noLookAlike.warnings.some((m) => /to review/.test(m)), "the shrimp hedge was not flagged");
 });
 
 test("vision: a look-alike the recipe holds is not an intruder, a real one still is", async () => {
   /* Coconut milk photographs as milk, sunflower seed butter as peanut
    * butter, chickpea flour as breadcrumb: 46 of 56 photos were thrown out
    * for describing the right ingredient with the commonest word. */
-  const soupe = parId["squash-and-coconut-soup"];
-  const ok = await Vision.verifier(Buffer.from("x"), soupe, data,
-    { moteur: visionQuiVoit(["squash", "milk"]) });
-  assert.equal(ok.ok, true, "coconut milk seen as milk: " + ok.erreurs.join(" / "));
+  const soup = byId["squash-and-coconut-soup"];
+  const ok = await Vision.verify(Buffer.from("x"), soup, data,
+    { engine: visionThatSees(["squash", "milk"]) });
+  assert.equal(ok.ok, true, "coconut milk seen as milk: " + ok.errors.join(" / "));
   /* Clearing the whole family would have let real dairy through. */
-  const fromage = await Vision.verifier(Buffer.from("x"), soupe, data,
-    { moteur: visionQuiVoit(["squash", "cheese"]) });
-  assert.equal(fromage.ok, false, "real cheese passed on a coconut-milk soup");
-  const noix = await Vision.verifier(Buffer.from("x"), soupe, data,
-    { moteur: visionQuiVoit(["squash", "walnut"]) });
-  assert.equal(noix.ok, false, "a real walnut passed");
+  const cheese = await Vision.verify(Buffer.from("x"), soup, data,
+    { engine: visionThatSees(["squash", "cheese"]) });
+  assert.equal(cheese.ok, false, "real cheese passed on a coconut-milk soup");
+  const nuts = await Vision.verify(Buffer.from("x"), soup, data,
+    { engine: visionThatSees(["squash", "walnut"]) });
+  assert.equal(nuts.ok, false, "a real walnut passed");
 });
 
 test("framing: the two photos judged good pass, the two judged bad do not", () => {
   /* The threshold is set from four labelled photos, not from a guess: at
    * creamy-salmon-pasta 0.202 and chicken-couscous at 0.343 read well; */
-  const Cadrage = require(path.join(__dirname, "..", "tools", "cadrage.js"));
+  const Framing = require(path.join(__dirname, "..", "tools", "framing.js"));
   const images = path.join(__dirname, "..", "images");
-  const trouve = (base) => {
+  const found = (base) => {
     const f = fs.readdirSync(images).find((x) => x.startsWith(base + "-") && x.endsWith(".png"));
     return f ? path.join(images, f) : null;
   };
   const bonnes = ["creamy-salmon-pasta", "chicken-couscous"];
   bonnes.forEach((b) => {
-    const f = trouve(b);
+    const f = found(b);
     if (!f) return;
-    assert(!Cadrage.tropBas(f), b + " was judged good but the threshold rejects it");
+    assert(!Framing.tooLow(f), b + " was judged good but the threshold rejects it");
   });
   /* The rejected ones live in images/rejected/ now. */
-  const rejets = path.join(images, "rejected");
-  if (fs.existsSync(rejets)) {
+  const rejections = path.join(images, "rejected");
+  if (fs.existsSync(rejections)) {
     ["lentil-squash-and-carrot-puree", "coconut-rice-pudding-with-mango"].forEach((b) => {
-      const f = fs.readdirSync(rejets).find((x) => x.startsWith(b + "-"));
+      const f = fs.readdirSync(rejections).find((x) => x.startsWith(b + "-"));
       if (!f) return;
-      assert(Cadrage.tropBas(path.join(rejets, f)), b + " was judged bad but the threshold keeps it");
+      assert(Framing.tooLow(path.join(rejections, f)), b + " was judged bad but the threshold keeps it");
     });
   }
 });
@@ -2376,10 +2430,10 @@ test("prompts: every framing says where the dish sits", () => {
   /* Without it the model places the dish freely, and a low one is
    * swallowed by the hero's title. */
   const Images = require(path.join(__dirname, "..", "generation", "images.js"));
-  corpusComplet.slice(0, 40).forEach((r) => {
-    const cadrage = Images.promptPour(r, data).positif.split(". ")[3];
-    assert(/\b(high in frame|upper two thirds|upper third)\b/i.test(cadrage),
-           r.id + ": framing says nothing about placement — " + cadrage);
+  fullCorpus.slice(0, 40).forEach((r) => {
+    const framing = Images.promptFor(r, data).positive.split(". ")[3];
+    assert(/\b(high in frame|upper two thirds|upper third)\b/i.test(framing),
+           r.id + ": framing says nothing about placement — " + framing);
   });
 });
 
@@ -2392,12 +2446,12 @@ test("age: the servable pool grows with the child, and a recipe's own content fo
   const a24 = cat.filter((c) => c.minAgeMonths <= 24).length;
   assert(a24 > a9, "the pool does not grow between 9 and 24 months");
 
-  const barres = parId["chewy-granola-bars"] || corpusComplet.find((r) => r.ingredients.some((u) => u.id === "honey"));
+  const barres = byId["chewy-granola-bars"] || fullCorpus.find((r) => r.ingredients.some((u) => u.id === "honey"));
   if (!barres) return;
-  const jeune = Engine.adapterRecette(barres, { allergens: [], ageMois: 9 }, data);
-  const grand = Engine.adapterRecette(barres, { allergens: [], ageMois: 48 }, data);
-  const compte = (r) => (r.alerts || r.alertes || []).length;
-  assert(compte(jeune) > compte(grand),
+  const young = Engine.adaptRecipe(barres, { allergens: [], ageMonths: 9 }, data);
+  const grand = Engine.adaptRecipe(barres, { allergens: [], ageMonths: 48 }, data);
+  const count = (r) => (r.alerts || r.alertes || []).length;
+  assert(count(young) > count(grand),
          "the same recipe carries as many alerts at 9 months as at 48");
 });
 
@@ -2407,11 +2461,11 @@ test("ratings: the ranking is per age band and capped at fifteen", () => {
    * out — they cannot be attributed to an age. */
   const R = require(path.join(__dirname, "..", "server", "ratings.js"));
   assert.equal(R.TOP, 15, "the cap is not fifteen");
-  assert.equal(R.bande(9), 9);
-  assert.equal(R.bande(11), 9, "eleven months belongs to the nine-month band");
-  assert.equal(R.bande(13), 12);
-  assert.equal(R.bande(60), 48);
-  assert.equal(R.bande(undefined), null, "a rating with no age must not land in a band");
+  assert.equal(R.ageBand(9), 9);
+  assert.equal(R.ageBand(11), 9, "eleven months belongs to the nine-month band");
+  assert.equal(R.ageBand(13), 12);
+  assert.equal(R.ageBand(60), 48);
+  assert.equal(R.ageBand(undefined), null, "a rating with no age must not land in a band");
 });
 
 test("weeks: the app fetches every day a locked week shows, never one less", () => {
@@ -2445,14 +2499,14 @@ test("weeks: without a subscription the week draws from the free recipes, always
 test("vision: a smooth dish with no thing to name passes when the dish itself is recognised", async () => {
   /* A purée or a soup has only a form. Told not to infer foods from
    * textures, the vision names nothing — and that must not reject it. */
-  const r = corpusComplet.find((x) => /pur[ée]e|soup/i.test(x.name));
+  const r = fullCorpus.find((x) => /pur[ée]e|soup/i.test(x.name));
   if (!r) return;
-  const stub = (aliments, plat) => ({ name: "t", disponible: () => true,
-    decrire: async () => JSON.stringify({ aliments, lisible: true, incertitudes: [], plat }) });
-  const ok = await Vision.verifier(Buffer.from("x"), r, data, { moteur: stub([], "a bowl of " + r.name.toLowerCase()) });
-  assert.equal(ok.ok, true, "an empty list with the dish recognised was rejected: " + ok.erreurs.join(" / "));
-  const rien = await Vision.verifier(Buffer.from("x"), r, data, { moteur: stub([], null) });
-  assert.equal(rien.ok, false, "nothing identified at all passed");
+  const stub = (aliments, plat) => ({ name: "t", available: () => true,
+    describe: async () => JSON.stringify({ foods: aliments, readable: true, uncertainties: [], dish: plat }) });
+  const ok = await Vision.verify(Buffer.from("x"), r, data, { engine: stub([], "a bowl of " + r.name.toLowerCase()) });
+  assert.equal(ok.ok, true, "an empty list with the dish recognised was rejected: " + ok.errors.join(" / "));
+  const nothing = await Vision.verify(Buffer.from("x"), r, data, { engine: stub([], null) });
+  assert.equal(nothing.ok, false, "nothing identified at all passed");
 });
 
 /* ---------- the profile and the label, through the bridge the app calls ---------- */
@@ -2466,25 +2520,25 @@ function nativeBridge() {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "engine", "native-bridge.js"), "utf8"), ctx);
   ctx.d = JSON.stringify({ ingredients: read("ingredients.json"), substitutions: read("substitutions.json"),
                            base: read("base.json"), lexicon: read("label-lexicon.json") });
-  vm.runInContext("PONT.load(d);", ctx);
+  vm.runInContext("BRIDGE.load(d);", ctx);
   return function (name, ...args) {
     ctx.args = args;
-    return JSON.parse(vm.runInContext("PONT." + name + ".apply(null, args);", ctx));
+    return JSON.parse(vm.runInContext("BRIDGE." + name + ".apply(null, args);", ctx));
   };
 }
 
 test("bridge: the age the app sends reaches the engine, at every stage", () => {
   const call = nativeBridge();
   [6, 9, 12, 24].forEach((age) => {
-    const pool = recettes.filter((r) => r.minAgeMonths <= age);
+    const pool = seedRecipes.filter((r) => r.minAgeMonths <= age);
     const profile = JSON.stringify({ ageMonths: age, allergens: [] });
     const viaBridge = call("adaptBatch", JSON.stringify(pool), profile);
-    const direct = pool.map((r) => Engine.adapterRecette(r, { allergens: [], ageMois: age }, data));
+    const direct = pool.map((r) => Engine.adaptRecipe(r, { allergens: [], ageMonths: age }, data));
     assert.deepStrictEqual(viaBridge, JSON.parse(JSON.stringify(direct)),
       "the bridge and the engine disagree at " + age + " months");
     assert.deepStrictEqual(call("adapt", JSON.stringify(pool[0]), profile), viaBridge[0]);
   });
-  const bars = JSON.stringify([parId["chewy-granola-bars"]]);
+  const bars = JSON.stringify([byId["chewy-granola-bars"]]);
   const at9 = call("adaptBatch", bars, JSON.stringify({ ageMonths: 9, allergens: [] }))[0];
   assert.equal(at9.ingredients.find((i) => i.id === "honey").status, "swapped", "honey before twelve months");
   assert(at9.alerts.some((a) => a.level === "safety"), "no choking alert reached a nine-month-old");
@@ -2493,18 +2547,18 @@ test("bridge: the age the app sends reaches the engine, at every stage", () => {
 
 test("bridge: a profile without an age is refused, never adapted without the age rules", () => {
   const call = nativeBridge();
-  const one = JSON.stringify(recettes.slice(0, 1));
-  [{ allergens: [] }, { ageMois: 9, allergens: [] }, { ageMonths: "9", allergens: [] }, { ageMonths: null }]
+  const one = JSON.stringify(seedRecipes.slice(0, 1));
+  [{ allergens: [] }, { age: 9, allergens: [] }, { ageMonths: "9", allergens: [] }, { ageMonths: null }]
     .forEach((profile) => {
       const p = JSON.stringify(profile);
       assert.throws(() => call("adaptBatch", one, p), /ageMonths/, p);
-      assert.throws(() => call("adapt", JSON.stringify(recettes[0]), p), /ageMonths/, p);
+      assert.throws(() => call("adapt", JSON.stringify(seedRecipes[0]), p), /ageMonths/, p);
       assert.throws(() => call("shoppingList", one, p), /ageMonths/, p);
     });
 });
 
 test("label: every allergen in a fragment is read, not only the longest word", () => {
-  const status = (text, avoided) => evaluerEtiquette(text, avoided).status;
+  const status = (text, avoided) => readLabel(text, avoided).status;
   assert.equal(status("Farine de blé et de soya, sucre, sel.", ["soy"]), "avoid");
   assert.equal(status("Contains wheat and soy.", ["soy"]), "avoid");
   assert.equal(status("Contains: milk and egg ingredients.", ["egg"]), "avoid");
@@ -2514,7 +2568,7 @@ test("label: every allergen in a fragment is read, not only the longest word", (
 });
 
 test("label: a declaration after a warning is a declaration again", () => {
-  const status = (text, avoided) => evaluerEtiquette(text, avoided).status;
+  const status = (text, avoided) => readLabel(text, avoided).status;
   assert.equal(status("Oats, sugar, salt, may contain peanuts, contains milk", ["milk"]), "avoid");
   assert.equal(status("Avoine, sucre. Peut contenir: arachides Contient: lait", ["milk"]), "avoid");
   assert.equal(status("Oats, sugar. Made in a facility that also contains tree nuts.", ["tree_nut"]), "caution",
@@ -2522,7 +2576,7 @@ test("label: a declaration after a warning is a declaration again", () => {
 });
 
 test("label: a facility statement is a warning, whichever allergen it names", () => {
-  const r = evaluerEtiquette("Ingredients: oats, sugar, salt. Made in a facility that also processes " +
+  const r = readLabel("Ingredients: oats, sugar, salt. Made in a facility that also processes " +
     "milk, eggs and peanuts.", ["egg"]);
   assert.equal(r.status, "caution");
   assert.deepStrictEqual(r.mayContain, ["eggs"]);
@@ -2539,7 +2593,7 @@ test("steps: an ingredient left out of the list is marked as left out in the ste
 /* ---------- the server under malformed and abusive requests ---------- */
 
 test("server: a malformed request is answered, and the next one still is", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   /* Raw sockets: an HTTP client would tidy these paths before sending them. */
   const raw = (line, header) => new Promise((res) => {
     const s = require("net").connect(t.port, "127.0.0.1", () =>
@@ -2562,7 +2616,7 @@ test("server: a malformed request is answered, and the next one still is", async
 
 test("server: an internal error is logged here and answered without detail", async () => {
   /* No token table: looking a bearer up throws. */
-  const t = await serveurDeTest({ accounts: {} });
+  const t = await testServer({ accounts: {} });
   const realError = console.error;
   const logged = [];
   console.error = function () { logged.push(Array.from(arguments).join(" ")); };
@@ -2577,7 +2631,7 @@ test("server: an internal error is logged here and answered without detail", asy
 });
 
 test("server: one address cannot spend the shared lookup budget alone", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   t.S._OffBudget._reset(); t.S._ProductCache._reset();
   const realFetch = global.fetch;
   global.fetch = async function () {
@@ -2598,8 +2652,49 @@ test("server: one address cannot spend the shared lookup budget alone", async ()
   t.close();
 });
 
+test("server: behind a host that names its address header, X-Forwarded-For cannot dodge the lookup limit", async () => {
+  const t = await testServer(null, { allowInsecureLogin: false, clientIPHeader: "X-Real-IP" });
+  t.S._OffBudget._reset(); t.S._ProductCache._reset();
+  const realFetch = global.fetch;
+  global.fetch = async function () {
+    return { status: 200, headers: { get: function () { return "application/json"; } },
+             json: async function () { return { status: 0 }; } };
+  };
+  const code = (i) => { const twelve = "59012342" + (1000 + i); return twelve + Barcode2.checkDigit(twelve); };
+  const from = (real, forged, i) =>
+    t.call("GET", "/api/product?code=" + code(i), null, { "x-real-ip": real, "x-forwarded-for": forged });
+  try {
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await from("203.0.113.7", "198.51.100." + i, i)).status, 404, "lookup " + (i + 1) + " goes through");
+    }
+    assert.equal((await from("203.0.113.7", "198.51.100.99", 10)).status, 429, "a forged X-Forwarded-For dodged the limit");
+    assert.equal((await from("192.0.2.5", "203.0.113.7", 11)).status, 404, "another real address is not held back");
+  } finally { global.fetch = realFetch; }
+  t.close();
+});
+
+test("server: in production it refuses to start without DATA_DIR", () => {
+  const env = Object.assign({}, process.env, { NODE_ENV: "production", PORT: "0" });
+  delete env.DATA_DIR;
+  const r = require("child_process").spawnSync(process.execPath,
+    [path.join(__dirname, "..", "server", "server.js")], { env: env, encoding: "utf8", timeout: 10000 });
+  assert.equal(r.status, 1, "the server started with no persistent folder");
+  assert(/DATA_DIR/.test(r.stderr), "the refusal does not name DATA_DIR");
+});
+
+test("server address: every file names the same server, and none names Render", () => {
+  const text = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  const m = text("ios/project.yml").match(/BoucheesServerURL:\s*(\S+)/);
+  assert(m, "ios/project.yml has no BoucheesServerURL");
+  ["ios/App/App/Info.plist", "ios/App/App/Core/Repository.swift", "server/server.js",
+   "tools/cycle.js", "tools/build-product-pack.js", "PACK.command", "docs/APP-STORE.md"].forEach((f) => {
+    assert(text(f).indexOf(m[1]) !== -1, f + " does not name " + m[1]);
+    assert(!/onrender\.com/.test(text(f)), f + " still names Render");
+  });
+});
+
 test("wall: a receipt Apple signed opens a paid body, and stops once it has expired", async () => {
-  const t = await serveurDeTest(null, { allowInsecureLogin: false, apple: testRoot });
+  const t = await testServer(null, { allowInsecureLogin: false, apple: testRoot });
   const paid = read("../dist/catalogue.json").find((c) => !c.free);
   const as = (name) => ({ authorization: "Bearer " + receipts.receipts[name] });
   const open = await t.call("GET", "/api/recipes?ids=" + paid.id, null, as("active"));
@@ -2617,7 +2712,7 @@ test("wall: a receipt Apple signed opens a paid body, and stops once it has expi
 });
 
 test("wall: a receipt signed under another root opens nothing on a default instance", async () => {
-  const t = await serveurDeTest();
+  const t = await testServer();
   const paid = read("../dist/catalogue.json").find((c) => !c.free);
   const r = await t.call("GET", "/api/recipes?ids=" + paid.id, null,
     { authorization: "Bearer " + receipts.receipts.active });
@@ -2626,7 +2721,7 @@ test("wall: a receipt signed under another root opens nothing on a default insta
 });
 
 test("server: an Apple notification is verified before it is believed", async () => {
-  const t = await serveurDeTest(null, { allowInsecureLogin: false, apple: testRoot });
+  const t = await testServer(null, { allowInsecureLogin: false, apple: testRoot });
   const post = (signedPayload) => t.call("POST", "/api/webhook/apple", JSON.stringify({ signedPayload }));
   assert.equal((await post(receipts.notifications.test)).json.ignored, "TEST");
   assert.equal((await post(receipts.notifications.renewed)).json.pendingLink, "2000000000000001");
@@ -2638,7 +2733,7 @@ test("server: an Apple notification is verified before it is believed", async ()
 });
 
 test("ratings: the ranking shows the caller their own rating", async () => {
-  const t = await serveurDeTest(null, { allowInsecureLogin: true });
+  const t = await testServer(null, { allowInsecureLogin: true });
   const recipe = read("../dist/catalogue.json")[0].id;
   let first = null;
   for (let i = 0; i < 5; i++) {
@@ -2655,4 +2750,4 @@ test("ratings: the ranking shows the caller their own rating", async () => {
   t.close();
 });
 
-Promise.all(enAttente).then(function () { console.log("\n" + n + " tests."); });
+Promise.all(pending).then(function () { console.log("\n" + n + " tests."); });

@@ -1,105 +1,105 @@
-/* This validator is the gate that stops it. Validator for generated recipes
- * validate(recette, brief, data) → { ok, erreurs[], avertissements[] } */
+/* Validator for generated recipes: validate(recipe, brief, data) gives
+ * { ok, errors[], warnings[] }. It is the gate an invented ingredient or an
+ * allergen the brief excludes does not pass. */
 "use strict";
 const path = require("path");
 const Engine = require(path.join(__dirname, "..", "engine", "engine.js"));
 
 const ROLES = ["flour", "binder", "fat", "liquid", "dairy", "protein", "sweetener",
-               "fruit", "vegetable", "seasoning", "leavening", "topping", "autre"];
-const UNITES = ["ml", "g", "unit", "unit", "clove", "clove", "tranche", "tranches",
-                "boîte", "boîtes", "filet", "filets", "au goût"];
+               "fruit", "vegetable", "seasoning", "leavening", "topping", "other"];
+const UNITS = ["ml", "g", "unit", "clove", "slice", "can", "fillet", "to taste"];
 
-function validate(r, brief, data, idsExistants) {
+function validate(r, brief, data, existingIds) {
   const e = [], a = [];
   const catalogue = data.catalogue;
-  idsExistants = idsExistants || [];
+  existingIds = existingIds || [];
 
   /* --- structure --- */
-  if (!r || typeof r !== "object") return { ok: false, erreurs: ["objet invalide"], avertissements: [] };
+  if (!r || typeof r !== "object") return { ok: false, errors: ["invalid object"], warnings: [] };
   ["id", "name", "category", "minAgeMonths", "ingredients", "steps"].forEach(function (k) {
-    if (r[k] === undefined || r[k] === null) e.push("champ manquant : " + k);
+    if (r[k] === undefined || r[k] === null) e.push("missing field: " + k);
   });
-  if (e.length) return { ok: false, erreurs: e, avertissements: a };
+  if (e.length) return { ok: false, errors: e, warnings: a };
 
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(r.id)) e.push("malformed id: " + r.id);
-  if (idsExistants.indexOf(r.id) !== -1) e.push("id déjà utilisé : " + r.id);
-  if (!Array.isArray(r.ingredients) || r.ingredients.length < 2) e.push("moins de 2 ingrédients");
-  if (!Array.isArray(r.steps) || r.steps.length < 2) e.push("moins de 2 étapes");
-  if (!Number.isInteger(r.minAgeMonths) || r.minAgeMonths < 6) e.push("ageMinBase invalide : " + r.minAgeMonths);
+  if (existingIds.indexOf(r.id) !== -1) e.push("id already used: " + r.id);
+  if (!Array.isArray(r.ingredients) || r.ingredients.length < 2) e.push("fewer than 2 ingredients");
+  if (!Array.isArray(r.steps) || r.steps.length < 2) e.push("fewer than 2 steps");
+  if (!Number.isInteger(r.minAgeMonths) || r.minAgeMonths < 6) e.push("invalid minAgeMonths: " + r.minAgeMonths);
 
   /* --- ingredients: the main gate --- */
   (r.ingredients || []).forEach(function (u, i) {
-    if (!u || !u.id) { e.push("ingrédient " + i + " sans id"); return; }
-    if (!catalogue[u.id]) { e.push("ingrédient hors catalogue : « " + u.id + " » — inventé par le modèle"); return; }
-    if (u.role && ROLES.indexOf(u.role) === -1) e.push("rôle inconnu sur " + u.id + " : " + u.role);
+    if (!u || !u.id) { e.push("ingredient " + i + " has no id"); return; }
+    if (!catalogue[u.id]) { e.push("ingredient outside the catalogue: \"" + u.id + "\" — invented by the model"); return; }
+    if (u.role && ROLES.indexOf(u.role) === -1) e.push("unknown role on " + u.id + ": " + u.role);
     if (u.qty !== undefined && u.qty !== "" && !(typeof u.qty === "number" && u.qty > 0))
-      e.push("quantité invalide sur " + u.id + " : " + u.qty);
-    if (u.unit && UNITES.indexOf(u.unit) === -1) a.push("unité inhabituelle sur " + u.id + " : " + u.unit);
-    const roleStructurel = ["binder", "fat", "flour", "liquid", "dairy", "protein"];
-    const rolesCat = catalogue[u.id].roles;
-    if (!u.role && rolesCat.length > 1 && rolesCat.some(function (x) { return roleStructurel.indexOf(x) !== -1; }))
-      a.push("rôle non précisé sur « " + u.id + " » alors qu'il en a plusieurs (" + rolesCat.join("/") + ") — à trancher");
+      e.push("invalid quantity on " + u.id + ": " + u.qty);
+    if (u.unit && UNITS.indexOf(u.unit) === -1) a.push("unusual unit on " + u.id + ": " + u.unit);
+    const structuralRoles = ["binder", "fat", "flour", "liquid", "dairy", "protein"];
+    const catalogueRoles = catalogue[u.id].roles;
+    if (!u.role && catalogueRoles.length > 1 && catalogueRoles.some(function (x) { return structuralRoles.indexOf(x) !== -1; }))
+      a.push("no role given on \"" + u.id + "\", which has several (" + catalogueRoles.join("/") + ") — to decide");
   });
-  if (e.length) return { ok: false, erreurs: e, avertissements: a };
+  if (e.length) return { ok: false, errors: e, warnings: a };
 
-  /* --- honouring the commission: the excluded allergen must be absent --- */
-  const evite = (brief && brief.evite) || [];
-  const presents = Engine.analyserAllergenes(r, catalogue);
-  const fuite = presents.filter(function (x) { return evite.indexOf(x) !== -1; });
-  if (fuite.length) e.push("holds an allergen the commission excludes: " + fuite.join(", "));
+  /* --- honouring the brief: the excluded allergen must be absent --- */
+  const avoided = (brief && brief.avoids) || [];
+  const present = Engine.analyseAllergens(r, catalogue);
+  const leak = present.filter(function (x) { return avoided.indexOf(x) !== -1; });
+  if (leak.length) e.push("holds an allergen the brief excludes: " + leak.join(", "));
 
   if (r.category !== "Meal" && r.category !== "Snack")
     e.push("category must be Meal or Snack, not \"" + r.category + "\"");
   if (brief && brief.categories && brief.categories.indexOf(r.category) === -1)
-    a.push("catégorie « " + r.category + " » différente de la commande (" + brief.categories.join("/") + ")");
-  if (brief && r.minAgeMonths > brief.ageMois)
-    a.push("âge minimal " + r.minAgeMonths + " months while the commission targeted " + brief.ageMois + " mois");
+    a.push("category \"" + r.category + "\" differs from the brief (" + brief.categories.join("/") + ")");
+  if (brief && r.minAgeMonths > brief.ageMonths)
+    a.push("minimum age " + r.minAgeMonths + " months while the brief targeted " + brief.ageMonths + " months");
 
   /* --- the recipe standard (docs/RECIPE-STANDARD.md), the checkable part --- */
   standard(r, catalogue).forEach(function (x) { e.push(x); });
 
   /* --- age guidance: it has to be workable at the target age --- */
   r.ingredients.forEach(function (u) {
-    const interdit = Engine.interditPour(u.id, r.minAgeMonths, data.base);
-    if (interdit && interdit.action.type === "bloquer")
-      e.push("« " + u.id + " » est interdit avant " + interdit.beforeMonths + " mois : " + interdit.reason);
-    else if (interdit)
-      a.push("« " + u.id + " » demande une préparation particulière à " + r.minAgeMonths + " mois : " + interdit.reason);
+    const ageRule = Engine.ageRuleFor(u.id, r.minAgeMonths, data.base);
+    if (ageRule && ageRule.action.type === "block")
+      e.push("\"" + u.id + "\" is not allowed before " + ageRule.beforeMonths + " months: " + ageRule.reason);
+    else if (ageRule)
+      a.push("\"" + u.id + "\" needs a particular preparation at " + r.minAgeMonths + " months: " + ageRule.reason);
   });
 
   /* The engine must process the recipe without crashing. */
   try {
-    const res = Engine.adapterRecette(r, { allergens: evite, ageMois: r.minAgeMonths }, data);
+    const res = Engine.adaptRecipe(r, { allergens: avoided, ageMonths: r.minAgeMonths }, data);
     if (res.status === "not_adaptable")
-      e.push("the engine declares it not adaptable for the commission itself");
-    const restant = res.remainingAllergens.filter(function (x) { return evite.indexOf(x) !== -1; });
-    if (restant.length) e.push("invariant violé après adaptation : " + restant.join(", "));
+      e.push("the engine declares it not adaptable for the brief itself");
+    const remaining = res.remainingAllergens.filter(function (x) { return avoided.indexOf(x) !== -1; });
+    if (remaining.length) e.push("invariant broken after adaptation: " + remaining.join(", "));
   } catch (err) {
-    e.push("le moteur plante dessus : " + err.message);
+    e.push("the engine crashes on it: " + err.message);
   }
 
   /* --- writing --- */
   (r.steps || []).forEach(function (s, i) {
-    if (typeof s !== "string" || s.trim().length < 8) e.push("étape " + (i + 1) + " trop courte ou vide");
-    else if (s.length > 320) a.push("étape " + (i + 1) + " très longue");
+    if (typeof s !== "string" || s.trim().length < 8) e.push("step " + (i + 1) + " too short or empty");
+    else if (s.length > 320) a.push("step " + (i + 1) + " very long");
   });
-  if (/délicieux|incroyable|best|parfait|savoureux|irrésistible/i.test(r.name || ""))
-    a.push("name avec superlatif marketing — à réécrire");
+  if (/delicious|incredible|best|perfect|tasty|irresistible/i.test(r.name || ""))
+    a.push("name with a marketing superlative — to rewrite");
 
-  return { ok: e.length === 0, erreurs: e, avertissements: a };
+  return { ok: e.length === 0, errors: e, warnings: a };
 }
 
-function validateBatch(recettes, brief, data, idsExistants) {
-  const seen = (idsExistants || []).slice();
-  const acceptees = [], rejetees = [], aRevoir = [];
-  (recettes || []).forEach(function (r) {
+function validateBatch(recipes, brief, data, existingIds) {
+  const seen = (existingIds || []).slice();
+  const accepted = [], rejected = [], toReview = [];
+  (recipes || []).forEach(function (r) {
     const v = validate(r, brief, data, seen);
-    if (!v.ok) { rejetees.push({ recette: r, erreurs: v.erreurs }); return; }
+    if (!v.ok) { rejected.push({ recipe: r, errors: v.errors }); return; }
     seen.push(r.id);
-    if (v.avertissements.length) aRevoir.push({ recette: r, avertissements: v.avertissements });
-    else acceptees.push(r);
+    if (v.warnings.length) toReview.push({ recipe: r, warnings: v.warnings });
+    else accepted.push(r);
   });
-  return { acceptees: acceptees, aRevoir: aRevoir, rejetees: rejetees };
+  return { accepted: accepted, toReview: toReview, rejected: rejected };
 }
 
 /* The seven rules a program can check. A recipe that fails one is a draft,
@@ -159,7 +159,7 @@ function standard(r, catalogue) {
   }
 
   /* Yield in what a family eats. */
-  if (r.servings && /\b(loaf|glass|verre|ml)\b/i.test(r.servings) && !/portion|serving/i.test(r.servings))
+  if (r.servings && /\b(loaf|glass|ml)\b/i.test(r.servings) && !/portion|serving/i.test(r.servings))
     out.push("standard 7: yield \"" + r.servings + "\" says nothing about portions");
 
   return out;

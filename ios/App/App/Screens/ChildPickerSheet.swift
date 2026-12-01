@@ -115,12 +115,11 @@ private struct FamilyRow: View {
         HStack(spacing: 13) {
             ZStack {
                 Circle().fill(LinearGradient(
-                    colors: [Color(red: 0.50, green: 0.64, blue: 0.88),
-                             Color(red: 0.23, green: 0.37, blue: 0.66)],
+                    colors: [Tone.text2, Tone.text],
                     startPoint: .topLeading, endPoint: .bottomTrailing))
                 Image(systemName: "person.2.fill")
                     .scaledFont(Type.heading, weight: .semibold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Tone.canvas)
             }
             .frame(width: 44, height: 44)
 

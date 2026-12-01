@@ -15,7 +15,10 @@ const Ratings = require("./ratings.js");
 const root = path.join(__dirname, "..");
 const dist = path.join(root, "dist");
 const PORT = process.env.PORT || 8787;
-const ACCOUNTS_FILE = process.env.BOUCHEES_COMPTES || path.join(__dirname, "accounts.json");
+/* Accounts, ratings and the product cache. In production DATA_DIR is a
+ * persistent disk; elsewhere the files sit beside the server. */
+const DATA_DIR = process.env.DATA_DIR || __dirname;
+const ACCOUNTS_FILE = path.join(DATA_DIR, "accounts.json");
 const SECRET_WEBHOOK = process.env.STRIPE_WEBHOOK_SECRET || "";
 const GRACE_DAYS = 3;   /* access is not cut the second a payment fails */
 
@@ -49,11 +52,19 @@ function hashEmail(email) { return crypto.createHash("sha256").update("bouchees:
 
 /* Shared across every caller. Hits keep for thirty days, misses for a day.
  * Persisted beside accounts.json so a redeploy does not start cold. */
-const CACHE_FILE = process.env.BOUCHEES_PRODUCT_CACHE ||
-                      path.join(__dirname, "product-cache.json");
-/* Products found once, shipped in the repository: Render's disk is wiped
- * on every deploy. */
+const CACHE_FILE = path.join(DATA_DIR, "product-cache.json");
+/* Products found once, shipped in the repository, so a new server or an
+ * empty disk does not start cold. */
 const SEED_FILE = path.join(__dirname, "..", "data", "products-seen.json");
+
+/* Open Food Facts asks for this line wherever its data is shown. Set again on
+ * the way out of the cache, so an entry stored under an older shape has it. */
+const OFF_ATTRIBUTION = "Data from Open Food Facts, ODbL licence (opendatacommons.org/licenses/odbl/1-0)";
+function withAttribution(payload) {
+  const out = Object.assign({}, payload, { attribution: OFF_ATTRIBUTION });
+  delete out.assignment;
+  return out;
+}
 
 const ProductCache = (function () {
   const HIT_TTL = 30 * 24 * 3600 * 1000, MISS_TTL = 24 * 3600 * 1000, MAX = 50000;
@@ -238,11 +249,13 @@ async function jsonBody(req) {
   }
   return value;
 }
-/* The caller's address. Behind the host's proxy the socket is the proxy, so
- * the first X-Forwarded-For entry is used when there is one. */
-function clientAddress(req) {
+/* The caller's address: from the header the host names in CLIENT_IP_HEADER,
+ * which a client cannot forge; otherwise the first X-Forwarded-For entry. */
+function clientAddress(req, header) {
+  const direct = req.socket.remoteAddress || "unknown";
+  if (header) return String(req.headers[header] || "").split(",")[0].trim().slice(0, 64) || direct;
   const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim().slice(0, 64);
-  return forwarded || req.socket.remoteAddress || "unknown";
+  return forwarded || direct;
 }
 /* A token is stored under its hash, with the email and the issue time.
  * Past its lifetime it is deleted on sight. */
@@ -308,7 +321,7 @@ async function lookupProductOnce(ctx) {
   const key = forms.reduce(function (a, b) { return b.length > a.length ? b : a; }, forms[0]);
   const known = ProductCache.get(key);
   if (known) {
-    if (known.hit) return { status: 200, body: known.payload };
+    if (known.hit) return { status: 200, body: withAttribution(known.payload) };
     return { status: 404, body: missing(raw, forms, "cache") };
   }
 
@@ -334,7 +347,7 @@ async function lookupProductOnce(ctx) {
   const headers = {
     /* The fallback names a domain that resolves. The old one, ".example",
      * gave Open Food Facts no one to contact before blocking an address. */
-    "User-Agent": process.env.OFF_USER_AGENT || "Bouchees/1.0 (https://bouchees.onrender.com)"
+    "User-Agent": process.env.OFF_USER_AGENT || "Bouchees/1.0 (https://bouchees-production.up.railway.app)"
   };
 
   /* Food only: the sibling databases hold nothing edible and each miss
@@ -373,8 +386,7 @@ async function lookupProductOnce(ctx) {
     allergenTags: p.allergens_tags || [],
     traceTags: p.traces_tags || [],
     image: p.image_small_url || null,
-    assignment: "Data from Open Food Facts and its sibling databases, " +
-                "ODbL licence (opendatacommons.org/licenses/odbl/1-0)",
+    attribution: OFF_ATTRIBUTION,
     notice: "The database's own allergen tags are indicative — Bouchees " +
             "re-derives everything from the ingredient list."
     };
@@ -635,13 +647,13 @@ const routes = {
    * browser only sees a Stripe URL. */
   "POST /api/checkout": async function (req, res, ctx) {
     if (!ctx.account) return json(res, 401, { error: "sign-in required" });
-    if (!process.env.STRIPE_CLE_SECRETE || !process.env.STRIPE_PRIX)
-      console.error("checkout: STRIPE_CLE_SECRETE or STRIPE_PRIX is not set");
+    if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_PRICE)
+      console.error("checkout: STRIPE_SECRET_KEY or STRIPE_PRICE is not set");
       return json(res, 503, { error: "checkout unavailable" });
-    const origin = process.env.BOUCHEES_ORIGINE || ("http://localhost:" + PORT);
+    const origin = process.env.BOUCHEES_ORIGIN || ("http://localhost:" + PORT);
     try {
       const session = await createSession({
-        price: process.env.STRIPE_PRIX,
+        price: process.env.STRIPE_PRICE,
         email: ctx.account.email,
         successUrl: origin + "/?subscription=ok",
         cancelUrl: origin + "/?subscription=cancelled"
@@ -760,7 +772,7 @@ async function handle(req, res, settings) {
   if (!route) return serveStatic(res, pathname);
   const db = readAccounts();
   await route(req, res, {
-    db: db, url: url, client: clientAddress(req),
+    db: db, url: url, client: clientAddress(req, settings.clientIPHeader),
     account: accountFromRequest(req, db, settings.apple),
     apple: settings.apple, insecureLogin: settings.insecureLogin
   });
@@ -774,7 +786,9 @@ function createServer(options) {
     insecureLogin: "allowInsecureLogin" in options
       ? !!options.allowInsecureLogin
       : process.env.ALLOW_INSECURE_LOGIN === "1",
-    apple: options.apple || {}
+    apple: options.apple || {},
+    clientIPHeader: String(("clientIPHeader" in options ? options.clientIPHeader
+      : process.env.CLIENT_IP_HEADER) || "").trim().toLowerCase()
   };
   const server = http.createServer(function (req, res) {
     req.on("error", function () { /* aborted by rawBody; the 413 answers */ });
@@ -785,6 +799,10 @@ function createServer(options) {
 }
 
 if (require.main === module) {
+  if (process.env.NODE_ENV === "production" && !process.env.DATA_DIR) {
+    console.error("DATA_DIR must point to a persistent disk in production. The server did not start.");
+    process.exit(1);
+  }
   createServer().listen(PORT, function () {
     console.log("Bouch\u00e9es server listening on http://localhost:" + PORT);
   });

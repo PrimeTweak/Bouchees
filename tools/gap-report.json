@@ -1,10 +1,10 @@
 {
-  "classement": [
+  "ranking": [
     {
       "profile": [
         "soy"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 76,
       "adapted": 0,
       "not_adaptable": 1,
@@ -25,7 +25,7 @@
       "profile": [
         "sesame"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 75,
       "adapted": 1,
       "not_adaptable": 1,
@@ -46,7 +46,7 @@
         "milk",
         "soy"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 67,
       "adapted": 9,
       "not_adaptable": 1,
@@ -69,7 +69,7 @@
         "tree_nut",
         "sesame"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 75,
       "adapted": 1,
       "not_adaptable": 1,
@@ -89,7 +89,7 @@
       "profile": [
         "milk"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 68,
       "adapted": 9,
       "not_adaptable": 0,
@@ -107,7 +107,7 @@
       "profile": [
         "egg"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 68,
       "adapted": 9,
       "not_adaptable": 0,
@@ -125,7 +125,7 @@
       "profile": [
         "peanut"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 77,
       "adapted": 0,
       "not_adaptable": 0,
@@ -143,7 +143,7 @@
       "profile": [
         "tree_nut"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 77,
       "adapted": 0,
       "not_adaptable": 0,
@@ -161,7 +161,7 @@
       "profile": [
         "wheat"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 73,
       "adapted": 4,
       "not_adaptable": 0,
@@ -179,7 +179,7 @@
       "profile": [
         "fish"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 75,
       "adapted": 2,
       "not_adaptable": 0,
@@ -197,7 +197,7 @@
       "profile": [
         "shellfish"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 77,
       "adapted": 0,
       "not_adaptable": 0,
@@ -215,7 +215,7 @@
       "profile": [
         "mustard"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 77,
       "adapted": 0,
       "not_adaptable": 0,
@@ -233,7 +233,7 @@
       "profile": [
         "sulphites"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 77,
       "adapted": 0,
       "not_adaptable": 0,
@@ -252,7 +252,7 @@
         "milk",
         "egg"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 63,
       "adapted": 14,
       "not_adaptable": 0,
@@ -271,7 +271,7 @@
         "milk",
         "wheat"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 66,
       "adapted": 11,
       "not_adaptable": 0,
@@ -290,7 +290,7 @@
         "egg",
         "wheat"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 68,
       "adapted": 9,
       "not_adaptable": 0,
@@ -309,7 +309,7 @@
         "peanut",
         "tree_nut"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 77,
       "adapted": 0,
       "not_adaptable": 0,
@@ -329,7 +329,7 @@
         "egg",
         "wheat"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 63,
       "adapted": 14,
       "not_adaptable": 0,
@@ -350,7 +350,7 @@
         "peanut",
         "tree_nut"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 63,
       "adapted": 14,
       "not_adaptable": 0,
@@ -369,7 +369,7 @@
         "fish",
         "shellfish"
       ],
-      "ageMois": 6,
+      "ageMonths": 6,
       "as_is": 75,
       "adapted": 2,
       "not_adaptable": 0,
@@ -388,7 +388,7 @@
         "milk",
         "soy"
       ],
-      "ageMois": 9,
+      "ageMonths": 9,
       "as_is": 110,
       "adapted": 17,
       "not_adaptable": 5,
@@ -410,7 +410,7 @@
       "profile": [
         "milk"
       ],
-      "ageMois": 9,
+      "ageMonths": 9,
       "as_is": 113,
       "adapted": 16,
       "not_adaptable": 3,
@@ -431,7 +431,7 @@
         "milk",
         "egg"
       ],
-      "ageMois": 9,
+      "ageMonths": 9,
       "as_is": 102,
       "adapted": 27,
       "not_adaptable": 3,
@@ -452,7 +452,7 @@
         "milk",
         "wheat"
       ],
-      "ageMois": 9,
+      "ageMonths": 9,
       "as_is": 106,
       "adapted": 23,
       "not_adaptable": 3,
@@ -475,7 +475,7 @@
         "egg",
         "wheat"
       ],
-      "ageMois": 9,
+      "ageMonths": 9,
       "as_is": 100,
       "adapted": 29,
       "not_adaptable": 3,
@@ -530,119 +530,119 @@
       "n": 12
     }
   ],
-  "commande": [
+  "brief": [
     {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "chicken",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 15 meals still missing, youngest ages first"
     },
     {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "white beans",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 13 meals still missing, youngest ages first"
     },
     {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "tofu",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 11 meals still missing, youngest ages first"
     },
     {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "ground beef",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 9 meals still missing, youngest ages first"
     },
     {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "cod",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 7 meals still missing, youngest ages first"
     },
     {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "chickpeas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 5 meals still missing, youngest ages first"
     },
     {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "turkey",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 3 meals still missing, youngest ages first"
     },
     {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "eggplant",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 1 meals still missing, youngest ages first"
     }
   ]

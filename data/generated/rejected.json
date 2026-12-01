@@ -1,24 +1,24 @@
 [
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "chicken",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 6 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "chicken-lentil-spinach-tomato-bake",
       "name": "Chicken, Lentil and Spinach Tomato Bake",
       "category": "Meal",
@@ -96,24 +96,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "chicken",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 6 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 7 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "chicken-butternut-squash-coconut-soup",
       "name": "Chicken and Butternut Squash Coconut Soup",
       "category": "Meal",
@@ -188,23 +188,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "salmon",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 8 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "salmon-butternut-squash-coconut-soup",
       "name": "Salmon and Butternut Squash Coconut Soup",
       "category": "Meal",
@@ -287,27 +287,27 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 12 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 1: cornmeal is never named in a step",
       "standard 5: step 3 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-salmon-spinach-bake",
       "name": "Polenta, Salmon and Spinach Bake",
       "category": "Meal",
@@ -394,27 +394,27 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 12 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 1: cornmeal is never named in a step",
       "standard 5: step 7 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-ground-turkey-tomato-bowl",
       "name": "Polenta and Ground Turkey Tomato Bowl",
       "category": "Meal",
@@ -502,24 +502,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "black beans",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 14 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : black-bean-and-zucchini-tomato-skillet"
+    "errors": [
+      "id already used: black-bean-and-zucchini-tomato-skillet"
     ],
-    "recette": {
+    "recipe": {
       "id": "black-bean-and-zucchini-tomato-skillet",
       "name": "Black Bean and Zucchini Tomato Skillet",
       "category": "Meal",
@@ -605,25 +605,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "black beans",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 14 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words",
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "black-bean-and-sweet-potato-coconut-mash-bowl",
       "name": "Black Bean and Sweet Potato Coconut Mash Bowl",
       "category": "Meal",
@@ -703,24 +703,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "quinoa",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 18 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "quinoa-sweet-potato-carrot-coconut-mash-bowl",
       "name": "Quinoa, Sweet Potato and Carrot Coconut Mash Bowl",
       "category": "Meal",
@@ -799,24 +799,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "quinoa",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 18 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "quinoa-lentil-spinach-coconut-bowl",
       "name": "Quinoa, Lentil and Spinach Coconut Bowl",
       "category": "Meal",
@@ -895,23 +895,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "peas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 20 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "green-pea-and-white-bean-coconut-soup",
       "name": "Green Pea and White Bean Coconut Soup",
       "category": "Meal",
@@ -1001,26 +1001,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "eggplant",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 22 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : eggplant-lentil-tomato-skillet"
+    "errors": [
+      "id already used: eggplant-lentil-tomato-skillet"
     ],
-    "recette": {
+    "recipe": {
       "id": "eggplant-lentil-tomato-skillet",
       "name": "Eggplant and Lentil Tomato Skillet",
       "category": "Meal",
@@ -1099,24 +1099,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "chicken",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 22 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "beaucoup trop de liquide pour la farine (2.7×) — la pâte ne tiendra pas"
+    "errors": [
+      "far too much liquid for the flour (2.7×) — the batter will not hold"
     ],
-    "recette": {
+    "recipe": {
       "id": "chicken-zucchini-rice-bake",
       "name": "Chicken and Zucchini Rice Bake",
       "category": "Meal",
@@ -1194,24 +1194,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "cod",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 18 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "cod-and-leek-polenta-bake",
       "name": "Cod and Leek Polenta Bake",
       "category": "Meal",
@@ -1302,24 +1302,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "cod",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 18 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "cod-and-carrot-coconut-milk-soup",
       "name": "Cod and Carrot Coconut Milk Soup",
       "category": "Meal",
@@ -1404,23 +1404,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "blueberries",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 2 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "blueberry-chia-quinoa-breakfast-bars",
       "name": "Blueberry and Quinoa Chia Bars",
       "category": "Snack",
@@ -1503,23 +1503,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "tofu",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 20 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "tofu-spinach-polenta-bake",
       "name": "Tofu and Spinach Polenta Bake",
       "category": "Meal",
@@ -1607,23 +1607,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "tofu",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 20 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "tofu-sweet-potato-coconut-milk-soup",
       "name": "Tofu and Sweet Potato Coconut Soup",
       "category": "Meal",
@@ -1704,24 +1704,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "lentils",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 24 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "lentil-and-spinach-coconut-rice-bowl",
       "name": "Lentil and Spinach Coconut Rice Bowl",
       "category": "Meal",
@@ -1805,24 +1805,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "lentils",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 24 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "lentil-and-sweet-potato-tomato-soup",
       "name": "Lentil and Sweet Potato Tomato Soup",
       "category": "Meal",
@@ -1899,23 +1899,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "black beans",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 26 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 4 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "black-bean-and-spinach-polenta-bake",
       "name": "Black Bean and Spinach Polenta Bake",
       "category": "Meal",
@@ -1999,24 +1999,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "raspberries",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 11 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "beaucoup trop de liquide pour la farine (25.0×) — la pâte ne tiendra pas",
-      "cuisson au four sans température indiquée"
+    "errors": [
+      "far too much liquid for the flour (25.0×) — the batter will not hold",
+      "oven cooking with no temperature given"
     ],
-    "recette": {
+    "recipe": {
       "id": "raspberry-coconut-yogurt-bark",
       "name": "Raspberry Coconut Yogurt Bark",
       "category": "Snack",
@@ -2069,23 +2069,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "plum",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 5 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "plum-ricotta-polenta-cups",
       "name": "Plum and Ricotta Polenta Cups",
       "category": "Snack",
@@ -2162,23 +2162,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "plum",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 5 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "plum-oat-soft-bars",
       "name": "Plum and Oat Soft Bars",
       "category": "Snack",
@@ -2249,26 +2249,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "zucchini",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 22 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : zucchini-chicken-quinoa-skillet"
+    "errors": [
+      "id already used: zucchini-chicken-quinoa-skillet"
     ],
-    "recette": {
+    "recipe": {
       "id": "zucchini-chicken-quinoa-skillet",
       "name": "Zucchini and Chicken Quinoa Skillet",
       "category": "Meal",
@@ -2355,26 +2355,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "peas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 24 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words",
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "green-pea-and-ground-turkey-quinoa-skillet",
       "name": "Green Pea and Ground Turkey Quinoa Skillet",
       "category": "Meal",
@@ -2460,26 +2460,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "peas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 24 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words",
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "green-pea-and-lentil-coconut-bowl",
       "name": "Green Pea and Lentil Coconut Bowl",
       "category": "Meal",
@@ -2570,24 +2570,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "oats",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 9 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 2 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "apple-oat-steamed-cups",
       "name": "Apple and Oat Steamed Cups",
       "category": "Snack",
@@ -2651,23 +2651,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "eggplant",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 26 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : eggplant-lentil-tomato-skillet"
+    "errors": [
+      "id already used: eggplant-lentil-tomato-skillet"
     ],
-    "recette": {
+    "recipe": {
       "id": "eggplant-lentil-tomato-skillet",
       "name": "Eggplant and Lentil Tomato Skillet",
       "category": "Meal",
@@ -2751,24 +2751,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "apple",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 13 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "apple-chickpea-coconut-bites",
       "name": "Apple and Chickpea Coconut Bites",
       "category": "Snack",
@@ -2833,25 +2833,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "ground beef",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 30 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "ground-beef-and-sweet-potato-quinoa-skillet",
       "name": "Ground Beef and Sweet Potato Quinoa Skillet",
       "category": "Meal",
@@ -2928,25 +2928,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "ground beef",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 30 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "ground-beef-and-zucchini-rice-bowl",
       "name": "Ground Beef and Zucchini Rice Bowl",
       "category": "Meal",
@@ -3023,24 +3023,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "raspberries",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 7 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "beaucoup trop de liquide pour la farine (30.0×) — la pâte ne tiendra pas",
-      "cuisson au four sans température indiquée"
+    "errors": [
+      "far too much liquid for the flour (30.0×) — the batter will not hold",
+      "oven cooking with no temperature given"
     ],
-    "recette": {
+    "recipe": {
       "id": "raspberry-coconut-yogurt-bark",
       "name": "Raspberry Coconut Yogurt Bark",
       "category": "Snack",
@@ -3093,23 +3093,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "raspberries",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 7 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "raspberry-ricotta-quinoa-bites",
       "name": "Raspberry Ricotta Quinoa Bites",
       "category": "Snack",
@@ -3180,26 +3180,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "chickpeas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 26 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "chickpea-and-zucchini-tomato-rice-bowl",
       "name": "Chickpea and Zucchini Tomato Rice Bowl",
       "category": "Meal",
@@ -3295,24 +3295,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "apple",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 9 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "apple-ricotta-quinoa-cups",
       "name": "Apple and Ricotta Quinoa Cups",
       "category": "Snack",
@@ -3387,24 +3387,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "apple",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 9 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "apple-cinnamon-oat-soft-bars",
       "name": "Apple and Cinnamon Oat Soft Bars",
       "category": "Snack",
@@ -3474,25 +3474,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "ground beef",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 28 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 7 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "ground-beef-and-sweet-potato-rice-skillet",
       "name": "Ground Beef and Sweet Potato Rice Skillet",
       "category": "Meal",
@@ -3583,24 +3583,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "carrot",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 11 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "carrot-lentil-coconut-patties",
       "name": "Carrot and Lentil Coconut Patties",
       "category": "Snack",
@@ -3665,23 +3665,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "white beans",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 30 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "ingrédient hors catalogue : « thyme » — inventé par le modèle"
+    "errors": [
+      "ingredient outside the catalogue: \"thyme\" — invented by the model"
     ],
-    "recette": {
+    "recipe": {
       "id": "white-bean-and-leek-potato-soup",
       "name": "White Bean and Leek Potato Soup",
       "category": "Meal",
@@ -3755,23 +3755,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "peach",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 13 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 10 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "peach-ricotta-quinoa-cups",
       "name": "Peach and Ricotta Quinoa Cups",
       "category": "Snack",
@@ -3846,26 +3846,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "salmon",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 32 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 7 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "salmon-sweet-potato-coconut-curry",
       "name": "Salmon and Sweet Potato Coconut Curry",
       "category": "Meal",
@@ -3957,25 +3957,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "pear",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 15 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words",
       "standard 2: the oven is preheated before anything bakes"
     ],
-    "recette": {
+    "recipe": {
       "id": "pear-and-ricotta-soft-bites",
       "name": "Pear and Ricotta Soft Bites",
       "category": "Snack",
@@ -4046,25 +4046,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "pear",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 15 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words",
       "standard 2: the oven is preheated before anything bakes"
     ],
-    "recette": {
+    "recipe": {
       "id": "pear-and-oat-mini-muffins",
       "name": "Pear and Oat Mini Muffins",
       "category": "Snack",
@@ -4148,25 +4148,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 34 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 1: cornmeal is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-lentil-tomato-bake",
       "name": "Polenta and Lentil Tomato Bake",
       "category": "Meal",
@@ -4251,26 +4251,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 34 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 1: cornmeal is never named in a step",
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-chicken-spinach-bowl",
       "name": "Creamy Polenta Bowl with Chicken and Spinach",
       "category": "Meal",
@@ -4346,23 +4346,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "chickpeas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 38 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "cuisson au four sans température indiquée"
+    "errors": [
+      "oven cooking with no temperature given"
     ],
-    "recette": {
+    "recipe": {
       "id": "chickpea-spinach-coconut-rice-bowl",
       "name": "Chickpea and Spinach Coconut Rice Bowl",
       "category": "Meal",
@@ -4458,24 +4458,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "pear",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 11 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "pear-and-yogurt-quinoa-cups",
       "name": "Pear and Yogurt Quinoa Cups",
       "category": "Snack",
@@ -4547,24 +4547,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "pear",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 11 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "pear-and-oat-soft-bites",
       "name": "Pear and Oat Soft Bites",
       "category": "Snack",
@@ -4629,26 +4629,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 30 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 1: cornmeal is never named in a step",
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-lentil-tomato-bake",
       "name": "Polenta and Lentil Tomato Bake",
       "category": "Meal",
@@ -4728,26 +4728,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 30 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 1: cornmeal is never named in a step",
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-chicken-spinach-bowl",
       "name": "Creamy Polenta Bowl with Chicken and Spinach",
       "category": "Meal",
@@ -4823,23 +4823,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "zucchini",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 32 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : zucchini-lentil-coconut-soup"
+    "errors": [
+      "id already used: zucchini-lentil-coconut-soup"
     ],
-    "recette": {
+    "recipe": {
       "id": "zucchini-lentil-coconut-soup",
       "name": "Zucchini and Lentil Coconut Soup",
       "category": "Meal",
@@ -4930,24 +4930,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "oats",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 17 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "oat-sweet-potato-coconut-soft-rounds",
       "name": "Oat and Sweet Potato Coconut Soft Rounds",
       "category": "Snack",
@@ -5018,24 +5018,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "oats",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 17 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-oat-blueberry-pancake-bites",
       "name": "Banana Oat Blueberry Pancake Bites",
       "category": "Snack",
@@ -5112,25 +5112,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "eggplant",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 36 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : eggplant-lentil-tomato-skillet"
+    "errors": [
+      "id already used: eggplant-lentil-tomato-skillet"
     ],
-    "recette": {
+    "recipe": {
       "id": "eggplant-lentil-tomato-skillet",
       "name": "Eggplant and Lentil Tomato Skillet",
       "category": "Meal",
@@ -5209,24 +5209,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "raspberries",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 19 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "raspberry-oat-coconut-muffins",
       "name": "Raspberry Oat Coconut Muffins",
       "category": "Snack",
@@ -5303,24 +5303,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "raspberries",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 19 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "raspberry-coconut-chia-freezer-bites",
       "name": "Raspberry Coconut Chia Freezer Bites",
       "category": "Snack",
@@ -5374,25 +5374,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "chickpeas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 38 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words",
       "standard 5: step 6 cooks without a duration or a doneness cue",
       "standard 5: step 8 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "chickpea-sweet-potato-coconut-curry",
       "name": "Chickpea and Sweet Potato Coconut Curry",
       "category": "Meal",
@@ -5482,25 +5482,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "peach",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 21 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "beaucoup trop de liquide pour la farine (13.5×) — la pâte ne tiendra pas",
-      "cuisson au four sans température indiquée"
+    "errors": [
+      "far too much liquid for the flour (13.5×) — the batter will not hold",
+      "oven cooking with no temperature given"
     ],
-    "recette": {
+    "recipe": {
       "id": "peach-chia-coconut-compote-cups",
       "name": "Peach and Coconut Chia Compote Cups",
       "category": "Snack",
@@ -5559,23 +5559,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "chickpeas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 34 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 7 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "chickpea-sweet-potato-coconut-curry",
       "name": "Chickpea and Sweet Potato Coconut Curry",
       "category": "Meal",
@@ -5677,23 +5677,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "apple",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 17 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "apple-cinnamon-ricotta-rice-cakes",
       "name": "Apple and Ricotta Rice Cakes",
       "category": "Snack",
@@ -5764,26 +5764,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "ground beef",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 36 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 2 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "ground-beef-and-zucchini-quinoa-bowl",
       "name": "Ground Beef and Zucchini Quinoa Bowl",
       "category": "Meal",
@@ -5868,24 +5868,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "carrot",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 19 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "carrot-banana-oat-soft-bites",
       "name": "Carrot and Banana Oat Soft Bites",
       "category": "Snack",
@@ -5951,24 +5951,24 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "carrot",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 19 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "carrot-lentil-coconut-patties",
       "name": "Carrot and Lentil Coconut Patties",
       "category": "Snack",
@@ -6040,25 +6040,25 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "hero": "white beans",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 38 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 10 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "white-bean-and-spinach-stuffed-bell-peppers",
       "name": "White Bean and Spinach Stuffed Bell Peppers",
       "category": "Meal",
@@ -6143,23 +6143,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "salmon",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 40 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "salmon-and-sweet-potato-coconut-patties",
       "name": "Salmon and Sweet Potato Coconut Patties",
       "category": "Meal",
@@ -6243,23 +6243,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "pear",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 23 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 2 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "pear-and-spinach-quinoa-bites",
       "name": "Pear and Spinach Quinoa Bites",
       "category": "Snack",
@@ -6329,23 +6329,23 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "pear",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 23 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "pear-and-chickpea-coconut-bites",
       "name": "Pear and Chickpea Coconut Bites",
       "category": "Snack",
@@ -6415,26 +6415,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 42 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-lentil-tomato-bake",
       "name": "Polenta and Lentil Tomato Bake",
       "category": "Meal",
@@ -6514,26 +6514,26 @@
   },
   {
     "date": "2026-09-12",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 42 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-chicken-spinach-bowl",
       "name": "Creamy Polenta Bowl with Chicken and Spinach",
       "category": "Meal",
@@ -6614,24 +6614,24 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "quinoa",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 37 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "quinoa-black-bean-sweet-potato-skillet",
       "name": "Quinoa, Black Bean and Sweet Potato Skillet",
       "category": "Meal",
@@ -6710,23 +6710,23 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "dates",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 25 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "date-and-tahini-oat-bars",
       "name": "Date and Tahini Oat Bars",
       "category": "Snack",
@@ -6791,23 +6791,23 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "cauliflower",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 39 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 7 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "cauliflower-chickpea-coconut-curry",
       "name": "Cauliflower and Chickpea Coconut Curry",
       "category": "Meal",
@@ -6903,26 +6903,26 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "sweet potato",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 27 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-mini-patties",
       "name": "Sweet Potato Oat Mini Patties",
       "category": "Snack",
@@ -6982,24 +6982,24 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "turkey",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 41 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "turkey-and-lentil-butternut-squash-soup",
       "name": "Turkey and Lentil Butternut Squash Soup",
       "category": "Meal",
@@ -7080,24 +7080,24 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "turkey",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 41 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 7 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "turkey-and-carrot-coconut-rice-skillet",
       "name": "Turkey and Carrot Coconut Rice Skillet",
       "category": "Meal",
@@ -7173,24 +7173,24 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "cod",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 43 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "cod-and-carrot-quinoa-patties",
       "name": "Cod and Carrot Quinoa Patties",
       "category": "Meal",
@@ -7264,24 +7264,24 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "cod",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 43 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "cod-and-sweet-potato-coconut-chowder",
       "name": "Cod and Sweet Potato Coconut Chowder",
       "category": "Meal",
@@ -7361,23 +7361,23 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "tofu",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 45 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 2 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "tofu-and-sweet-potato-coconut-curry",
       "name": "Tofu and Sweet Potato Coconut Curry",
       "category": "Meal",
@@ -7474,26 +7474,26 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "hero": "melon",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 32 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "melon-avocado-rice-cake-rounds",
       "name": "Melon & Avocado Rice Cake Rounds",
       "category": "Snack",
@@ -7559,24 +7559,24 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "quinoa",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 44 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 2 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "quinoa-chicken-spinach-bowl",
       "name": "Quinoa, Chicken and Spinach Bowl",
       "category": "Meal",
@@ -7651,24 +7651,24 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "cauliflower",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 46 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "cauliflower-lentil-coconut-soup",
       "name": "Cauliflower and Lentil Coconut Soup",
       "category": "Meal",
@@ -7742,24 +7742,24 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "tofu",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 52 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 7 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "tofu-and-sweet-potato-coconut-curry",
       "name": "Tofu and Sweet Potato Coconut Curry",
       "category": "Meal",
@@ -7856,23 +7856,23 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "quinoa",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 51 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 2 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "quinoa-chicken-spinach-bowl",
       "name": "Quinoa, Chicken and Spinach Bowl",
       "category": "Meal",
@@ -7958,25 +7958,25 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "cauliflower",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 53 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 7 runs past the ceiling of twenty-six words",
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "cauliflower-and-chicken-quinoa-bowl",
       "name": "Cauliflower and Chicken Quinoa Bowl",
       "category": "Meal",
@@ -8061,24 +8061,24 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "hero": "cauliflower",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 53 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "cauliflower-and-lentil-coconut-curry",
       "name": "Cauliflower and Lentil Coconut Curry",
       "category": "Meal",
@@ -8164,24 +8164,24 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "hero": "turkey",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 55 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "turkey-and-butternut-squash-quinoa-bowl",
       "name": "Turkey and Butternut Squash Quinoa Bowl",
       "category": "Meal",
@@ -8262,23 +8262,23 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "hero": "banana",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 49 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 9 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-avocado-rice-cake-bites",
       "name": "Banana Avocado Soft Rice Cake Bites",
       "category": "Snack",
@@ -8344,23 +8344,23 @@
   },
   {
     "date": "2026-09-06",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "hero": "cod",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 57 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 2 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "baked-cod-with-zucchini-and-tomato",
       "name": "Baked Cod with Zucchini and Tomato",
       "category": "Meal",
@@ -8445,31 +8445,31 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "vedette": "dates",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 42 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-snack-2",
-      "name": "Recette simulée 2",
+      "name": "Simulated recipe 2",
       "category": "Snack",
       "servings": "4 portions",
       "minAgeMonths": 9,
@@ -8493,39 +8493,39 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "vedette": "dates",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 42 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-snack-1",
-      "name": "Recette simulée 1",
+      "name": "Simulated recipe 1",
       "category": "Snack",
       "servings": "4 portions",
       "minAgeMonths": 9,
@@ -8549,37 +8549,37 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "vedette": "cauliflower",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 52 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-meal-2",
-      "name": "Recette simulée 2",
+      "name": "Simulated recipe 2",
       "category": "Meal",
       "servings": "4 portions",
       "minAgeMonths": 9,
@@ -8603,37 +8603,37 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "vedette": "cauliflower",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 52 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-meal-1",
-      "name": "Recette simulée 1",
+      "name": "Simulated recipe 1",
       "category": "Meal",
       "servings": "4 portions",
       "minAgeMonths": 9,
@@ -8657,38 +8657,38 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "vedette": "sweet potato",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 44 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step",
       "standard 1: chickpea flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-snack-2",
-      "name": "Recette simulée 2",
+      "name": "Simulated recipe 2",
       "category": "Snack",
       "servings": "4 portions",
       "minAgeMonths": 6,
@@ -8712,38 +8712,38 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "vedette": "sweet potato",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 44 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step",
       "standard 1: chickpea flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-snack-1",
-      "name": "Recette simulée 1",
+      "name": "Simulated recipe 1",
       "category": "Snack",
       "servings": "4 portions",
       "minAgeMonths": 6,
@@ -8767,37 +8767,37 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "vedette": "turkey",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 54 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-meal-2",
-      "name": "Recette simulée 2",
+      "name": "Simulated recipe 2",
       "category": "Meal",
       "servings": "4 portions",
       "minAgeMonths": 6,
@@ -8821,37 +8821,37 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "vedette": "turkey",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 54 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-meal-1",
-      "name": "Recette simulée 1",
+      "name": "Simulated recipe 1",
       "category": "Meal",
       "servings": "4 portions",
       "minAgeMonths": 6,
@@ -8875,36 +8875,36 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "vedette": "banana",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 46 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-snack-2",
-      "name": "Recette simulée 2",
+      "name": "Simulated recipe 2",
       "category": "Snack",
       "servings": "4 portions",
       "minAgeMonths": 24,
@@ -8928,36 +8928,36 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "vedette": "banana",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 46 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-snack-1",
-      "name": "Recette simulée 1",
+      "name": "Simulated recipe 1",
       "category": "Snack",
       "servings": "4 portions",
       "minAgeMonths": 24,
@@ -8981,36 +8981,36 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "vedette": "cod",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 56 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step",
       "standard 1: chickpea flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-meal-2",
-      "name": "Recette simulée 2",
+      "name": "Simulated recipe 2",
       "category": "Meal",
       "servings": "4 portions",
       "minAgeMonths": 12,
@@ -9034,36 +9034,36 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "vedette": "cod",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 56 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step",
       "standard 1: chickpea flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-meal-1",
-      "name": "Recette simulée 1",
+      "name": "Simulated recipe 1",
       "category": "Meal",
       "servings": "4 portions",
       "minAgeMonths": 12,
@@ -9087,39 +9087,39 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "vedette": "blueberries",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 48 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-snack-2",
-      "name": "Recette simulée 2",
+      "name": "Simulated recipe 2",
       "category": "Snack",
       "servings": "4 portions",
       "minAgeMonths": 9,
@@ -9143,39 +9143,39 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "vedette": "blueberries",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 48 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-snack-1",
-      "name": "Recette simulée 1",
+      "name": "Simulated recipe 1",
       "category": "Snack",
       "servings": "4 portions",
       "minAgeMonths": 9,
@@ -9199,37 +9199,37 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "vedette": "tofu",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 58 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-meal-2",
-      "name": "Recette simulée 2",
+      "name": "Simulated recipe 2",
       "category": "Meal",
       "servings": "4 portions",
       "minAgeMonths": 9,
@@ -9253,37 +9253,37 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "vedette": "tofu",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 58 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-meal-1",
-      "name": "Recette simulée 1",
+      "name": "Simulated recipe 1",
       "category": "Meal",
       "servings": "4 portions",
       "minAgeMonths": 9,
@@ -9307,38 +9307,38 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "vedette": "mango",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 50 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step",
       "standard 1: chickpea flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-snack-2",
-      "name": "Recette simulée 2",
+      "name": "Simulated recipe 2",
       "category": "Snack",
       "servings": "4 portions",
       "minAgeMonths": 6,
@@ -9362,38 +9362,38 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "vedette": "mango",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 50 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step",
       "standard 1: chickpea flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-snack-1",
-      "name": "Recette simulée 1",
+      "name": "Simulated recipe 1",
       "category": "Snack",
       "servings": "4 portions",
       "minAgeMonths": 6,
@@ -9417,37 +9417,37 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "vedette": "chicken",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 60 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-meal-2",
-      "name": "Recette simulée 2",
+      "name": "Simulated recipe 2",
       "category": "Meal",
       "servings": "4 portions",
       "minAgeMonths": 6,
@@ -9471,37 +9471,37 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "vedette": "chicken",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 60 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: 3 steps; a recipe has six to ten, one action each",
       "standard 1: wheat flour is never named in a step",
       "standard 1: oat flour is never named in a step",
       "standard 1: rice flour is never named in a step"
     ],
-    "recette": {
+    "recipe": {
       "id": "simule-meal-1",
-      "name": "Recette simulée 1",
+      "name": "Simulated recipe 1",
       "category": "Meal",
       "servings": "4 portions",
       "minAgeMonths": 6,
@@ -9525,34 +9525,34 @@
         }
       ],
       "steps": [
-        "Écraser le premier ingrédient à la fourchette.",
-        "Incorporer les autres ingrédients et mélanger.",
-        "Servir tiède, à la texture qui convient à l'âge."
+        "Mash the first ingredient with a fork.",
+        "Stir in the other ingredients.",
+        "Serve warm, at the texture that suits the age."
       ]
     }
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "vedette": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 58 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "beaucoup trop de liquide pour la farine (4.8×) — la pâte ne tiendra pas"
+    "errors": [
+      "far too much liquid for the flour (4.8×) — the batter will not hold"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-lentil-tomato-bake",
       "name": "Baked Polenta with Lentils and Crushed Tomatoes",
       "category": "Meal",
@@ -9638,24 +9638,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "vedette": "cucumber",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 55 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "cuisson au four sans température indiquée"
+    "errors": [
+      "oven cooking with no temperature given"
     ],
-    "recette": {
+    "recipe": {
       "id": "cucumber-avocado-rice-cake-bites",
       "name": "Cucumber and Avocado Rice Cake Bites",
       "category": "Snack",
@@ -9708,24 +9708,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "vedette": "peach",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 49 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "peach-coconut-chia-cups",
       "name": "Peach and Coconut Chia Cups",
       "category": "Snack",
@@ -9776,24 +9776,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "vedette": "peach",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 49 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "peach-oat-soft-bars",
       "name": "Peach and Oat Soft Bars",
       "category": "Snack",
@@ -9856,23 +9856,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "vedette": "salmon",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 56 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 1 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "salmon-coconut-curry-with-sweet-potato",
       "name": "Salmon and Sweet Potato Coconut Curry",
       "category": "Meal",
@@ -9969,24 +9969,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "vedette": "salmon",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 56 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words",
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "salmon-quinoa-spinach-skillet",
       "name": "Salmon and Spinach Quinoa Skillet",
       "category": "Meal",
@@ -10071,26 +10071,26 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "vedette": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 58 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-chicken-vegetable-bowl",
       "name": "Creamy Polenta Bowl with Chicken and Zucchini",
       "category": "Meal",
@@ -10172,24 +10172,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "vedette": "cucumber",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 55 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 10 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "cucumber-chickpea-sunflower-bites",
       "name": "Cucumber and Chickpea Sunflower Bites",
       "category": "Snack",
@@ -10256,23 +10256,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "vedette": "peas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 62 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 3 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "green-pea-and-white-fish-coconut-curry",
       "name": "Green Pea and White Fish Coconut Curry",
       "category": "Meal",
@@ -10363,23 +10363,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "vedette": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 67 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "beaucoup trop de liquide pour la farine (5.1×) — la pâte ne tiendra pas"
+    "errors": [
+      "far too much liquid for the flour (5.1×) — the batter will not hold"
     ],
-    "recette": {
+    "recipe": {
       "id": "polenta-chicken-tomato-bake",
       "name": "Polenta and Chicken Tomato Bake",
       "category": "Meal",
@@ -10471,26 +10471,26 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "vedette": "white beans",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 63 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "white-bean-and-spinach-tomato-stew",
       "name": "White Bean and Spinach Tomato Stew",
       "category": "Meal",
@@ -10569,24 +10569,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "vedette": "peach",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 58 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "peach-oat-soft-bars",
       "name": "Peach and Oat Soft Bars",
       "category": "Snack",
@@ -10657,23 +10657,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "vedette": "polenta",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 67 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "creamy-polenta-lentil-bowl",
       "name": "Creamy Polenta and Lentil Bowl",
       "category": "Meal",
@@ -10773,23 +10773,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "vedette": "plum",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 62 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "plum-chia-compote-with-yogurt",
       "name": "Plum Chia Compote with Yogurt",
       "category": "Snack",
@@ -10847,23 +10847,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "vedette": "plum",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 62 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 10 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "plum-oat-crumble-cups",
       "name": "Plum Oat Crumble Cups",
       "category": "Snack",
@@ -10928,24 +10928,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "vedette": "raspberries",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 63 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "beaucoup trop de liquide pour la farine (37.5×) — la pâte ne tiendra pas",
-      "cuisson au four sans température indiquée"
+    "errors": [
+      "far too much liquid for the flour (37.5×) — the batter will not hold",
+      "oven cooking with no temperature given"
     ],
-    "recette": {
+    "recipe": {
       "id": "raspberry-yogurt-bark",
       "name": "Raspberry Yogurt Bark",
       "category": "Snack",
@@ -10998,23 +10998,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
       "vedette": "plum",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 57 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "plum-oat-soft-bars",
       "name": "Plum and Oat Soft Bars",
       "category": "Snack",
@@ -11088,26 +11088,26 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "vedette": "zucchini",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 66 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 2 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "zucchini-chicken-quinoa-bake",
       "name": "Zucchini and Chicken Quinoa Bake",
       "category": "Meal",
@@ -11192,24 +11192,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "vedette": "cucumber",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 59 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "cucumber-avocado-chickpea-bites",
       "name": "Cucumber, Avocado and Chickpea Bites",
       "category": "Snack",
@@ -11274,24 +11274,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "vedette": "cucumber",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 59 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "cucumber-ricotta-rice-cakes",
       "name": "Cucumber and Ricotta Rice Cakes",
       "category": "Snack",
@@ -11344,24 +11344,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
       "vedette": "oats",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 61 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 3 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "oat-and-banana-coconut-porridge",
       "name": "Banana Coconut Oat Porridge",
       "category": "Snack",
@@ -11423,23 +11423,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
       "vedette": "eggplant",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 70 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "eggplant-ground-turkey-rice-bake",
       "name": "Eggplant and Ground Turkey Rice Bake",
       "category": "Meal",
@@ -11530,26 +11530,26 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "vedette": "chickpeas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 72 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 8 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "chickpea-sweet-potato-coconut-curry",
       "name": "Chickpea and Sweet Potato Coconut Curry",
       "category": "Meal",
@@ -11634,26 +11634,26 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
       "vedette": "chickpeas",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 72 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "chickpea-tomato-spinach-stew",
       "name": "Chickpea, Tomato and Spinach Stew",
       "category": "Meal",
@@ -11738,25 +11738,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "vedette": "apple",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 65 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words",
       "standard 2: the oven is preheated before anything bakes"
     ],
-    "recette": {
+    "recipe": {
       "id": "apple-ricotta-soft-bites",
       "name": "Apple and Ricotta Soft Bites",
       "category": "Snack",
@@ -11819,25 +11819,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
       "vedette": "apple",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 65 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words",
       "standard 2: the oven is preheated before anything bakes"
     ],
-    "recette": {
+    "recipe": {
       "id": "apple-cinnamon-oat-bars",
       "name": "Apple and Cinnamon Oat Bars",
       "category": "Snack",
@@ -11900,25 +11900,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
       "vedette": "ground beef",
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 74 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 7 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "ground-beef-and-vegetable-rice-skillet",
       "name": "Ground Beef and Vegetable Rice Skillet",
       "category": "Meal",
@@ -12002,23 +12002,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 60 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-chickpea-flour-pancakes",
       "name": "Banana & Chickpea Flour Pancakes",
       "category": "Snack",
@@ -12077,23 +12077,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 60 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-bites"
+    "errors": [
+      "id already used: sweet-potato-oat-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-bites",
       "name": "Sweet Potato & Oat Bites",
       "category": "Snack",
@@ -12153,22 +12153,22 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 69 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : salmon-sweet-potato-patties"
+    "errors": [
+      "id already used: salmon-sweet-potato-patties"
     ],
-    "recette": {
+    "recipe": {
       "id": "salmon-sweet-potato-patties",
       "name": "Salmon and Sweet Potato Patties",
       "category": "Meal",
@@ -12240,22 +12240,22 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 69 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : turkey-veggie-rice-bowl"
+    "errors": [
+      "id already used: turkey-veggie-rice-bowl"
     ],
-    "recette": {
+    "recipe": {
       "id": "turkey-veggie-rice-bowl",
       "name": "Ground Turkey and Vegetable Rice Bowl",
       "category": "Meal",
@@ -12334,22 +12334,22 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 62 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-chickpea-patties"
+    "errors": [
+      "id already used: sweet-potato-chickpea-patties"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-chickpea-patties",
       "name": "Sweet Potato and Chickpea Patties",
       "category": "Snack",
@@ -12414,22 +12414,22 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 12,
+      "ageMonths": 12,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 62 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : banana-oat-bites"
+    "errors": [
+      "id already used: banana-oat-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-oat-bites",
       "name": "Banana Oat Bites",
       "category": "Snack",
@@ -12488,25 +12488,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 71 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 1 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "turkey-zucchini-rice-bowl",
       "name": "Turkey and Zucchini Rice Bowl",
       "category": "Meal",
@@ -12591,25 +12591,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 71 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : lentil-sweet-potato-patties"
+    "errors": [
+      "id already used: lentil-sweet-potato-patties"
     ],
-    "recette": {
+    "recipe": {
       "id": "lentil-sweet-potato-patties",
       "name": "Lentil and Sweet Potato Patties",
       "category": "Meal",
@@ -12682,23 +12682,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 64 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-chickpea-flour-pancakes",
       "name": "Banana and Chickpea Flour Pancakes",
       "category": "Snack",
@@ -12757,23 +12757,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 64 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-bites"
+    "errors": [
+      "id already used: sweet-potato-oat-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-bites",
       "name": "Sweet Potato and Oat Bites",
       "category": "Snack",
@@ -12826,24 +12826,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 73 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : turkey-zucchini-quinoa-skillet"
+    "errors": [
+      "id already used: turkey-zucchini-quinoa-skillet"
     ],
-    "recette": {
+    "recipe": {
       "id": "turkey-zucchini-quinoa-skillet",
       "name": "Ground Turkey and Zucchini Quinoa Skillet",
       "category": "Meal",
@@ -12925,24 +12925,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 73 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : lentil-sweet-potato-rice-bowl"
+    "errors": [
+      "id already used: lentil-sweet-potato-rice-bowl"
     ],
-    "recette": {
+    "recipe": {
       "id": "lentil-sweet-potato-rice-bowl",
       "name": "Lentil and Sweet Potato Rice Bowl",
       "category": "Meal",
@@ -13023,23 +13023,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 66 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-bites"
+    "errors": [
+      "id already used: sweet-potato-oat-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-bites",
       "name": "Sweet Potato & Oat Bites",
       "category": "Snack",
@@ -13098,22 +13098,22 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 75 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : salmon-sweet-potato-patties"
+    "errors": [
+      "id already used: salmon-sweet-potato-patties"
     ],
-    "recette": {
+    "recipe": {
       "id": "salmon-sweet-potato-patties",
       "name": "Salmon and Sweet Potato Patties",
       "category": "Meal",
@@ -13187,25 +13187,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 58 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : banana-chickpea-soft-cookies"
+    "errors": [
+      "id already used: banana-chickpea-soft-cookies"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-chickpea-soft-cookies",
       "name": "Banana & Chickpea Soft Cookies",
       "category": "Snack",
@@ -13271,25 +13271,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 58 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-bites"
+    "errors": [
+      "id already used: sweet-potato-oat-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-bites",
       "name": "Sweet Potato & Oat Bites",
       "category": "Snack",
@@ -13349,23 +13349,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 72 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : chicken-sweet-potato-rice-bowl"
+    "errors": [
+      "id already used: chicken-sweet-potato-rice-bowl"
     ],
-    "recette": {
+    "recipe": {
       "id": "chicken-sweet-potato-rice-bowl",
       "name": "Chicken and Sweet Potato Rice Bowl",
       "category": "Meal",
@@ -13437,24 +13437,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 60 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-chia-rice-bars",
       "name": "Banana & Chia Rice Bars",
       "category": "Snack",
@@ -13519,24 +13519,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 60 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-bites"
+    "errors": [
+      "id already used: sweet-potato-oat-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-bites",
       "name": "Sweet Potato & Oat Bites",
       "category": "Snack",
@@ -13596,23 +13596,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 74 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 1 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "chicken-zucchini-rice-pasta",
       "name": "Chicken and Zucchini Rice Pasta",
       "category": "Meal",
@@ -13694,23 +13694,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 74 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : lentil-sweet-potato-bowl"
+    "errors": [
+      "id already used: lentil-sweet-potato-bowl"
     ],
-    "recette": {
+    "recipe": {
       "id": "lentil-sweet-potato-bowl",
       "name": "Lentil and Sweet Potato Bowl",
       "category": "Meal",
@@ -13792,22 +13792,22 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 62 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : banana-oat-blueberry-muffins"
+    "errors": [
+      "id already used: banana-oat-blueberry-muffins"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-oat-blueberry-muffins",
       "name": "Banana, Oat and Blueberry Muffins",
       "category": "Snack",
@@ -13891,22 +13891,22 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 62 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-chickpea-bites"
+    "errors": [
+      "id already used: sweet-potato-chickpea-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-chickpea-bites",
       "name": "Sweet Potato and Chickpea Bites",
       "category": "Snack",
@@ -13972,25 +13972,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 64 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : banana-chickpea-soft-cookies"
+    "errors": [
+      "id already used: banana-chickpea-soft-cookies"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-chickpea-soft-cookies",
       "name": "Banana & Chickpea Soft Cookies",
       "category": "Snack",
@@ -14056,25 +14056,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 64 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-bites"
+    "errors": [
+      "id already used: sweet-potato-oat-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-bites",
       "name": "Sweet Potato & Oat Bites",
       "category": "Snack",
@@ -14134,23 +14134,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 78 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 1 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "lentil-zucchini-pasta",
       "name": "Lentil and Zucchini Pasta",
       "category": "Meal",
@@ -14237,24 +14237,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 66 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 7 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-chickpea-flour-pancake-fingers",
       "name": "Banana & Chickpea Flour Pancake Fingers",
       "category": "Snack",
@@ -14312,24 +14312,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 66 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-bites"
+    "errors": [
+      "id already used: sweet-potato-oat-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-bites",
       "name": "Sweet Potato & Oat Bites",
       "category": "Snack",
@@ -14388,23 +14388,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 80 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 6 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "lentil-sweet-potato-mash",
       "name": "Lentil and Sweet Potato Mash",
       "category": "Meal",
@@ -14468,25 +14468,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 60 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-bites"
+    "errors": [
+      "id already used: sweet-potato-oat-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-bites",
       "name": "Sweet Potato and Oat Bites",
       "category": "Snack",
@@ -14538,23 +14538,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 76 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 2 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "lentil-zucchini-tomato-pasta",
       "name": "Lentil and Zucchini Tomato Pasta",
       "category": "Meal",
@@ -14639,23 +14639,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 76 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 2 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "chicken-sweet-potato-rice-bowl",
       "name": "Chicken and Sweet Potato Rice Bowl",
       "category": "Meal",
@@ -14728,24 +14728,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 62 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : banana-chickpea-bites"
+    "errors": [
+      "id already used: banana-chickpea-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-chickpea-bites",
       "name": "Banana & Chickpea Soft Bites",
       "category": "Snack",
@@ -14807,24 +14807,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 62 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-patties"
+    "errors": [
+      "id already used: sweet-potato-oat-patties"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-patties",
       "name": "Sweet Potato & Oat Patties",
       "category": "Snack",
@@ -14889,22 +14889,22 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 64 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : banana-oat-blueberry-muffins"
+    "errors": [
+      "id already used: banana-oat-blueberry-muffins"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-oat-blueberry-muffins",
       "name": "Banana, Oat and Blueberry Muffins",
       "category": "Snack",
@@ -14987,22 +14987,22 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 24,
+      "ageMonths": 24,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 64 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-chickpea-bites"
+    "errors": [
+      "id already used: sweet-potato-chickpea-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-chickpea-bites",
       "name": "Sweet Potato and Chickpea Bites",
       "category": "Snack",
@@ -15068,25 +15068,25 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 66 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-patties"
+    "errors": [
+      "id already used: sweet-potato-oat-patties"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-patties",
       "name": "Sweet Potato & Oat Patties",
       "category": "Snack",
@@ -15153,23 +15153,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 82 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 1 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "salmon-zucchini-rice-bowl",
       "name": "Salmon and Zucchini Rice Bowl",
       "category": "Meal",
@@ -15247,23 +15247,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 9,
+      "ageMonths": 9,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "peanut",
         "tree_nut"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 82 meals still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : lentil-sweet-potato-patties"
+    "errors": [
+      "id already used: lentil-sweet-potato-patties"
     ],
-    "recette": {
+    "recipe": {
       "id": "lentil-sweet-potato-patties",
       "name": "Lentil and Sweet Potato Patties",
       "category": "Meal",
@@ -15334,24 +15334,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 68 snacks still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 6: step 8 runs past the ceiling of twenty-six words"
     ],
-    "recette": {
+    "recipe": {
       "id": "banana-chickpea-flour-pancakes",
       "name": "Banana & Chickpea Flour Pancakes",
       "category": "Snack",
@@ -15410,24 +15410,24 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Snack"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg",
         "wheat"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 68 snacks still missing, youngest ages first"
     },
-    "erreurs": [
-      "id déjà utilisé : sweet-potato-oat-bites"
+    "errors": [
+      "id already used: sweet-potato-oat-bites"
     ],
-    "recette": {
+    "recipe": {
       "id": "sweet-potato-oat-bites",
       "name": "Sweet Potato & Oat Bites",
       "category": "Snack",
@@ -15493,23 +15493,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 84 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 1 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "turkey-zucchini-rice-skillet",
       "name": "Ground Turkey and Zucchini Rice Skillet",
       "category": "Meal",
@@ -15587,23 +15587,23 @@
   },
   {
     "date": "2026-09-05",
-    "commande": {
+    "brief": {
       "n": 2,
-      "ageMois": 6,
+      "ageMonths": 6,
       "categories": [
         "Meal"
       ],
-      "evite": [
+      "avoids": [
         "milk",
         "egg"
       ],
-      "passePartout": false,
+      "universal": false,
       "reason": "pool: 84 meals still missing, youngest ages first"
     },
-    "erreurs": [
+    "errors": [
       "standard 5: step 5 cooks without a duration or a doneness cue"
     ],
-    "recette": {
+    "recipe": {
       "id": "lentil-sweet-potato-puree-bowl",
       "name": "Lentil and Sweet Potato Bowl",
       "category": "Meal",

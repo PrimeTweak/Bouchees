@@ -1,80 +1,85 @@
 "use strict";
+/* Imports partner and API recipes: every ingredient line must map to the
+ * catalogue, or the whole recipe waits in quarantine for a person. */
 const fs = require("fs");
 const path = require("path");
-const adaptateurs = require("./adapters.js");
-const { normalizeLine, construireIndex } = require("./normalizer.js");
+const Adapters = require("./adapters.js");
+const { normalizeLine, buildIndex } = require("./normalizer.js");
 
 const root = path.join(__dirname, "..");
-const UNITES_FR = { clove: "gousse", cloves: "gousses", fillet: "filet", fillets: "filets", can: "boîte", cans: "boîtes", slice: "tranche", slices: "tranches" };
+/* Natural units, English or French in the feed, in the catalogue's English. */
+const UNIT_NAMES = { unite: "unit", unites: "unit", gousse: "clove", gousses: "clove", cloves: "clove",
+                     boite: "can", boites: "can", conserve: "can", cans: "can", filet: "fillet",
+                     filets: "fillet", fillets: "fillet", tranche: "slice", tranches: "slice", slices: "slice" };
 const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 
 function importAll(options) {
   options = options || {};
   const catalogue = options.catalogue || read("data/ingredients.json");
-  const lexique = options.lexique || read("ingest/lexicon.json");
+  const lexicon = options.lexicon || read("ingest/lexicon.json");
   const curation = options.curation || read("ingest/curation.json");
-  const dossierSources = options.dossierSources || path.join(root, "ingest", "sources");
-  const idsReserves = new Set((options.idsReserves || read("data/recipes.json").map((r) => r.id)));
-  const index = construireIndex(lexique);
+  const sourcesFolder = options.sourcesFolder || path.join(root, "ingest", "sources");
+  const reservedIds = new Set((options.reservedIds || read("data/recipes.json").map((r) => r.id)));
+  const index = buildIndex(lexicon);
 
   const imported = [];
   const quarantine = [];
 
-  fs.readdirSync(dossierSources).filter((f) => f.endsWith(".json")).sort().forEach(function (fichier) {
-    const doc = JSON.parse(fs.readFileSync(path.join(dossierSources, fichier), "utf8"));
-    const adaptateur = adaptateurs.detect(doc);
-    adaptateur(doc).forEach(function (brute) {
-      const key = brute.source + ":" + brute.externalId;
-      const lines = brute.lines.map(function (l) { return normalizeLine(l, lexique, catalogue, index); });
-      const inconnues = lines.filter(function (l) { return l.status === "unknown"; });
+  fs.readdirSync(sourcesFolder).filter((f) => f.endsWith(".json")).sort().forEach(function (file) {
+    const doc = JSON.parse(fs.readFileSync(path.join(sourcesFolder, file), "utf8"));
+    const adapter = Adapters.detect(doc);
+    adapter(doc).forEach(function (raw) {
+      const key = raw.source + ":" + raw.externalId;
+      const lines = raw.lines.map(function (l) { return normalizeLine(l, lexicon, catalogue, index); });
+      const unknownLines = lines.filter(function (l) { return l.status === "unknown"; });
 
-      if (inconnues.length > 0) {
+      if (unknownLines.length > 0) {
         quarantine.push({
-          key: key, name: brute.originalName, reason: "lines not recognised",
-          detail: inconnues.map(function (l) { return l.originalText; })
+          key: key, name: raw.originalName, reason: "lines not recognised",
+          detail: unknownLines.map(function (l) { return l.originalText; })
         });
         return;
       }
       /* No licence, no import: a recipe whose right to be stored is not
        * stated is quarantined, exactly like one without curation. */
-      if (!brute.license) {
-        quarantine.push({ key: key, name: brute.originalName, reason: "licence missing",
+      if (!raw.license) {
+        quarantine.push({ key: key, name: raw.originalName, reason: "licence missing",
                           detail: ["The source document states no licence for storing this recipe."] });
         return;
       }
       const cur = curation[key];
       if (!cur) {
         quarantine.push({
-          key: key, name: brute.originalName, reason: "curation missing",
+          key: key, name: raw.originalName, reason: "curation missing",
           detail: ["Every ingredient is recognised, but there is no curation entry (minimum age, roles, steps)."]
         });
         return;
       }
-      if (idsReserves.has(cur.id)) {
-        quarantine.push({ key: key, name: brute.originalName, reason: "id conflict", detail: [cur.id] });
+      if (reservedIds.has(cur.id)) {
+        quarantine.push({ key: key, name: raw.originalName, reason: "id conflict", detail: [cur.id] });
         return;
       }
-      idsReserves.add(cur.id);
+      reservedIds.add(cur.id);
 
       imported.push({
         id: cur.id,
-        name: cur.name || brute.originalName,
+        name: cur.name || raw.originalName,
         category: cur.category,
-        servings: brute.servings || cur.servings || "",
+        servings: raw.servings || cur.servings || "",
         minAgeMonths: cur.minAgeMonths,
-        timeMinutes: brute.timeMinutes || cur.timeMinutes || null,
+        timeMinutes: raw.timeMinutes || cur.timeMinutes || null,
         ingredients: lines.map(function (l) {
-          const unit = UNITES_FR[l.unit] || l.unit;
-          const usage = { id: l.id, qty: l.qty === null ? "" : l.qty, unit: l.qty === null ? "au goût" : unit };
+          const unit = UNIT_NAMES[l.unit] || l.unit;
+          const usage = { id: l.id, qty: l.qty === null ? "" : l.qty, unit: l.qty === null ? "to taste" : unit };
           const role = (cur.roles && cur.roles[l.id]) || null;
           if (role) usage.role = role;
           return usage;
         }),
-        steps: (cur.steps && cur.steps.length ? cur.steps : brute.steps),
+        steps: (cur.steps && cur.steps.length ? cur.steps : raw.steps),
         source: {
-          source: brute.source, externalId: brute.externalId,
-          url: brute.url || null, license: brute.license,
-          confidence: lines.some(function (l) { return l.confidence === "partielle"; }) ? "à revoir (correspondances partielles)" : "exacte"
+          source: raw.source, externalId: raw.externalId,
+          url: raw.url || null, license: raw.license,
+          confidence: lines.some(function (l) { return l.confidence === "partial"; }) ? "to review (partial matches)" : "exact"
         }
       });
     });
@@ -83,18 +88,18 @@ function importAll(options) {
   return { imported: imported, quarantine: quarantine };
 }
 
-function rapportMarkdown(result) {
+function importReportMarkdown(result) {
   const l = [];
-  l.push("# Rapport d'import — " + new Date().toISOString().slice(0, 10));
+  l.push("# Import report — " + new Date().toISOString().slice(0, 10));
   l.push("");
-  l.push("Importées : **" + result.imported.length + "** · En quarantine : **" + result.quarantine.length + "**");
+  l.push("Imported: **" + result.imported.length + "** · Quarantined: **" + result.quarantine.length + "**");
   l.push("");
   l.push("## Imported");
   l.push("");
-  l.push("| Recette | Source | Âge min. | Confiance |");
+  l.push("| Recipe | Source | Min. age | Confidence |");
   l.push("|---|---|---|---|");
   result.imported.forEach(function (r) {
-    l.push("| " + r.name + " | " + r.source.source + " | " + r.minAgeMonths + " mois | " + r.source.confidence + " |");
+    l.push("| " + r.name + " | " + r.source.source + " | " + r.minAgeMonths + " months | " + r.source.confidence + " |");
   });
   l.push("");
   l.push("## Quarantine — for a human to handle");
@@ -115,9 +120,9 @@ if (require.main === module) {
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, "imported-recipes.json"), JSON.stringify(result.imported, null, 2) + "\n");
   fs.writeFileSync(path.join(folder, "import-report.json"), JSON.stringify(result.quarantine, null, 2) + "\n");
-  fs.writeFileSync(path.join(root, "ingest", "import-report.md"), rapportMarkdown(result) + "\n");
+  fs.writeFileSync(path.join(root, "ingest", "import-report.md"), importReportMarkdown(result) + "\n");
   console.log("Imported: " + result.imported.length + " · Quarantined: " + result.quarantine.length);
   result.quarantine.forEach(function (q) { console.log("  quarantine — " + q.name + " (" + q.reason + ")"); });
 }
 
-module.exports = { importAll: importAll, rapportMarkdown: rapportMarkdown };
+module.exports = { importAll: importAll, importReportMarkdown: importReportMarkdown };

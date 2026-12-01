@@ -27,7 +27,7 @@ const imagesSrc = read("generation/images.js");
 const cycleSrc = read("tools/cycle.js");
 const statesProduced = (imagesSrc.match(/state = [^;]+;/s) || [""])[0]
   .match(/"([^"]+)"/g) || [];
-const statesCompared = (cycleSrc.match(/p\.etat === "([^"]+)"/g) || [])
+const statesCompared = (cycleSrc.match(/p\.state === "([^"]+)"/g) || [])
   .map(function (m) { return m.match(/"([^"]+)"/)[1]; });
 statesCompared.forEach(function (v) {
   const clean = statesProduced.map(function (s) { return s.replace(/"/g, ""); });
@@ -44,11 +44,11 @@ const catalogue = readJSON("data/ingredients.json");
 const firstName = catalogue[Object.keys(catalogue)[0]].name;
 const catalogueIsEnglish = !/[éèêàçùâîôœ]/.test(
   Object.keys(catalogue).map(function (k) { return catalogue[k].name; }).join(" "));
-/* Read the language out of the aliments field of the prompt, which is the line
+/* Read the language out of the foods field of the prompt, which is the line
  * that actually tells the model what to answer. */
-const ligneAliments = (visionSrc.match(/"aliments":\s*\[[^\]]*\]/) || [""])[0];
-const visionAsksEnglish = /in English/i.test(ligneAliments);
-const visionAsksFrench = /en fran[cç]ais/i.test(ligneAliments);
+const foodLine = (visionSrc.match(/"foods":\s*\[[^\]]*\]/) || [""])[0];
+const visionAsksEnglish = /in English/i.test(foodLine);
+const visionAsksFrench = /en fran[cç]ais/i.test(foodLine);
 if (!visionAsksEnglish && !visionAsksFrench) {
   problems.push("vision language: the prompt does not state which language the " +
     "food names should come back in — the comparison against the catalogue " +
@@ -106,8 +106,8 @@ checked.push("age rules");
 
 /* ---------- 7. image aspect ratio: FLUX is trained square ------------------ */
 const engineSrc = read("generation/image-engines.js");
-const w = (engineSrc.match(/DRAWTHINGS_LARGEUR \|\| (\d+)/) || [])[1];
-const h = (engineSrc.match(/DRAWTHINGS_HAUTEUR \|\| (\d+)/) || [])[1];
+const w = (engineSrc.match(/DRAWTHINGS_WIDTH \|\| (\d+)/) || [])[1];
+const h = (engineSrc.match(/DRAWTHINGS_HEIGHT \|\| (\d+)/) || [])[1];
 checked.push("image aspect");
 if (w && h && w !== h) {
   problems.push("image aspect: the default is " + w + "x" + h + ", which is not square. " +
@@ -124,7 +124,7 @@ if (w && Number(w) < 1320) {
 /* ---------- 8. purchases: the app sells, the server accepts --------------- */
 const Apple = require(path.join(root, "server/apple.js"));
 const sold = ((read("ios/App/App/Services/Subscription.swift")
-  .match(/static let identifiants\s*=\s*\[([^\]]*)\]/) || [])[1] || "").match(/"([^"]+)"/g) || [];
+  .match(/static let productIDs\s*=\s*\[([^\]]*)\]/) || [])[1] || "").match(/"([^"]+)"/g) || [];
 if (!sold.length) problems.push("purchases: no product identifiers found in Subscription.swift");
 agree("purchases", sold.map(function (s) { return s.replace(/"/g, ""); }), Apple.PRODUCT_IDS,
   "server/apple.js");
@@ -139,7 +139,7 @@ if (bundleId !== Apple.BUNDLE_ID) {
 /* The scanner promised eleven families and the recipe catalogue was the only
  * vocabulary behind it — 92 cooking ingredients against a world of industrial
  * label terms. */
-(function lexiqueComplet() {
+(function lexiconCoverage() {
   var lexPath = path.join(__dirname, "..", "data", "label-lexicon.json");
   if (!fs.existsSync(lexPath)) {
     problems.push("data/label-lexicon.json is missing — the scanner falls back " +
@@ -149,12 +149,12 @@ if (bundleId !== Apple.BUNDLE_ID) {
   var lex = JSON.parse(fs.readFileSync(lexPath, "utf8"));
   var base = JSON.parse(fs.readFileSync(
     path.join(__dirname, "..", "data", "base.json"), "utf8"));
-  var couvertes = {};
+  var covered = {};
   Object.keys(lex.allergens || {}).forEach(function (t) {
-    couvertes[lex.allergens[t]] = (couvertes[lex.allergens[t]] || 0) + 1;
+    covered[lex.allergens[t]] = (covered[lex.allergens[t]] || 0) + 1;
   });
   (base.allergens || []).forEach(function (a) {
-    if (!couvertes[a.id]) {
+    if (!covered[a.id]) {
       problems.push("allergen '" + a.id + "' has no term in the label lexicon — " +
                     "the scanner cannot detect it on a package");
     }

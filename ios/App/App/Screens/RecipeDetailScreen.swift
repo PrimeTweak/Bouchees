@@ -1,5 +1,5 @@
-// The heart of the product is the ingredient log: what was change, par quoi,
-// et pourquoi. RecipeDetailScreen.swift
+// RecipeDetailScreen.swift The heart of the product is the ingredient log:
+// what was changed, with what, and why.
 
 import SwiftUI
 
@@ -80,9 +80,9 @@ struct RecipeDetailScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ingredientList
                     alerts
-                    blocPreparation
+                    preparationBlock
                     RatingBlock(recipe: recipe)
-                    blocProvenance
+                    provenanceBlock
                     noticeRow
                 }
                 .padding(.horizontal, Layout.gutter)
@@ -161,23 +161,8 @@ struct RecipeDetailScreen: View {
     /// The only button on this page. Everything else is read; this one moves
     /// the parent into hands-in-the-batter mode.
     private var startButton: some View {
-        Button { cooking = true } label: {
-            Text("Start cooking")
-                .scaledFont(Type.body, weight: .semibold)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 58)
-                .background {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(Tone.brandGradient)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .strokeBorder(.white.opacity(0.3), lineWidth: 0.75)
-                        }
-                }
-                .shadow(color: Tone.brandDeep.opacity(0.46), radius: 18, y: 10)
-        }
-        .buttonStyle(.plain)
+        Button("Start cooking") { cooking = true }
+        .buttonStyle(PrimaryButton(height: 58))
         .padding(.horizontal, 20)
         .padding(.bottom, 26)
         .padding(.top, 40)
@@ -204,18 +189,28 @@ struct RecipeDetailScreen: View {
         let list = result.nonBlockingAlerts
         if !list.isEmpty {
             VStack(spacing: 8) {
+                /* The level's colour on the symbol and the wash, ink on the
+                 * words: amber text on its own wash is 4.1:1. */
                 ForEach(list) { a in
-                    HStack(alignment: .top, spacing: 11) {
-                        Text(a.level.label)
-                            .font(.caption2.weight(.bold))
-                            .kerning(0.5)
-                            .padding(.top, 2)
-                        Text(a.message).font(.subheadline)
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: a.level.symbol)
+                            .scaledFont(Type.secondary, weight: .semibold)
+                            .foregroundStyle(a.level.color)
+                            .frame(width: 18)
+                            .padding(.top, 1)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(a.level.label)
+                                .scaledFont(Type.label)
+                                .kerning(0.5)
+                            Text(a.message)
+                                .scaledFont(Type.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .foregroundStyle(Tone.text)
                     }
-                    .foregroundStyle(a.level.color)
                     .padding(13)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(a.level.color.opacity(0.12),
+                    .background(a.level.color.opacity(0.08),
                                 in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .accessibilityElement(children: .combine)
                 }
@@ -226,7 +221,7 @@ struct RecipeDetailScreen: View {
     /// The steps, on the page rather than in a card: a white card floating on
     /// cream is a 2019 pattern: the card adds an outline and nothing else, and
     /// it fights the canvas the rest of the screen sits on.
-    private var blocPreparation: some View {
+    private var preparationBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Preparation").eyebrow()
@@ -244,24 +239,26 @@ struct RecipeDetailScreen: View {
                         .scaledFont(Type.title, weight: .bold, design: .default)
                         .kerning(-0.6)
                         .monospacedDigit()
-                        .foregroundStyle(Tone.text.opacity(0.14))
+                        .foregroundStyle(Tone.text3)
                         .frame(width: 26, alignment: .leading)
 
                     VStack(alignment: .leading, spacing: 5) {
                         Text(step)
-                            .scaledFont(Type.secondary)
+                            .scaledFont(Type.body)
                             .foregroundStyle(Tone.text)
                             .fixedSize(horizontal: false, vertical: true)
 
                         /* A duration inside a step becomes a pill. It is the
                          * thing an eye hunts for with hands in the batter. */
-                        if let minutes = Self.duree(dans: step) {
+                        /* Outlined: amber on its own wash is 4.2:1. */
+                        if let minutes = Self.duration(in: step) {
                             Label(minutes, systemImage: "timer")
-                                .scaledFont(Type.micro, weight: .semibold, design: .monospaced)
+                                .scaledFont(Type.label)
+                                .monospacedDigit()
                                 .foregroundStyle(Tone.swap)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(Tone.swap.opacity(0.1), in: Capsule())
+                                .overlay { Capsule().strokeBorder(Tone.swap.opacity(0.45), lineWidth: 1) }
                         }
                     }
                     Spacer(minLength: 0)
@@ -281,17 +278,16 @@ struct RecipeDetailScreen: View {
     /// A duration written in a step, if there is one: reads what the step
     /// already says rather than adding a field to the data: "Bake at 200 °C
     /// for 18 to 20 minutes" already carries it.
-    static func duree(dans texte: String) -> String? {
+    static func duration(in step: String) -> String? {
         /* "to" and its French twin (U+00E0): a Quebec recipe writes the range
          * with the French word, and matching only the English half would
          * silently drop the pill on half the corpus. */
-        let motif = #"(\d+)(?:\s*(?:to|\u{2013}|-|\u{00e0})\s*(\d+))?\s*(?:min|minute)"#
-        guard let r = texte.range(of: motif, options: .regularExpression) else { return nil }
-        let raw = String(texte[r])
-        let nombres = raw.split(whereSeparator: { !$0.isNumber }).map(String.init)
-        guard let premier = nombres.first else { return nil }
-        if nombres.count > 1 { return "\(premier)–\(nombres[1]) min" }
-        return "\(premier) min"
+        let pattern = #"(\d+)(?:\s*(?:to|\u{2013}|-|\u{00e0})\s*(\d+))?\s*(?:min|minute)"#
+        guard let r = step.range(of: pattern, options: .regularExpression) else { return nil }
+        let numbers = String(step[r]).split(whereSeparator: { !$0.isNumber }).map(String.init)
+        guard let first = numbers.first else { return nil }
+        if numbers.count > 1 { return "\(first)–\(numbers[1]) min" }
+        return "\(first) min"
     }
 
     /// The notices, as one row rather than eleven lines of grey. A tap opens
@@ -311,7 +307,7 @@ struct RecipeDetailScreen: View {
                     Text(recipe.image != nil
                          ? "Photo for illustration · swaps from versioned tables"
                          : "Swaps and age guidance from versioned tables")
-                        .scaledFont(Type.micro)
+                        .scaledFont(Type.note)
                         .foregroundStyle(Tone.text3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -335,16 +331,22 @@ struct RecipeDetailScreen: View {
     }
 
     @ViewBuilder
-    private var blocProvenance: some View {
+    private var provenanceBlock: some View {
         if let p = recipe.source {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Source")
                     .eyebrow()
-                Text(p.source).font(.caption.monospaced())
+                Text(p.source)
+                    .scaledFont(Type.caption, design: .monospaced)
+                    .foregroundStyle(Tone.text)
                 if let url = p.url, !url.isEmpty {
-                    Text(url).font(.caption2.monospaced()).foregroundStyle(.tertiary)
+                    Text(url)
+                        .scaledFont(Type.note, design: .monospaced)
+                        .foregroundStyle(Tone.text3)
                 }
-                Text("Licence: \(p.license)").font(.caption2).foregroundStyle(.tertiary)
+                Text("Licence: \(p.license)")
+                    .scaledFont(Type.note)
+                    .foregroundStyle(Tone.text3)
             }
             .padding(17)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -378,7 +380,7 @@ struct IngredientLine: View {
                 /* Text2, not text3: the quantity was set in the palette's
                  * faintest ink, which is meant for counts and captions, not
                  * for a number someone measures with. */
-                Text(quantity)
+                Text(item.displayQuantity)
                     .scaledFont(Type.caption, design: .monospaced)
                     .foregroundStyle(Tone.text2)
                     .frame(width: 66, alignment: .leading)
@@ -390,13 +392,13 @@ struct IngredientLine: View {
                         .multilineTextAlignment(.leading)
                     if let ratio = item.ratio, swapped {
                         Text(ratio)
-                            .scaledFont(Type.label)
+                            .scaledFont(Type.note)
                             .foregroundStyle(Tone.text3)
                     }
                     if let prep = item.prep {
                         Text(prep)
-                            .scaledFont(Type.label)
-                            .foregroundStyle(Tone.swap.opacity(0.85))
+                            .scaledFont(Type.note, weight: .semibold)
+                            .foregroundStyle(Tone.swap)
                     }
                 }
 
@@ -405,7 +407,7 @@ struct IngredientLine: View {
                 if swapped {
                     Text(String(format: String(localized: "REPLACES %@"),
                                 item.name.uppercased()))
-                        .scaledFont(Type.micro, weight: .bold, design: .monospaced)
+                        .scaledFont(Type.label)
                         .kerning(0.6)
                         .foregroundStyle(Tone.swap)
                         .padding(.horizontal, 7)
@@ -420,7 +422,7 @@ struct IngredientLine: View {
                      * nothing on it said so. */
                     Image(systemName: "chevron.right")
                         .scaledFont(Type.micro, weight: .semibold)
-                        .foregroundStyle(Tone.swap.opacity(0.6))
+                        .foregroundStyle(Tone.swap)
                         .padding(.top, 4)
                 }
             }
@@ -429,11 +431,6 @@ struct IngredientLine: View {
         }
         .buttonStyle(.plain)
         .disabled(!swapped)
-    }
-
-    private var quantity: String {
-        let v = item.qty.display
-        return v.isEmpty ? item.unit : "\(v) \(item.unit)".trimmingCharacters(in: .whitespaces)
     }
 }
 
@@ -470,7 +467,7 @@ struct SubstitutionRuleSheet: View {
                  * titled block and a rule of its own for three characters. */
                 if let ratio = item.ratio {
                     Text(ratio)
-                        .scaledFont(Type.label, weight: .regular, design: .monospaced)
+                        .scaledFont(Type.note)
                         .foregroundStyle(Tone.text2)
                         .padding(.top, 4)
                 }
@@ -504,7 +501,7 @@ struct SubstitutionRuleSheet: View {
                             .foregroundStyle(opt.chosen ? Tone.swap : Tone.text)
                         Spacer(minLength: 8)
                         Text(opt.detail)
-                            .scaledFont(Type.label)
+                            .scaledFont(Type.note)
                             .foregroundStyle(Tone.text2)
                             .multilineTextAlignment(.trailing)
                     }
@@ -513,7 +510,7 @@ struct SubstitutionRuleSheet: View {
                 }
 
                 Text("These tables ship with the app and work offline. They are free for everyone, subscribed or not.")
-                    .scaledFont(Type.label)
+                    .scaledFont(Type.note)
                     .foregroundStyle(Tone.text3)
                     .lineSpacing(2)
                     .padding(.top, 22)

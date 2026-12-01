@@ -11,7 +11,7 @@ const readline = require("readline");
 const root = path.join(__dirname, "..");
 const packDir = path.join(root, "pack");
 
-const ATTENDUS = {
+const EXPECTED = {
   "products-us.jsonl.gz": { source: "us", licence: "CC0-1.0" },
   "products-ca.jsonl.gz": { source: "ca", licence: "ODbL-1.0" }
 };
@@ -22,17 +22,17 @@ const report = [];
 function main() {
   if (!fs.existsSync(packDir)) {
     console.log("No pack/ folder — nothing to check.");
-    console.log("Build one with PAQUET.command, or with:");
+    console.log("Build one with PACK.command, or with:");
     console.log("  node tools/build-product-pack.js --usda <csv> --off <jsonl.gz>");
     process.exit(0);
   }
 
-  const manifestePath = path.join(packDir, "manifest.json");
-  if (!fs.existsSync(manifestePath)) {
+  const manifestPath = path.join(packDir, "manifest.json");
+  if (!fs.existsSync(manifestPath)) {
     problems.push("pack/manifest.json is missing — the pack carries no notices");
     return finish();
   }
-  const manifest = JSON.parse(fs.readFileSync(manifestePath, "utf8"));
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 
   /* 2. The notices. */
   for (const key of ["us", "ca"]) {
@@ -51,13 +51,13 @@ function main() {
   /* 3. No third products file. */
   for (const f of fs.readdirSync(packDir)) {
     if (!/^products.*\.jsonl\.gz$/.test(f)) continue;
-    if (!ATTENDUS[f]) {
+    if (!EXPECTED[f]) {
       problems.push(f + " is a products file we do not recognise — if it " +
                      "joins the two sources, the pack is a derivative database");
     }
   }
 
-  const chain = Object.keys(ATTENDUS).map(function (name) {
+  const chain = Object.keys(EXPECTED).map(function (name) {
     return function () { return checkFile(name, manifest); };
   });
 
@@ -72,8 +72,8 @@ async function checkFile(name, manifest) {
     return;
   }
 
-  const expected = ATTENDUS[name];
-  const flux = readline.createInterface({
+  const expected = EXPECTED[name];
+  const reader = readline.createInterface({
     input: fs.createReadStream(filePath).pipe(zlib.createGunzip()),
     crlfDelay: Infinity
   });
@@ -81,11 +81,11 @@ async function checkFile(name, manifest) {
   const seen = new Set();
   let lines = 0, wrongSource = 0, withoutText = 0, duplicates = 0, unreadable = 0;
 
-  for await (const ligne of flux) {
-    if (!ligne.trim()) continue;
+  for await (const line of reader) {
+    if (!line.trim()) continue;
     lines++;
     let r;
-    try { r = JSON.parse(ligne); } catch (e) { unreadable++; continue; }
+    try { r = JSON.parse(line); } catch (e) { unreadable++; continue; }
 
     /* 1. One source per file. */
     if (r.s !== expected.source) wrongSource++;

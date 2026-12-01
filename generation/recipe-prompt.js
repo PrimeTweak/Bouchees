@@ -1,41 +1,42 @@
-/* Everything else (allergens, ages, substitutions) is already deterministic —
- * the model decides no safety question. */
+/* Builds the prompt that asks a model for new recipes. Allergens, ages and
+ * substitutions are already deterministic: the model decides no safety
+ * question. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const root = path.join(__dirname, "..");
 const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 
-function ingredientsAutorises(catalogue, evite) {
+function allowedIngredients(catalogue, avoided) {
   return Object.keys(catalogue).filter(function (id) {
-    return catalogue[id].allergens.every(function (a) { return evite.indexOf(a) === -1; });
+    return catalogue[id].allergens.every(function (a) { return avoided.indexOf(a) === -1; });
   });
 }
 
-function tableIngredients(catalogue, ids) {
+function ingredientTable(catalogue, ids) {
   return ids.map(function (id) {
     const d = catalogue[id];
-    return "  " + id + "  —  " + d.name + "  [rôles : " + d.roles.join(", ") + "]";
+    return "  " + id + "  —  " + d.name + "  [roles: " + d.roles.join(", ") + "]";
   }).join("\n");
 }
 
-function construire(ligne, data, contexte) {
-  contexte = contexte || {};
+function build(brief, data, context) {
+  context = context || {};
   /* What already exists, and what this very run has just written: the model
    * was never told, so it reinvented the same sweet-potato bites three times
    * in one run and eleven times against the pool. */
-  const dejaLa = (contexte.existants || []).concat(contexte.ecritsCeTour || []);
+  const taken = (context.existing || []).concat(context.writtenThisRound || []);
   const catalogue = data.catalogue;
   const base = data.base;
-  const autorises = ingredientsAutorises(catalogue, ligne.evite);
-  const interditsAge = base.ageRules
-    .filter(function (r) { return ligne.ageMois < r.beforeMonths; })
+  const allowed = allowedIngredients(catalogue, brief.avoids);
+  const notYetAllowed = base.ageRules
+    .filter(function (r) { return brief.ageMonths < r.beforeMonths; })
     .map(function (r) {
       const d = catalogue[r.target];
       return "  " + r.target + " (" + (d ? d.name : r.target) + ") — " + r.reason;
     });
 
-  const nomsEvites = ligne.evite.map(function (id) {
+  const avoidedNames = brief.avoids.map(function (id) {
     const a = base.allergens.find(function (x) { return x.id === id; });
     return a ? a.name : id;
   });
@@ -46,16 +47,16 @@ function construire(ligne, data, contexte) {
 "the cooking writing, not the safety decision. Write in ENGLISH only.",
 "",
 "BRIEF",
-"  " + ligne.n + " recipe(s) of category \"" + ligne.categories[0] + "\"",
-"  Minimum age: " + ligne.ageMois + " months",
-"  Must be free of: " + (nomsEvites.length ? nomsEvites.join(", ") : "no allergen constraint"),
-"  Why: " + ligne.reason,
-(ligne.hero ? "  Built around: " + ligne.hero + " — it is the main ingredient, in the name and in the dish." : ""),
+"  " + brief.n + " recipe(s) of category \"" + brief.categories[0] + "\"",
+"  Minimum age: " + brief.ageMonths + " months",
+"  Must be free of: " + (avoidedNames.length ? avoidedNames.join(", ") : "no allergen constraint"),
+"  Why: " + brief.reason,
+(brief.hero ? "  Built around: " + brief.hero + " — it is the main ingredient, in the name and in the dish." : ""),
 "",
 "NOT AGAIN — these already exist. Do not rewrite them under another name, do",
 "not vary them; each new recipe is a DIFFERENT dish with a different main",
 "ingredient and a different technique:",
-"  " + (dejaLa.length ? dejaLa.slice(-80).join(", ") : "(the pool is empty)"),
+"  " + (taken.length ? taken.slice(-80).join(", ") : "(the pool is empty)"),
 "",
 "ABSOLUTE RULE",
 "  Use ONLY ingredient ids from the list below. No invented ingredient, no",
@@ -63,10 +64,10 @@ function construire(ligne, data, contexte) {
 "  is rejected automatically.",
 "",
 "INGREDIENTS ALLOWED  (id  —  name to use in the steps  [roles])",
-tableIngredients(catalogue, autorises),
+ingredientTable(catalogue, allowed),
 "",
 "TO AVOID AT THIS AGE (usable later, not here)",
-interditsAge.length ? interditsAge.join("\n") : "  none",
+notYetAllowed.length ? notYetAllowed.join("\n") : "  none",
 "",
 "THE STEP STANDARD (docs/RECIPE-STANDARD.md) — a recipe is rejected otherwise",
 "  1. Every ingredient is named in a step, using EXACTLY the name from the",
@@ -95,9 +96,9 @@ interditsAge.length ? interditsAge.join("\n") : "  none",
 "  {",
 '    "id": "lowercase-ascii-words-with-hyphens",',
 '    "name": "English name, appetising, no superlative",',
-'    "category": "' + ligne.categories[0] + '",',
+'    "category": "' + brief.categories[0] + '",',
 '    "servings": "4 family portions",',
-'    "minAgeMonths": ' + ligne.ageMois + ",",
+'    "minAgeMonths": ' + brief.ageMonths + ",",
 '    "timeMinutes": 30,',
 '    "ingredients": [',
 '      { "id": "catalogue_id", "qty": 250, "unit": "ml", "role": "flour" }',
@@ -119,8 +120,8 @@ interditsAge.length ? interditsAge.join("\n") : "  none",
   ].join("\n");
 }
 
-function construireTout(commission, data) {
-  return commission.map(function (l) { return construire(l, data); });
+function buildAll(briefs, data) {
+  return briefs.map(function (l) { return build(l, data); });
 }
 
 if (require.main === module) {
@@ -129,24 +130,24 @@ if (require.main === module) {
     substitutions: read("data/substitutions.json"),
     base: read("data/base.json")
   };
-  let commission;
+  let briefs;
   try {
-    commission = read("tools/gap-report.json").commande;
+    briefs = read("tools/gap-report.json").brief;
   } catch (e) {
-    console.error("Lance d'abord : node tools/gaps.js");
+    console.error("Run node tools/gaps.js first.");
     process.exit(1);
   }
-  if (!commission.length) {
+  if (!briefs.length) {
     console.log("No gap below the thresholds — nothing to commission this month.");
     process.exit(0);
   }
-  const prompts = construireTout(commission, data);
+  const prompts = buildAll(briefs, data);
   const output = prompts.map(function (p, i) {
     return "═".repeat(72) + "\nPROMPT " + (i + 1) + " / " + prompts.length + "\n" + "═".repeat(72) + "\n\n" + p;
   }).join("\n\n\n");
-  fs.writeFileSync(path.join(root, "generation", "prompt-du-mois.txt"), output + "\n");
-  console.log("Écrit : generation/monthly-prompt.txt (" + prompts.length + " prompt(s), " +
-    commission.reduce((s, c) => s + c.n, 0) + " recettes commandées)");
+  fs.writeFileSync(path.join(root, "generation", "monthly-prompt.txt"), output + "\n");
+  console.log("Written: generation/monthly-prompt.txt (" + prompts.length + " prompt(s), " +
+    briefs.reduce((s, c) => s + c.n, 0) + " recipes requested)");
 }
 
-module.exports = { construire: construire, construireTout: construireTout, ingredientsAutorises: ingredientsAutorises };
+module.exports = { build: build, buildAll: buildAll, allowedIngredients: allowedIngredients };

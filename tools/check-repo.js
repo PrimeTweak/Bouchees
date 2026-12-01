@@ -12,9 +12,9 @@ const REQUIRED = [
   "data/recipes.json", "data/publishing.json",
   "data/imported/imported-recipes.json", "data/generated/generated-recipes.json",
   "tools/gaps.js", "tools/publish.js", "tools/cycle.js",
-  "tools/manual-import.js", "tools/check-swift.py", "tools/check-repo.js", "tools/check-decoding.js", "BUILD.json", "tools/check-agreement.js", "tools/image-sizes.js", "tools/probe-drawthings.js", "tools/check-bundle-names.js", "tools/build-product-pack.js", "tools/check-pack.js", "PAQUET.command", "GENERER.command", "docs/DATA-SOURCES.md", "docs/RECIPE-STANDARD.md", "data/step-verbs.json", "ios/App/App/PrivacyInfo.xcprivacy", "ios/App/App/Services/WeeklyReminder.swift", "PHOTOS-REDUIRE.command", "ios/App/App/Localization/en.lproj/InfoPlist.strings", "ios/App/App/Localization/fr.lproj/InfoPlist.strings",
+  "tools/manual-import.js", "tools/check-swift.py", "tools/check-repo.js", "tools/check-decoding.js", "BUILD.json", "tools/check-agreement.js", "tools/image-sizes.js", "tools/probe-drawthings.js", "tools/check-bundle-names.js", "tools/build-product-pack.js", "tools/check-pack.js", "PACK.command", "GENERATE.command", "docs/DATA-SOURCES.md", "docs/RECIPE-STANDARD.md", "data/step-verbs.json", "ios/App/App/PrivacyInfo.xcprivacy", "ios/App/App/Services/WeeklyReminder.swift", "PHOTOS-SHRINK.command", "ios/App/App/Localization/en.lproj/InfoPlist.strings", "ios/App/App/Localization/fr.lproj/InfoPlist.strings",
   "server/server.js", "server/ratings.js", "server/apple.js", "server/stripe.js",
-  "server/legal-pages.js",
+  "server/legal-pages.js", "package.json",
   "ingest/importer.js", "ingest/adapters.js", "ingest/normalizer.js",
   "ingest/lexicon.json", "ingest/curation.json",
   "generation/images.js", "generation/vision.js", "generation/coherence.js",
@@ -78,22 +78,22 @@ if (!missing.length && !thin.length) {
 /* Forbidden fetch headers: node strips or rejects them and the behaviour
  * varies by version, so setting one turns a working request into "fetch
  * failed" with no explanation. */
-(function enTetesInterdits() {
-const INTERDITS = ["connection", "accept-encoding", "keep-alive", "host",
+(function forbiddenHeaders() {
+const FORBIDDEN = ["connection", "accept-encoding", "keep-alive", "host",
                    "content-length", "transfer-encoding", "upgrade",
                    "te", "trailer", "expect"];
-  const fautes = [];
-const fichiers = [];
+  const faults = [];
+const files = [];
 (function marcher(dir) {
   fs.readdirSync(dir, { withFileTypes: true }).forEach(function (e) {
     if (e.name === "node_modules" || e.name.startsWith(".")) return;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) marcher(p);
-    else if (e.name.endsWith(".js")) fichiers.push(p);
+    else if (e.name.endsWith(".js")) files.push(p);
   });
 })(root);
 
-fichiers.forEach(function (f) {
+files.forEach(function (f) {
   const code = fs.readFileSync(f, "utf8");
   if (code.indexOf("fetch(") === -1) return;
 
@@ -107,17 +107,17 @@ fichiers.forEach(function (f) {
    * what fetch forbids, and a file that uses http.request is not using
    * fetch for that call. */
   if (/http\.request\(/.test(code)) return;
-  INTERDITS.forEach(function (h) {
+  FORBIDDEN.forEach(function (h) {
     const motif = new RegExp('["\']' + h + '["\']\\s*:', "i");
     if (motif.test(code)) {
-      fautes.push(path.relative(root, f) + ' sets "' + h + '"');
+      faults.push(path.relative(root, f) + ' sets "' + h + '"');
     }
   });
 });
 
-  if (fautes.length) {
+  if (faults.length) {
     console.error("\nFORBIDDEN FETCH HEADER");
-    fautes.forEach(function (f) { console.error("  x " + f); });
+    faults.forEach(function (f) { console.error("  x " + f); });
     console.error("");
     console.error("The specification forbids these — the runtime owns them.");
     console.error("Node strips or rejects them, and a working request");
@@ -128,7 +128,7 @@ fichiers.forEach(function (f) {
 
 /* Fetch() on a local renderer: the limit is internal: an AbortSignal does not
  * reach it, and mine was set to fifteen while undici cut at five. */
-(function fetchSurRenduLocal() {
+(function fetchOnLocalRenderer() {
   const f = path.join(root, "generation", "image-engines.js");
   if (!fs.existsSync(f)) return;
   const code = fs.readFileSync(f, "utf8");

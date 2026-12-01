@@ -51,8 +51,8 @@ const IMPERFECTIONS = [
 
 /* Close: every framing now states the distance, and every one is close. */
 /* Each framing states the distance and where the dish sits; the hero's
- * title covers the lower third. Checked by tools/cadrage.js. */
-const CADRAGES = [
+ * title covers the lower third. Checked by tools/framing.js. */
+const FRAMINGS = [
   "close-up from 30 cm, the dish high in frame",
   "three-quarter from 40 degrees, very close, the dish high in frame",
   "tight overhead crop, the dish filling the upper two thirds",
@@ -67,7 +67,7 @@ const MOMENTS = [
   "warm overhead light pooling on the surface, the background dim"
 ];
 
-const NEGATIF = [
+const NEGATIVE = [
   "no whole nuts", "no whole grapes", "no candy", "no text", "no logos",
   "no watermark", "no people", "no hands", "no faces",
   "no polished silverware", "no black background", "no studio lighting",
@@ -75,7 +75,7 @@ const NEGATIF = [
   /* The catalogue tells: these are what made every render look bought
    * rather than baked. */
   "not a cookbook photo", "no food styling", "no perfect symmetry",
-    /* The framing stops the room, not these: naming furniture pulled the camera
+  /* The framing stops the room, not these: naming furniture pulled the camera
    * back only because nothing said how close to stand. */
   "not shot from across a room", "no wide shot", "no empty space around the dish",
   "no blown-out highlights", "no bare wall behind the dish",
@@ -88,49 +88,49 @@ const NEGATIF = [
 
 /* English ingredient names. This is presentation, not safety data — allergens
  * are still derived from the catalogue. */
-const NOMS_EN = {
-  farine_ble: "wheat flour", farine_avoine: "oat flour", farine_riz: "rice flour",
-  farine_pois_chiches: "chickpea flour", melange_sans_gluten: "gluten-free flour blend",
-  fecule_mais: "cornstarch", flocons_avoine: "rolled oats", chapelure: "breadcrumbs",
-  chapelure_sans_gluten: "gluten-free breadcrumbs", pates_ble: "wheat pasta",
-  pates_riz: "rice pasta", riz: "rice", couscous: "couscous", quinoa: "quinoa",
-  tortillas_ble: "flour tortillas", tortillas_mais: "corn tortillas",
+const PHOTO_NAMES = {
+  wheat_flour: "wheat flour", oat_flour: "oat flour", rice_flour: "rice flour",
+  chickpea_flour: "chickpea flour", gf_flour_blend: "gluten-free flour blend",
+  cornstarch: "cornstarch", rolled_oats: "rolled oats", breadcrumbs: "breadcrumbs",
+  gf_breadcrumbs: "gluten-free breadcrumbs", wheat_pasta: "wheat pasta",
+  rice_pasta: "rice pasta", rice: "rice", couscous: "couscous", quinoa: "quinoa",
+  flour_tortillas: "flour tortillas", corn_tortillas: "corn tortillas",
 
-  oeuf: "egg", compote_pommes: "unsweetened applesauce", puree_banane: "mashed banana",
-  lin_moulu: "ground flaxseed", graines_chia: "chia seeds", aquafaba: "aquafaba",
+  egg: "egg", applesauce: "unsweetened applesauce", mashed_banana: "mashed banana",
+  ground_flaxseed: "ground flaxseed", chia_seeds: "chia seeds", aquafaba: "aquafaba",
 
-  lait_vache: "milk", beurre: "butter", creme_35: "heavy cream",
-  fromage_cheddar: "cheddar cheese", fromage_parmesan: "parmesan",
-  fromage_mozzarella: "mozzarella", yogourt_nature: "plain yogurt",
-  yogourt_grec: "greek yogurt", boisson_soya: "soy milk", boisson_avoine: "oat milk",
-  lait_coco: "coconut milk", yogourt_coco: "coconut yogurt", yogourt_soya: "soy yogurt",
-  margarine_sans_lait: "dairy-free margarine", levure_alimentaire: "nutritional yeast",
+  cow_milk: "milk", butter: "butter", heavy_cream: "heavy cream",
+  cheddar: "cheddar cheese", parmesan: "parmesan",
+  mozzarella: "mozzarella", plain_yogurt: "plain yogurt",
+  greek_yogurt: "greek yogurt", soy_beverage: "soy milk", oat_beverage: "oat milk",
+  coconut_milk: "coconut milk", coconut_yogurt: "coconut yogurt", soy_yogurt: "soy yogurt",
+  dairy_free_margarine: "dairy-free margarine", nutritional_yeast: "nutritional yeast",
 
-  huile_olive: "olive oil", huile_canola: "canola oil", puree_avocat: "mashed avocado",
-  beurre_arachide: "peanut butter", beurre_tournesol: "sunflower seed butter",
-  beurre_soya: "soy butter", tahini: "tahini", beurre_amande: "almond butter",
-  noix_grenoble: "walnuts",
+  olive_oil: "olive oil", canola_oil: "canola oil", mashed_avocado: "mashed avocado",
+  peanut_butter: "peanut butter", sunflower_seed_butter: "sunflower seed butter",
+  soy_butter: "soy butter", tahini: "tahini", almond_butter: "almond butter",
+  walnuts: "walnuts",
 
-  poulet: "chicken", dinde_hachee: "ground turkey", poisson_blanc: "white fish",
-  saumon: "salmon", crevette: "shrimp", tofu_ferme: "firm tofu",
-  lentilles: "cooked lentils", pois_chiches: "chickpeas",
+  chicken: "chicken", ground_turkey: "ground turkey", white_fish: "white fish",
+  salmon: "salmon", shrimp: "shrimp", firm_tofu: "firm tofu",
+  lentils: "cooked lentils", chickpeas: "chickpeas",
 
-  miel: "honey", sirop_erable: "maple syrup", sucre: "sugar", dattes: "pitted dates",
+  honey: "honey", maple_syrup: "maple syrup", sugar: "sugar", dates: "pitted dates",
 
-  banane: "banana", pomme: "apple", mangue: "mango", bleuets: "blueberries",
-  raisins_secs: "raisins", abricots_seches: "dried apricots", jus_citron: "lemon juice",
+  banana: "banana", apple: "apple", mango: "mango", blueberries: "blueberries",
+  raisins: "raisins", dried_apricots: "dried apricots", lemon_juice: "lemon juice",
 
-  patate_douce: "sweet potato", courge_butternut: "butternut squash",
-  carotte: "cooked carrot", carotte_crue: "raw carrot", concombre: "cucumber",
-  courgette: "zucchini", epinards: "spinach", petits_pois: "green peas",
-  poivron: "bell pepper", brocoli: "broccoli", oignon: "onion", ail: "garlic",
-  tomates_broyees: "crushed tomatoes",
+  sweet_potato: "sweet potato", butternut_squash: "butternut squash",
+  carrot: "cooked carrot", raw_carrot: "raw carrot", cucumber: "cucumber",
+  zucchini: "zucchini", spinach: "spinach", green_peas: "green peas",
+  bell_pepper: "bell pepper", broccoli: "broccoli", onion: "onion", garlic: "garlic",
+  crushed_tomatoes: "crushed tomatoes",
 
-  moutarde_dijon: "dijon mustard", sel: "salt", cannelle: "cinnamon",
-  vanille: "vanilla", basilic: "basil", gingembre: "ginger",
-  sauce_soya: "soy sauce", sauce_tamari: "tamari", coco_aminos: "coconut aminos",
-  sauce_poisson: "fish sauce", levure_chimique: "baking powder",
-  bicarbonate: "baking soda", bouillon_sans_sel: "chicken broth", eau: "water"
+  dijon_mustard: "dijon mustard", salt: "salt", cinnamon: "cinnamon",
+  vanilla: "vanilla", basil: "basil", ginger: "ginger",
+  soy_sauce: "soy sauce", tamari: "tamari", coconut_aminos: "coconut aminos",
+  fish_sauce: "fish sauce", baking_powder: "baking powder",
+  baking_soda: "baking soda", unsalted_broth: "chicken broth", water: "water"
 };
 
 /* The KIND of dish is described rather than the title translated: a title
@@ -138,7 +138,7 @@ const NOMS_EN = {
 /* The categories are English in the data now; the French keys were left over
  * from before the conversion and every recipe fell through to the generic
  * fallback. */
-const PLATS_EN = {
+const DISH_TYPES = {
   "Breakfast": "breakfast", "Meal": "meal",
   "Snack": "snack", "Dessert": "dessert"
 };
@@ -154,22 +154,22 @@ const PRESENTATION = [
   [/cr[e\u00ea]pes?|pancakes?/i, "a short stack of three pancakes"],
   [/patties|galettes?/i,    "two browned patties"],
   [/nuggets?|croquettes?/i, "four baked nuggets"],
-  [/meatballs?|boulettes?/i,"five meatballs"],
-  [/bites?|boules?/i,       "four small round bites"],
+  [/meatballs?/i,           "five meatballs"],
+  [/bites?|balls?/i,        "four small round bites"],
   [/cookies?|biscuits?/i,   "three cookies overlapping"],
-  [/bars?|barres?/i,        "two cut bars, one stacked on the other"],
-  [/loaf|loaves|pains?/i,   "a loaf on a board, two slices cut and leaning"],
+  [/bars?/i,                "two cut bars, one stacked on the other"],
+  [/loaf|loaves/i,          "a loaf on a board, two slices cut and leaning"],
   [/frittatas?/i,           "three mini frittatas"],
-  [/glass|verres?/i,        "one tall glass, filled"],
+  [/glass(es)?/i,           "one tall glass, filled"],
   [/\bml\b|cups?/i,        "one shallow bowl, filled to the rim"]
 ];
 
-function presentationPour(recipe) {
+function presentationFor(recipe) {
   const p = String(recipe.servings || "");
   for (let i = 0; i < PRESENTATION.length; i++) {
     if (PRESENTATION[i][0].test(p)) return PRESENTATION[i][1];
   }
-    /* The fallback needs a count too: it also named a table, which is the word
+  /* The fallback needs a count too: it also named a table, which is the word
    * that pulled the camera back in the first place. */
   return "one shallow bowl, filled to the rim";
 }
@@ -191,39 +191,39 @@ const EXCLUSIONS = {
   sulphites: "no bright orange dried fruit"
 };
 
-function nomAnglais(id, catalogue) {
-  if (NOMS_EN[id]) return NOMS_EN[id];
+function englishName(id, catalogue) {
+  if (PHOTO_NAMES[id]) return PHOTO_NAMES[id];
   const d = catalogue[id];
   return d ? d.name.toLowerCase().replace(/\(.*?\)/g, "").trim() : id;
 }
 
 /* Deterministic choice: same recipe, same framing, always. */
-function graine(texte) {
+function seed(text) {
   let h = 0;
-  for (const octet of Buffer.from(texte, "utf8")) h = (h * 31 + octet) >>> 0;
+  for (const byte of Buffer.from(text, "utf8")) h = (h * 31 + byte) >>> 0;
   return h;
 }
 
-function promptPour(recipe, data) {
+function promptFor(recipe, data) {
   const catalogue = data.catalogue;
-  const ordre = ["protein", "flour", "vegetable", "fruit", "dairy", "liquid", "fat", "sweetener"];
+  const order = ["protein", "flour", "vegetable", "fruit", "dairy", "liquid", "fat", "sweetener"];
 
-  const visibles = recipe.ingredients
+  const visible = recipe.ingredients
     .map(function (u) {
       const d = catalogue[u.id];
       if (!d) return null;
       const role = u.role || d.roles[0];
-      return { name: nomAnglais(u.id, catalogue), role: role,
-               rang: ordre.indexOf(role) === -1 ? 99 : ordre.indexOf(role) };
+      return { name: englishName(u.id, catalogue), role: role,
+               rank: order.indexOf(role) === -1 ? 99 : order.indexOf(role) };
     })
     .filter(Boolean)
     .filter(function (x) { return ["seasoning", "leavening"].indexOf(x.role) === -1; })
-    .sort(function (a, b) { return a.rang - b.rang; })
+    .sort(function (a, b) { return a.rank - b.rank; })
     .slice(0, 6)
     .map(function (x) { return x.name; });
 
-  const presents = require(path.join(__dirname, "..", "engine", "engine.js"))
-    .analyserAllergenes(recipe, catalogue);
+  const present = require(path.join(__dirname, "..", "engine", "engine.js"))
+    .analyseAllergens(recipe, catalogue);
   /* Only what the model actually confuses with THIS dish: a patty invites
    * breadcrumbs, a fish dish invites shellfish. Naming all eleven absent
    * allergens would double the prompt and dilute the subject. */
@@ -235,7 +235,7 @@ function promptPour(recipe, data) {
     fish: /pasta|rice|patty|cake/i
   };
   const exclusions = Object.keys(EXCLUSIONS)
-    .filter(function (id) { return presents.indexOf(id) === -1; })
+    .filter(function (id) { return present.indexOf(id) === -1; })
     .filter(function (id) { return REFLEXES[id] && REFLEXES[id].test(recipe.name); })
     .map(function (id) { return EXCLUSIONS[id]; })
     /* One only: past 500 characters the style clause at the end is what the
@@ -243,33 +243,33 @@ function promptPour(recipe, data) {
      * prompt still carries every absent allergen. */
     .slice(0, 1);
 
-  const g = graine(recipe.id);
-  const cadrage = CADRAGES[g % CADRAGES.length];
+  const g = seed(recipe.id);
+  const framing = FRAMINGS[g % FRAMINGS.length];
   /* Same seed as the framing, so one recipe always gets the same kitchen. */
   const surface = SURFACES[g % SURFACES.length];
-  const moment = MOMENTS[Math.floor(g / CADRAGES.length) % MOMENTS.length];
-  const plat = PLATS_EN[recipe.category] || "home-cooked dish";
+  const moment = MOMENTS[Math.floor(g / FRAMINGS.length) % MOMENTS.length];
+  const dishType = DISH_TYPES[recipe.category] || "home-cooked dish";
 
   /* Two imperfections per recipe, keyed to the same seed as the framing so
    * the corpus stays reproducible — a parent reopening a recipe sees the
    * same picture. */
   const marks = IMPERFECTIONS[g % IMPERFECTIONS.length];
 
-    /* The exclusions are stated POSITIVELY, in the prompt itself: fLUX is
+  /* The exclusions are stated POSITIVELY, in the prompt itself: FLUX is
    * distilled without negative guidance, so the negative is subtracted rather
    * than steered away from. */
   /* THE RECIPE NAME LEADS, then how it is presented, then what it is made of.
    * Naming the dish is what stops FLUX from drawing a bowl of loose
    * ingredients: it renders what you name, and it was never named. */
   return {
-    positif: [
+    positive: [
       /* The dish, cooked and finished. Saying "cooked and ready to eat" stops
        * FLUX from laying out raw ingredients, which is what a list of them
        * invites — it drew a bowl of loose oats for a muffin recipe. */
       "Homemade " + recipe.name.toLowerCase() + ", cooked and ready to eat",
-      presentationPour(recipe),
-      "made with " + visibles.slice(0, 4).join(", "),
-      cadrage,
+      presentationFor(recipe),
+      "made with " + visible.slice(0, 4).join(", "),
+      framing,
       surface,
       moment,
       /* Named imperfections, before the style block. The subject still
@@ -280,84 +280,84 @@ function promptPour(recipe, data) {
       exclusions.length ? exclusions.join(", ") : null,
       STYLE
     ].filter(Boolean).join(". "),
-    negatif: NEGATIF + ", " + Object.keys(EXCLUSIONS)
-      .filter(function (id) { return presents.indexOf(id) === -1; })
+    negative: NEGATIVE + ", " + Object.keys(EXCLUSIONS)
+      .filter(function (id) { return present.indexOf(id) === -1; })
       .map(function (id) { return EXCLUSIONS[id]; }).join(", "),
     /* Passed to the vision check so it can be asked whether the image looks
      * like THIS dish, not merely whether the ingredients are present. */
-    plat: recipe.name,
-    typePlat: plat,
+    dish: recipe.name,
+    dishType: dishType,
     /* The review list is for a human reader, not for the model. */
-    aVerifier: [
+    toVerify: [
       "the dish looks like: " + recipe.name,
-      "the visible ingredients match: " + visibles.join(", "),
+      "the visible ingredients match: " + visible.join(", "),
       "no ingredient outside the recipe appears in the image"
     ].concat(exclusions.map(function (x) { return "check: " + x; }))
   };
 }
 
-function empreinte(recipe) {
+function fingerprint(recipe) {
   return crypto.createHash("sha1")
     .update(recipe.id + "|" + recipe.ingredients.map(function (u) { return u.id; }).sort().join(","))
     .digest("hex").slice(0, 12);
 }
 
-function aGenerer(corpus, data, manifest, dossierImages) {
+function toGenerate(corpus, data, manifest, imagesFolder) {
   manifest = manifest || {};
-  const base = dossierImages || root;
+  const base = imagesFolder || root;
 
   return corpus.map(function (r) {
-    const emp = empreinte(r);
-    const actuel = manifest[r.id];
+    const print = fingerprint(r);
+    const current = manifest[r.id];
     /* The manifest says what was verified; the disk says what exists. */
-    const surDisque = actuel && actuel.fichier && fs.existsSync(path.join(base, actuel.fichier));
-    const state = !actuel ? "missing"
-      : (!surDisque ? "file missing"
-      : (actuel.empreinte !== emp ? "stale" : "current"));
+    const onDisk = current && current.file && fs.existsSync(path.join(base, current.file));
+    const state = !current ? "missing"
+      : (!onDisk ? "file missing"
+      : (current.fingerprint !== print ? "stale" : "current"));
     if (state === "current") return null;
 
-    const p = promptPour(r, data);
+    const p = promptFor(r, data);
     return {
-      id: r.id, name: r.name, state: state, empreinte: emp,
-      fichier: "images/" + r.id + "-" + emp + ".webp",
-      prompt: p.positif, negatif: p.negatif, aVerifier: p.aVerifier
+      id: r.id, name: r.name, state: state, fingerprint: print,
+      file: "images/" + r.id + "-" + print + ".webp",
+      prompt: p.positive, negative: p.negative, toVerify: p.toVerify
     };
   }).filter(Boolean);
 }
 
-function validerEntree(entry, recipe, dossierImages) {
+function validateEntry(entry, recipe, imagesFolder) {
   const e = [];
-  if (!entry.fichier) e.push("fichier manquant");
-  else if (dossierImages !== false) {
-    const base = dossierImages || root;
-    if (!fs.existsSync(path.join(base, entry.fichier))) e.push("fichier introuvable sur le disque");
+  if (!entry.file) e.push("file missing");
+  else if (imagesFolder !== false) {
+    const base = imagesFolder || root;
+    if (!fs.existsSync(path.join(base, entry.file))) e.push("file not found on disk");
   }
-  if (!entry.empreinte) e.push("empreinte manquante");
-  if (recipe && entry.empreinte !== empreinte(recipe))
+  if (!entry.fingerprint) e.push("fingerprint missing");
+  if (recipe && entry.fingerprint !== fingerprint(recipe))
     e.push("stale fingerprint: the ingredients changed after the photo was made");
-  if (!entry.revisePar) e.push("aucune révision — image non publiable");
-  if (entry.revisePar && /automatique/i.test(entry.revisePar)) {
-    if (!entry.verification) e.push("révision automatique sans verdict de vision");
-    else if (!entry.verification.reconnus) e.push("the vision recognised no ingredient of the recipe");
-    else if (entry.verification.moteur === "absent") e.push("aucun moteur de vision n'a réellement vérifié");
+  if (!entry.reviewedBy) e.push("no review — the image cannot be published");
+  if (entry.reviewedBy && /automatic/i.test(entry.reviewedBy)) {
+    if (!entry.verification) e.push("automatic review with no vision verdict");
+    else if (!entry.verification.recognized) e.push("the vision recognised no ingredient of the recipe");
+    else if (entry.verification.engine === "absent") e.push("no vision engine actually checked it");
   }
   /* The display needs 1320 px on an iPhone Pro Max, 1640 on an iPad, and the
    * view crops before it fills. Anything under 1320 is upscaled on screen —
    * which is exactly how a set of soft photos got shipped once. */
-  const LARGEUR_MIN = 1320;
-  if (entry.largeur && entry.largeur < LARGEUR_MIN)
-    e.push("image too small: " + entry.largeur + " px wide, " + LARGEUR_MIN + " required");
-  return { ok: e.length === 0, erreurs: e };
+  const MIN_WIDTH = 1320;
+  if (entry.width && entry.width < MIN_WIDTH)
+    e.push("image too small: " + entry.width + " px wide, " + MIN_WIDTH + " required");
+  return { ok: e.length === 0, errors: e };
 }
 
-function visuelPour(recipe, result, manifest, dossierImages) {
+function visualFor(recipe, result, manifest, imagesFolder) {
   const entry = manifest && manifest[recipe.id];
-  const utilisable = entry && validerEntree(entry, recipe, dossierImages).ok;
-  if (utilisable && result.status === "as_is") {
-    return { type: "photo", fichier: entry.fichier };
+  const usable = entry && validateEntry(entry, recipe, imagesFolder).ok;
+  if (usable && result.status === "as_is") {
+    return { type: "photo", file: entry.file };
   }
   return { type: "illustration",
-           reason: !utilisable ? "aucune photo révisée"
+           reason: !usable ? "no reviewed photo"
                                : "the recipe is adapted — the photo would show something else" };
 }
 
@@ -375,22 +375,22 @@ if (require.main === module) {
   let manifest = {};
   try { manifest = read("generation/images/manifest.json"); } catch (e) {}
 
-  const plan = aGenerer(corpus, data, manifest);
+  const plan = toGenerate(corpus, data, manifest);
   fs.mkdirSync(path.join(root, "generation", "images"), { recursive: true });
   fs.writeFileSync(path.join(root, "generation", "images", "to-generate.json"),
     JSON.stringify(plan, null, 2) + "\n");
   if (!fs.existsSync(path.join(root, "generation", "images", "manifest.json"))) {
     fs.writeFileSync(path.join(root, "generation", "images", "manifest.json"), "{}\n");
   }
-  console.log("À générer : " + plan.length + " image(s) sur " + corpus.length + " recipes");
+  console.log("To generate: " + plan.length + " image(s) of " + corpus.length + " recipes");
   if (plan.length) {
-    console.log("\nExemple de prompt :\n");
+    console.log("\nExample prompt:\n");
     console.log(plan[0].prompt);
-    console.log("\nNégatif :\n");
-    console.log(plan[0].negatif);
+    console.log("\nNegative:\n");
+    console.log(plan[0].negative);
   }
 }
 
-module.exports = { promptPour: promptPour, aGenerer: aGenerer, validerEntree: validerEntree,
-                   visuelPour: visuelPour, empreinte: empreinte, STYLE: STYLE,
-                   NOMS_EN: NOMS_EN, CADRAGES: CADRAGES };
+module.exports = { promptFor: promptFor, toGenerate: toGenerate, validateEntry: validateEntry,
+                   visualFor: visualFor, fingerprint: fingerprint, STYLE: STYLE,
+                   PHOTO_NAMES: PHOTO_NAMES, FRAMINGS: FRAMINGS };

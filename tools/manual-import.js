@@ -1,6 +1,5 @@
-/* There are two entry gates, and they are not alike: Manual import of
- * generated recipes node tools/manual-import.js <fichier.json>
- * [--sec] */
+/* Manual import of generated recipes:
+ * node tools/manual-import.js <file.json> [--dry] */
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -13,12 +12,12 @@ const Coherence = require("../generation/coherence.js");
 const Publisher = require("./publish.js");
 
 const args = process.argv.slice(2);
-const fichier = args.find((a) => !a.startsWith("--"));
-const sec = args.includes("--sec");
+const inputFile = args.find((a) => !a.startsWith("--"));
+const dry = args.includes("--dry");
 
 
 
-function corpusExistant() {
+function existingCorpus() {
   let c = read("data/recipes.json");
   for (const p of ["data/imported/imported-recipes.json",
                    "data/generated/generated-recipes.json"]) {
@@ -27,30 +26,30 @@ function corpusExistant() {
   return c;
 }
 
-function principal() {
-  if (!fichier) {
-    console.error("Usage: node tools/manual-import.js <file.json> [--sec]");
+function run() {
+  if (!inputFile) {
+    console.error("Usage: node tools/manual-import.js <file.json> [--dry]");
     console.error("Example: node tools/manual-import.js ingest/sources/recipes-of-the-month.json");
     process.exit(1);
   }
 
-  const filePath = path.isAbsolute(fichier) ? fichier : path.join(root, fichier);
+  const filePath = path.isAbsolute(inputFile) ? inputFile : path.join(root, inputFile);
   if (!fs.existsSync(filePath)) {
-    console.error("Fichier introuvable : " + filePath);
+    console.error("File not found: " + filePath);
     process.exit(1);
   }
 
   let raw;
   try { raw = JSON.parse(fs.readFileSync(filePath, "utf8")); }
   catch (e) {
-    console.error("Ce fichier n'est pas du JSON valide : " + e.message);
+    console.error("This file is not valid JSON: " + e.message);
     console.error("Common trap: TextEdit saves rich text by default.");
     console.error("Format -> Make Plain Text, then save again.");
     process.exit(1);
   }
 
-  const recettes = Array.isArray(raw) ? raw : (raw.recettes || []);
-  if (!recettes.length) {
+  const recipes = Array.isArray(raw) ? raw : (raw.recipes || []);
+  if (!recipes.length) {
     console.error("No recipe in this file.");
     process.exit(1);
   }
@@ -60,29 +59,29 @@ function principal() {
     substitutions: read("data/substitutions.json"),
     base: read("data/base.json")
   };
-  const existantes = corpusExistant();
-  const ids = existantes.map((r) => r.id);
+  const existing = existingCorpus();
+  const ids = existing.map((r) => r.id);
 
-  console.log("\n" + recettes.length + " recipe(s) read from " + path.basename(filePath) + "\n");
+  console.log("\n" + recipes.length + " recipe(s) read from " + path.basename(filePath) + "\n");
 
-  /* --- 1. Validation contre le catalogue --- */
+  /* --- 1. Validation against the catalogue --- */
   console.log("Validation — catalogue, allergens, ages");
   console.log("─".repeat(42));
-  const survivantes = [];
-  const rejetees = [];
-  const aRevoir = [];
+  const survivors = [];
+  const rejected = [];
+  const toReview = [];
 
-  recettes.forEach(function (r) {
+  recipes.forEach(function (r) {
     /* The brief is not known here: validation runs with no avoided allergen
      * and the engine judges the rest. */
-    const v = Validator.validate(r, null, data, ids.concat(survivantes.map((s) => s.id)));
+    const v = Validator.validate(r, null, data, ids.concat(survivors.map((s) => s.id)));
     if (!v.ok) {
-      rejetees.push({ id: r.id || "(no id)", erreurs: v.erreurs });
-      console.log("  x  " + (r.id || "(no id)") + " — " + v.erreurs[0]);
+      rejected.push({ id: r.id || "(no id)", errors: v.errors });
+      console.log("  x  " + (r.id || "(no id)") + " — " + v.errors[0]);
       return;
     }
-    if (v.avertissements.length) aRevoir.push({ id: r.id, avertissements: v.avertissements });
-    survivantes.push(r);
+    if (v.warnings.length) toReview.push({ id: r.id, warnings: v.warnings });
+    survivors.push(r);
     console.log("  ok " + r.id);
   });
 
@@ -90,23 +89,23 @@ function principal() {
   console.log("\nCulinary coherence");
   console.log("─".repeat(42));
   const kept = [];
-  survivantes.forEach(function (r) {
-    const c = Coherence.verifier(r, data);
+  survivors.forEach(function (r) {
+    const c = Coherence.verify(r, data);
     if (!c.ok) {
-      rejetees.push({ id: r.id, erreurs: c.erreurs });
-      console.log("  x  " + r.id + " — " + c.erreurs[0]);
+      rejected.push({ id: r.id, errors: c.errors });
+      console.log("  x  " + r.id + " — " + c.errors[0]);
       return;
     }
-    if (c.avertissements.length) aRevoir.push({ id: r.id, avertissements: c.avertissements });
+    if (c.warnings.length) toReview.push({ id: r.id, warnings: c.warnings });
     kept.push(r);
-    console.log("  ok " + r.id + (c.avertissements.length ? "  (" + c.avertissements.length + " reservation[s])" : ""));
+    console.log("  ok " + r.id + (c.warnings.length ? "  (" + c.warnings.length + " reservation[s])" : ""));
   });
 
-  if (aRevoir.length) {
+  if (toReview.length) {
     console.log("\nReservations — accepted, but worth a look");
     console.log("─".repeat(42));
-    aRevoir.forEach(function (a) {
-      a.avertissements.forEach(function (m) { console.log("  ~ " + a.id + " : " + m); });
+    toReview.forEach(function (a) {
+      a.warnings.forEach(function (m) { console.log("  ~ " + a.id + ": " + m); });
     });
   }
 
@@ -119,36 +118,36 @@ function principal() {
   console.log("\nInto the pool");
   console.log("\u2500".repeat(42));
 
-  if (sec) {
+  if (dry) {
     kept.forEach(function (r) { console.log("  [dry run] " + r.name); });
     console.log("\n" + kept.length + " recipe(s) would join the pool. Nothing written.");
     return;
   }
 
-  let generees = [];
-  try { generees = read("data/generated/generated-recipes.json"); } catch (e) {}
-  const dejaLa = new Set(generees.map((r) => r.id));
+  let generated = [];
+  try { generated = read("data/generated/generated-recipes.json"); } catch (e) {}
+  const taken = new Set(generated.map((r) => r.id));
   kept.forEach(function (r) {
-    if (dejaLa.has(r.id)) return;
-    const copie = JSON.parse(JSON.stringify(r));
-    copie.source = {
+    if (taken.has(r.id)) return;
+    const copy = JSON.parse(JSON.stringify(r));
+    copy.source = {
       source: "assisted generation, manual import",
       on: new Date().toISOString().slice(0, 10),
       license: "original content, written for Bouchees",
       cookedByAHuman: false
     };
-    generees.push(copie);
+    generated.push(copy);
     console.log("  + " + r.name);
   });
   fs.mkdirSync(path.join(root, "data", "generated"), { recursive: true });
-  write("data/generated/generated-recipes.json", generees);
+  write("data/generated/generated-recipes.json", generated);
 
-  const r = Publisher.publier();
+  const r = Publisher.publish();
   const dist = path.join(root, "dist");
   fs.rmSync(path.join(dist, "batches"), { recursive: true, force: true });
   fs.mkdirSync(path.join(dist, "recipes"), { recursive: true });
   fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify(r.manifest, null, 2) + "\n");
-  fs.writeFileSync(path.join(dist, "safety.json"), JSON.stringify(r.securite) + "\n");
+  fs.writeFileSync(path.join(dist, "safety.json"), JSON.stringify(r.safety) + "\n");
   fs.writeFileSync(path.join(dist, "catalogue.json"), JSON.stringify(r.catalogue) + "\n");
   Object.keys(r.bodies).forEach(function (id) {
     fs.writeFileSync(path.join(dist, "recipes", id + ".json"), JSON.stringify(r.bodies[id]) + "\n");
@@ -156,11 +155,11 @@ function principal() {
 
   console.log("\nSummary");
   console.log("\u2500".repeat(42));
-  console.log("  published: " + kept.length + " \u00b7 rejected: " + rejetees.length);
+  console.log("  published: " + kept.length + " \u00b7 rejected: " + rejected.length);
   console.log("  pool: " + r.manifest.counts.Meal + " meals, " + r.manifest.counts.Snack + " snacks");
   console.log("\n  What is NOT checked: taste, rise, real texture.");
   console.log("  A recipe that was never cooked can be bad — never unsafe.\n");
 }
 
-if (require.main === module) principal();
-module.exports = { principal: principal };
+if (require.main === module) run();
+module.exports = { run: run };

@@ -1,0 +1,1892 @@
+════════════════════════════════════════════════════════════════════════
+PROMPT 1 / 8
+════════════════════════════════════════════════════════════════════════
+
+You write recipes for Bouchees, an app for parents of children with food
+allergies. Safety is handled elsewhere, by deterministic tables: your job is
+the cooking writing, not the safety decision. Write in ENGLISH only.
+
+BRIEF
+  2 recipe(s) of category "Meal"
+  Minimum age: 6 months
+  Must be free of: Milk, Eggs
+  Why: pool: 15 meals still missing, youngest ages first
+  Built around: chicken — it is the main ingredient, in the name and in the dish.
+
+NOT AGAIN — these already exist. Do not rewrite them under another name, do
+not vary them; each new recipe is a DIFFERENT dish with a different main
+ingredient and a different technique:
+  (the pool is empty)
+
+ABSOLUTE RULE
+  Use ONLY ingredient ids from the list below. No invented ingredient, no
+  free-text name, no spelling variant. A recipe with an id outside the list
+  is rejected automatically.
+
+INGREDIENTS ALLOWED  (id  —  name to use in the steps  [roles])
+  wheat_flour  —  Wheat flour  [roles: flour, binder]
+  oat_flour  —  Oat flour  [roles: flour]
+  rice_flour  —  Rice flour  [roles: flour, binder]
+  chickpea_flour  —  Chickpea flour  [roles: flour, protein]
+  gf_flour_blend  —  Gluten-free baking blend  [roles: flour]
+  cornstarch  —  Cornstarch  [roles: binder]
+  rolled_oats  —  Rolled oats  [roles: flour]
+  breadcrumbs  —  Breadcrumbs  [roles: binder, flour]
+  gf_breadcrumbs  —  Gluten-free breadcrumbs  [roles: binder]
+  wheat_pasta  —  Wheat pasta  [roles: flour]
+  rice_pasta  —  Rice pasta  [roles: flour]
+  rice  —  Rice  [roles: flour]
+  applesauce  —  Unsweetened applesauce  [roles: binder, sweetener]
+  mashed_banana  —  Mashed banana  [roles: binder, sweetener]
+  ground_flaxseed  —  Ground flaxseed  [roles: binder]
+  chia_seeds  —  Chia seeds  [roles: binder]
+  aquafaba  —  Aquafaba (unsalted chickpea water)  [roles: binder]
+  soy_beverage  —  Fortified soy beverage  [roles: liquid, protein]
+  oat_beverage  —  Fortified oat beverage  [roles: liquid]
+  coconut_milk  —  Coconut milk  [roles: liquid, dairy]
+  coconut_yogurt  —  Coconut yogurt  [roles: dairy]
+  soy_yogurt  —  Soy yogurt  [roles: dairy]
+  dairy_free_margarine  —  Dairy-free margarine  [roles: fat]
+  olive_oil  —  Olive oil  [roles: fat]
+  canola_oil  —  Canola oil  [roles: fat]
+  mashed_avocado  —  Mashed avocado  [roles: fat]
+  nutritional_yeast  —  Nutritional yeast  [roles: dairy]
+  peanut_butter  —  Natural peanut butter  [roles: fat, protein]
+  sunflower_seed_butter  —  Sunflower seed butter  [roles: fat, protein]
+  soy_butter  —  Soy butter  [roles: fat, protein]
+  tahini  —  Tahini (sesame paste)  [roles: fat]
+  almond_butter  —  Almond butter  [roles: fat, protein]
+  chicken  —  Chicken  [roles: protein]
+  ground_turkey  —  Ground turkey  [roles: protein]
+  white_fish  —  White fish (cod, haddock)  [roles: protein]
+  firm_tofu  —  Firm tofu  [roles: protein]
+  lentils  —  Cooked lentils  [roles: protein]
+  chickpeas  —  Cooked chickpeas  [roles: protein]
+  honey  —  Honey  [roles: sweetener]
+  maple_syrup  —  Maple syrup  [roles: sweetener]
+  sugar  —  Sugar  [roles: sweetener]
+  dates  —  Pitted dates  [roles: sweetener]
+  banana  —  Banana  [roles: fruit]
+  apple  —  Apple  [roles: fruit]
+  mango  —  Mango  [roles: fruit]
+  blueberries  —  Blueberries  [roles: fruit]
+  raisins  —  Raisins  [roles: fruit]
+  lemon_juice  —  Lemon juice  [roles: seasoning]
+  sweet_potato  —  Sweet potato  [roles: vegetable]
+  butternut_squash  —  Butternut squash  [roles: vegetable]
+  carrot  —  Carrot (cooked)  [roles: vegetable]
+  raw_carrot  —  Raw carrot  [roles: vegetable]
+  cucumber  —  Cucumber  [roles: vegetable]
+  zucchini  —  Zucchini  [roles: vegetable]
+  spinach  —  Spinach  [roles: vegetable]
+  onion  —  Onion  [roles: vegetable]
+  garlic  —  Garlic  [roles: seasoning]
+  crushed_tomatoes  —  Crushed tomatoes  [roles: vegetable]
+  dijon_mustard  —  Dijon mustard  [roles: seasoning]
+  salt  —  Salt  [roles: seasoning]
+  cinnamon  —  Cinnamon  [roles: seasoning]
+  vanilla  —  Vanilla extract  [roles: seasoning]
+  baking_powder  —  Baking powder  [roles: leavening]
+  baking_soda  —  Baking soda  [roles: leavening]
+  unsalted_broth  —  Unsalted chicken broth  [roles: liquid]
+  water  —  Water  [roles: liquid]
+  walnuts  —  Walnuts  [roles: topping]
+  shrimp  —  Shrimp  [roles: protein]
+  salmon  —  Salmon  [roles: protein]
+  fish_sauce  —  Fish sauce  [roles: seasoning]
+  soy_sauce  —  Soy sauce  [roles: seasoning]
+  tamari  —  Tamari sauce  [roles: seasoning]
+  coconut_aminos  —  Coconut aminos  [roles: seasoning]
+  dried_apricots  —  Dried apricots  [roles: fruit]
+  couscous  —  Couscous  [roles: flour]
+  quinoa  —  Quinoa  [roles: flour]
+  flour_tortillas  —  Flour tortillas  [roles: flour]
+  corn_tortillas  —  Corn tortillas  [roles: flour]
+  green_peas  —  Green peas  [roles: vegetable]
+  bell_pepper  —  Bell pepper  [roles: vegetable]
+  broccoli  —  Broccoli  [roles: vegetable]
+  basil  —  Basil  [roles: seasoning]
+  ginger  —  Ginger  [roles: seasoning]
+  tofu  —  Firm tofu  [roles: protein]
+  silken_tofu  —  Silken tofu  [roles: protein, binder]
+  canned_tuna  —  Canned light tuna  [roles: protein]
+  white_beans  —  Cooked white beans  [roles: protein]
+  black_beans  —  Cooked black beans  [roles: protein]
+  kidney_beans  —  Cooked kidney beans  [roles: protein]
+  edamame  —  Shelled edamame  [roles: protein]
+  ground_beef  —  Lean ground beef  [roles: protein]
+  ground_pork  —  Lean ground pork  [roles: protein]
+  turkey_breast  —  Turkey breast  [roles: protein]
+  hemp_hearts  —  Hemp hearts  [roles: topping, protein]
+  cauliflower  —  Cauliflower  [roles: vegetable]
+  green_beans  —  Green beans  [roles: vegetable]
+  corn  —  Corn kernels  [roles: vegetable]
+  tomato  —  Tomato  [roles: vegetable]
+  avocado  —  Avocado  [roles: fruit, fat]
+  mushroom  —  Mushrooms  [roles: vegetable]
+  kale  —  Kale  [roles: vegetable]
+  leek  —  Leek  [roles: vegetable]
+  celery  —  Celery  [roles: vegetable]
+  cabbage  —  Cabbage  [roles: vegetable]
+  beet  —  Beet  [roles: vegetable]
+  parsnip  —  Parsnip  [roles: vegetable]
+  turnip  —  Turnip  [roles: vegetable]
+  eggplant  —  Eggplant  [roles: vegetable]
+  red_pepper  —  Red bell pepper  [roles: vegetable]
+  pear  —  Pear  [roles: fruit]
+  peach  —  Peach  [roles: fruit]
+  strawberries  —  Strawberries  [roles: fruit]
+  raspberries  —  Raspberries  [roles: fruit]
+  orange  —  Orange  [roles: fruit]
+  kiwi  —  Kiwi  [roles: fruit]
+  plum  —  Plum  [roles: fruit]
+  melon  —  Melon  [roles: fruit]
+  cherries  —  Cherries  [roles: fruit]
+  pineapple  —  Pineapple  [roles: fruit]
+  apricot  —  Apricot  [roles: fruit]
+  brown_rice  —  Brown rice  [roles: flour]
+  potato  —  Potato  [roles: vegetable]
+  polenta  —  Cornmeal (polenta)  [roles: flour]
+  buckwheat  —  Buckwheat groats  [roles: flour]
+  barley  —  Pearl barley  [roles: flour]
+  tortilla  —  Wheat tortilla  [roles: flour]
+  bread  —  Whole wheat bread  [roles: flour]
+  pita  —  Pita bread  [roles: flour]
+  coconut_oil  —  Coconut oil  [roles: fat]
+  tomato_paste  —  Tomato paste  [roles: seasoning]
+  vegetable_broth  —  Unsalted vegetable broth  [roles: liquid]
+  oregano  —  Dried oregano  [roles: seasoning]
+  cumin  —  Ground cumin  [roles: seasoning]
+  paprika  —  Sweet paprika  [roles: seasoning]
+  turmeric  —  Turmeric  [roles: seasoning]
+  ginger_ground  —  Ground ginger  [roles: seasoning]
+  nutmeg  —  Nutmeg  [roles: seasoning]
+  dill  —  Fresh dill  [roles: seasoning]
+  basil_dried  —  Dried basil  [roles: seasoning]
+  lemon  —  Lemon  [roles: fruit, seasoning]
+  lime  —  Lime  [roles: fruit, seasoning]
+  white_vinegar  —  White vinegar  [roles: seasoning]
+  sesame_seeds  —  Sesame seeds  [roles: topping]
+  pumpkin_seeds  —  Pumpkin seeds  [roles: topping]
+  flax_ground  —  Ground flaxseed  [roles: binder, topping]
+  green_onion  —  Green onion  [roles: vegetable, seasoning]
+
+TO AVOID AT THIS AGE (usable later, not here)
+  honey (Honey) — Infant botulism risk before 12 months
+  walnuts (Walnuts) — Whole or chopped nuts: choking risk before 4 years
+  raisins (Raisins) — Dried fruit: sticky and firm before 12 months
+  blueberries (Blueberries) — Small round berries: choking risk before 12 months
+  raw_carrot (Raw carrot) — Hard raw vegetable: choking risk
+  raw_carrot (Raw carrot) — Hard raw sticks are not advised before 4 years
+  salt (Salt) — Sodium must be strictly limited before 12 months
+  sugar (Sugar) — Added sugar should be limited before 2 years
+  peanut_butter (Natural peanut butter) — Sticky texture: never serve by the spoonful or in quantity
+  shrimp (Shrimp) — Rubbery texture: choking risk before 12 months
+  dried_apricots (Dried apricots) — Dried fruit: sticky and firm before 12 months
+  cherries (Cherries) — Whole cherries are a choking hazard; pit and quarter before 4 years
+  corn (Corn kernels) — Whole kernels are hard to manage before 12 months; mash or blend
+  green_beans (Green beans) — Serve soft-cooked and cut lengthwise before 9 months
+  pumpkin_seeds (Pumpkin seeds) — Whole seeds are a choking hazard before 4 years; grind them
+  sesame_seeds (Sesame seeds) — Whole seeds are a choking hazard before 4 years; use tahini or grind them
+
+THE STEP STANDARD (docs/RECIPE-STANDARD.md) — a recipe is rejected otherwise
+  1. Every ingredient is named in a step, using EXACTLY the name from the
+     list above (write "sweet potato", not "potato" or "yam"), with its
+     preparation: peeled and grated, minced, drained.
+  2. Preparation before cooking: oven on, sheet lined, vegetables cut.
+  3. Equipment and sizes: a 23 x 13 cm loaf pan, a large bowl, a 12-cup tin.
+  4. Temperatures in both units: 200 °C (400 °F).
+  5. Every step that cooks has a duration, and a doneness cue when one
+     helps: "18 to 20 minutes, until browned on top and no pink remains".
+  6. One action per step. Six to ten steps. Aim for 20 words a step, never
+     more than 26.
+     Imperative, present tense.
+  7. Yield in family portions ("20 meatballs · 4 family portions"), and a
+     keeping note in the last step. Never "mix all the ingredients".
+
+CATEGORY
+  Meal: the evening dish, the one that gets cooked.
+  Snack: the snack in the broad sense — bite, muffin, oatmeal, prepared
+  fruit, simple dessert, anything eaten at 10 or at 3. No breakfast: what
+  looks like a breakfast is a snack.
+
+OUTPUT FORMAT
+  A JSON array, nothing else — no text before or after, no code fences.
+  Each object:
+  {
+    "id": "lowercase-ascii-words-with-hyphens",
+    "name": "English name, appetising, no superlative",
+    "category": "Meal",
+    "servings": "4 family portions",
+    "minAgeMonths": 6,
+    "timeMinutes": 30,
+    "ingredients": [
+      { "id": "catalogue_id", "qty": 250, "unit": "ml", "role": "flour" }
+    ],
+    "steps": ["Imperative sentence.", "..."]
+  }
+
+WRITING
+  - The role field is required whenever an ingredient plays a structural part
+    (binder, fat, flour, liquid, dairy, protein): it drives substitutions.
+  - Metric units: ml, g, or a natural unit (unit, clove, slice).
+  - No added salt before 12 months, no added sugar before 24 months.
+  - A recipe a busy parent can make on a Tuesday night.
+
+REMINDER
+  Your output goes through an automatic validator, then to a person who
+  cooks the recipe for real before publication. Write to be cooked, not to
+  impress.
+
+
+════════════════════════════════════════════════════════════════════════
+PROMPT 2 / 8
+════════════════════════════════════════════════════════════════════════
+
+You write recipes for Bouchees, an app for parents of children with food
+allergies. Safety is handled elsewhere, by deterministic tables: your job is
+the cooking writing, not the safety decision. Write in ENGLISH only.
+
+BRIEF
+  2 recipe(s) of category "Meal"
+  Minimum age: 6 months
+  Must be free of: Milk, Eggs, Wheat and triticale
+  Why: pool: 13 meals still missing, youngest ages first
+  Built around: white beans — it is the main ingredient, in the name and in the dish.
+
+NOT AGAIN — these already exist. Do not rewrite them under another name, do
+not vary them; each new recipe is a DIFFERENT dish with a different main
+ingredient and a different technique:
+  (the pool is empty)
+
+ABSOLUTE RULE
+  Use ONLY ingredient ids from the list below. No invented ingredient, no
+  free-text name, no spelling variant. A recipe with an id outside the list
+  is rejected automatically.
+
+INGREDIENTS ALLOWED  (id  —  name to use in the steps  [roles])
+  oat_flour  —  Oat flour  [roles: flour]
+  rice_flour  —  Rice flour  [roles: flour, binder]
+  chickpea_flour  —  Chickpea flour  [roles: flour, protein]
+  gf_flour_blend  —  Gluten-free baking blend  [roles: flour]
+  cornstarch  —  Cornstarch  [roles: binder]
+  rolled_oats  —  Rolled oats  [roles: flour]
+  gf_breadcrumbs  —  Gluten-free breadcrumbs  [roles: binder]
+  rice_pasta  —  Rice pasta  [roles: flour]
+  rice  —  Rice  [roles: flour]
+  applesauce  —  Unsweetened applesauce  [roles: binder, sweetener]
+  mashed_banana  —  Mashed banana  [roles: binder, sweetener]
+  ground_flaxseed  —  Ground flaxseed  [roles: binder]
+  chia_seeds  —  Chia seeds  [roles: binder]
+  aquafaba  —  Aquafaba (unsalted chickpea water)  [roles: binder]
+  soy_beverage  —  Fortified soy beverage  [roles: liquid, protein]
+  oat_beverage  —  Fortified oat beverage  [roles: liquid]
+  coconut_milk  —  Coconut milk  [roles: liquid, dairy]
+  coconut_yogurt  —  Coconut yogurt  [roles: dairy]
+  soy_yogurt  —  Soy yogurt  [roles: dairy]
+  dairy_free_margarine  —  Dairy-free margarine  [roles: fat]
+  olive_oil  —  Olive oil  [roles: fat]
+  canola_oil  —  Canola oil  [roles: fat]
+  mashed_avocado  —  Mashed avocado  [roles: fat]
+  nutritional_yeast  —  Nutritional yeast  [roles: dairy]
+  peanut_butter  —  Natural peanut butter  [roles: fat, protein]
+  sunflower_seed_butter  —  Sunflower seed butter  [roles: fat, protein]
+  soy_butter  —  Soy butter  [roles: fat, protein]
+  tahini  —  Tahini (sesame paste)  [roles: fat]
+  almond_butter  —  Almond butter  [roles: fat, protein]
+  chicken  —  Chicken  [roles: protein]
+  ground_turkey  —  Ground turkey  [roles: protein]
+  white_fish  —  White fish (cod, haddock)  [roles: protein]
+  firm_tofu  —  Firm tofu  [roles: protein]
+  lentils  —  Cooked lentils  [roles: protein]
+  chickpeas  —  Cooked chickpeas  [roles: protein]
+  honey  —  Honey  [roles: sweetener]
+  maple_syrup  —  Maple syrup  [roles: sweetener]
+  sugar  —  Sugar  [roles: sweetener]
+  dates  —  Pitted dates  [roles: sweetener]
+  banana  —  Banana  [roles: fruit]
+  apple  —  Apple  [roles: fruit]
+  mango  —  Mango  [roles: fruit]
+  blueberries  —  Blueberries  [roles: fruit]
+  raisins  —  Raisins  [roles: fruit]
+  lemon_juice  —  Lemon juice  [roles: seasoning]
+  sweet_potato  —  Sweet potato  [roles: vegetable]
+  butternut_squash  —  Butternut squash  [roles: vegetable]
+  carrot  —  Carrot (cooked)  [roles: vegetable]
+  raw_carrot  —  Raw carrot  [roles: vegetable]
+  cucumber  —  Cucumber  [roles: vegetable]
+  zucchini  —  Zucchini  [roles: vegetable]
+  spinach  —  Spinach  [roles: vegetable]
+  onion  —  Onion  [roles: vegetable]
+  garlic  —  Garlic  [roles: seasoning]
+  crushed_tomatoes  —  Crushed tomatoes  [roles: vegetable]
+  dijon_mustard  —  Dijon mustard  [roles: seasoning]
+  salt  —  Salt  [roles: seasoning]
+  cinnamon  —  Cinnamon  [roles: seasoning]
+  vanilla  —  Vanilla extract  [roles: seasoning]
+  baking_powder  —  Baking powder  [roles: leavening]
+  baking_soda  —  Baking soda  [roles: leavening]
+  unsalted_broth  —  Unsalted chicken broth  [roles: liquid]
+  water  —  Water  [roles: liquid]
+  walnuts  —  Walnuts  [roles: topping]
+  shrimp  —  Shrimp  [roles: protein]
+  salmon  —  Salmon  [roles: protein]
+  fish_sauce  —  Fish sauce  [roles: seasoning]
+  tamari  —  Tamari sauce  [roles: seasoning]
+  coconut_aminos  —  Coconut aminos  [roles: seasoning]
+  dried_apricots  —  Dried apricots  [roles: fruit]
+  quinoa  —  Quinoa  [roles: flour]
+  corn_tortillas  —  Corn tortillas  [roles: flour]
+  green_peas  —  Green peas  [roles: vegetable]
+  bell_pepper  —  Bell pepper  [roles: vegetable]
+  broccoli  —  Broccoli  [roles: vegetable]
+  basil  —  Basil  [roles: seasoning]
+  ginger  —  Ginger  [roles: seasoning]
+  tofu  —  Firm tofu  [roles: protein]
+  silken_tofu  —  Silken tofu  [roles: protein, binder]
+  canned_tuna  —  Canned light tuna  [roles: protein]
+  white_beans  —  Cooked white beans  [roles: protein]
+  black_beans  —  Cooked black beans  [roles: protein]
+  kidney_beans  —  Cooked kidney beans  [roles: protein]
+  edamame  —  Shelled edamame  [roles: protein]
+  ground_beef  —  Lean ground beef  [roles: protein]
+  ground_pork  —  Lean ground pork  [roles: protein]
+  turkey_breast  —  Turkey breast  [roles: protein]
+  hemp_hearts  —  Hemp hearts  [roles: topping, protein]
+  cauliflower  —  Cauliflower  [roles: vegetable]
+  green_beans  —  Green beans  [roles: vegetable]
+  corn  —  Corn kernels  [roles: vegetable]
+  tomato  —  Tomato  [roles: vegetable]
+  avocado  —  Avocado  [roles: fruit, fat]
+  mushroom  —  Mushrooms  [roles: vegetable]
+  kale  —  Kale  [roles: vegetable]
+  leek  —  Leek  [roles: vegetable]
+  celery  —  Celery  [roles: vegetable]
+  cabbage  —  Cabbage  [roles: vegetable]
+  beet  —  Beet  [roles: vegetable]
+  parsnip  —  Parsnip  [roles: vegetable]
+  turnip  —  Turnip  [roles: vegetable]
+  eggplant  —  Eggplant  [roles: vegetable]
+  red_pepper  —  Red bell pepper  [roles: vegetable]
+  pear  —  Pear  [roles: fruit]
+  peach  —  Peach  [roles: fruit]
+  strawberries  —  Strawberries  [roles: fruit]
+  raspberries  —  Raspberries  [roles: fruit]
+  orange  —  Orange  [roles: fruit]
+  kiwi  —  Kiwi  [roles: fruit]
+  plum  —  Plum  [roles: fruit]
+  melon  —  Melon  [roles: fruit]
+  cherries  —  Cherries  [roles: fruit]
+  pineapple  —  Pineapple  [roles: fruit]
+  apricot  —  Apricot  [roles: fruit]
+  brown_rice  —  Brown rice  [roles: flour]
+  potato  —  Potato  [roles: vegetable]
+  polenta  —  Cornmeal (polenta)  [roles: flour]
+  buckwheat  —  Buckwheat groats  [roles: flour]
+  coconut_oil  —  Coconut oil  [roles: fat]
+  tomato_paste  —  Tomato paste  [roles: seasoning]
+  vegetable_broth  —  Unsalted vegetable broth  [roles: liquid]
+  oregano  —  Dried oregano  [roles: seasoning]
+  cumin  —  Ground cumin  [roles: seasoning]
+  paprika  —  Sweet paprika  [roles: seasoning]
+  turmeric  —  Turmeric  [roles: seasoning]
+  ginger_ground  —  Ground ginger  [roles: seasoning]
+  nutmeg  —  Nutmeg  [roles: seasoning]
+  dill  —  Fresh dill  [roles: seasoning]
+  basil_dried  —  Dried basil  [roles: seasoning]
+  lemon  —  Lemon  [roles: fruit, seasoning]
+  lime  —  Lime  [roles: fruit, seasoning]
+  white_vinegar  —  White vinegar  [roles: seasoning]
+  sesame_seeds  —  Sesame seeds  [roles: topping]
+  pumpkin_seeds  —  Pumpkin seeds  [roles: topping]
+  flax_ground  —  Ground flaxseed  [roles: binder, topping]
+  green_onion  —  Green onion  [roles: vegetable, seasoning]
+
+TO AVOID AT THIS AGE (usable later, not here)
+  honey (Honey) — Infant botulism risk before 12 months
+  walnuts (Walnuts) — Whole or chopped nuts: choking risk before 4 years
+  raisins (Raisins) — Dried fruit: sticky and firm before 12 months
+  blueberries (Blueberries) — Small round berries: choking risk before 12 months
+  raw_carrot (Raw carrot) — Hard raw vegetable: choking risk
+  raw_carrot (Raw carrot) — Hard raw sticks are not advised before 4 years
+  salt (Salt) — Sodium must be strictly limited before 12 months
+  sugar (Sugar) — Added sugar should be limited before 2 years
+  peanut_butter (Natural peanut butter) — Sticky texture: never serve by the spoonful or in quantity
+  shrimp (Shrimp) — Rubbery texture: choking risk before 12 months
+  dried_apricots (Dried apricots) — Dried fruit: sticky and firm before 12 months
+  cherries (Cherries) — Whole cherries are a choking hazard; pit and quarter before 4 years
+  corn (Corn kernels) — Whole kernels are hard to manage before 12 months; mash or blend
+  green_beans (Green beans) — Serve soft-cooked and cut lengthwise before 9 months
+  pumpkin_seeds (Pumpkin seeds) — Whole seeds are a choking hazard before 4 years; grind them
+  sesame_seeds (Sesame seeds) — Whole seeds are a choking hazard before 4 years; use tahini or grind them
+
+THE STEP STANDARD (docs/RECIPE-STANDARD.md) — a recipe is rejected otherwise
+  1. Every ingredient is named in a step, using EXACTLY the name from the
+     list above (write "sweet potato", not "potato" or "yam"), with its
+     preparation: peeled and grated, minced, drained.
+  2. Preparation before cooking: oven on, sheet lined, vegetables cut.
+  3. Equipment and sizes: a 23 x 13 cm loaf pan, a large bowl, a 12-cup tin.
+  4. Temperatures in both units: 200 °C (400 °F).
+  5. Every step that cooks has a duration, and a doneness cue when one
+     helps: "18 to 20 minutes, until browned on top and no pink remains".
+  6. One action per step. Six to ten steps. Aim for 20 words a step, never
+     more than 26.
+     Imperative, present tense.
+  7. Yield in family portions ("20 meatballs · 4 family portions"), and a
+     keeping note in the last step. Never "mix all the ingredients".
+
+CATEGORY
+  Meal: the evening dish, the one that gets cooked.
+  Snack: the snack in the broad sense — bite, muffin, oatmeal, prepared
+  fruit, simple dessert, anything eaten at 10 or at 3. No breakfast: what
+  looks like a breakfast is a snack.
+
+OUTPUT FORMAT
+  A JSON array, nothing else — no text before or after, no code fences.
+  Each object:
+  {
+    "id": "lowercase-ascii-words-with-hyphens",
+    "name": "English name, appetising, no superlative",
+    "category": "Meal",
+    "servings": "4 family portions",
+    "minAgeMonths": 6,
+    "timeMinutes": 30,
+    "ingredients": [
+      { "id": "catalogue_id", "qty": 250, "unit": "ml", "role": "flour" }
+    ],
+    "steps": ["Imperative sentence.", "..."]
+  }
+
+WRITING
+  - The role field is required whenever an ingredient plays a structural part
+    (binder, fat, flour, liquid, dairy, protein): it drives substitutions.
+  - Metric units: ml, g, or a natural unit (unit, clove, slice).
+  - No added salt before 12 months, no added sugar before 24 months.
+  - A recipe a busy parent can make on a Tuesday night.
+
+REMINDER
+  Your output goes through an automatic validator, then to a person who
+  cooks the recipe for real before publication. Write to be cooked, not to
+  impress.
+
+
+════════════════════════════════════════════════════════════════════════
+PROMPT 3 / 8
+════════════════════════════════════════════════════════════════════════
+
+You write recipes for Bouchees, an app for parents of children with food
+allergies. Safety is handled elsewhere, by deterministic tables: your job is
+the cooking writing, not the safety decision. Write in ENGLISH only.
+
+BRIEF
+  2 recipe(s) of category "Meal"
+  Minimum age: 9 months
+  Must be free of: Peanuts, Tree nuts
+  Why: pool: 11 meals still missing, youngest ages first
+  Built around: tofu — it is the main ingredient, in the name and in the dish.
+
+NOT AGAIN — these already exist. Do not rewrite them under another name, do
+not vary them; each new recipe is a DIFFERENT dish with a different main
+ingredient and a different technique:
+  (the pool is empty)
+
+ABSOLUTE RULE
+  Use ONLY ingredient ids from the list below. No invented ingredient, no
+  free-text name, no spelling variant. A recipe with an id outside the list
+  is rejected automatically.
+
+INGREDIENTS ALLOWED  (id  —  name to use in the steps  [roles])
+  wheat_flour  —  Wheat flour  [roles: flour, binder]
+  oat_flour  —  Oat flour  [roles: flour]
+  rice_flour  —  Rice flour  [roles: flour, binder]
+  chickpea_flour  —  Chickpea flour  [roles: flour, protein]
+  gf_flour_blend  —  Gluten-free baking blend  [roles: flour]
+  cornstarch  —  Cornstarch  [roles: binder]
+  rolled_oats  —  Rolled oats  [roles: flour]
+  breadcrumbs  —  Breadcrumbs  [roles: binder, flour]
+  gf_breadcrumbs  —  Gluten-free breadcrumbs  [roles: binder]
+  wheat_pasta  —  Wheat pasta  [roles: flour]
+  rice_pasta  —  Rice pasta  [roles: flour]
+  rice  —  Rice  [roles: flour]
+  egg  —  Egg  [roles: binder, protein]
+  applesauce  —  Unsweetened applesauce  [roles: binder, sweetener]
+  mashed_banana  —  Mashed banana  [roles: binder, sweetener]
+  ground_flaxseed  —  Ground flaxseed  [roles: binder]
+  chia_seeds  —  Chia seeds  [roles: binder]
+  aquafaba  —  Aquafaba (unsalted chickpea water)  [roles: binder]
+  cow_milk  —  Cow's milk  [roles: liquid, dairy]
+  butter  —  Butter  [roles: fat]
+  heavy_cream  —  Heavy cream (35%)  [roles: dairy]
+  cheddar  —  Cheddar  [roles: dairy, protein]
+  parmesan  —  Parmesan  [roles: dairy]
+  plain_yogurt  —  Plain yogurt  [roles: dairy]
+  greek_yogurt  —  Plain Greek yogurt  [roles: dairy]
+  soy_beverage  —  Fortified soy beverage  [roles: liquid, protein]
+  oat_beverage  —  Fortified oat beverage  [roles: liquid]
+  coconut_milk  —  Coconut milk  [roles: liquid, dairy]
+  coconut_yogurt  —  Coconut yogurt  [roles: dairy]
+  soy_yogurt  —  Soy yogurt  [roles: dairy]
+  dairy_free_margarine  —  Dairy-free margarine  [roles: fat]
+  olive_oil  —  Olive oil  [roles: fat]
+  canola_oil  —  Canola oil  [roles: fat]
+  mashed_avocado  —  Mashed avocado  [roles: fat]
+  nutritional_yeast  —  Nutritional yeast  [roles: dairy]
+  sunflower_seed_butter  —  Sunflower seed butter  [roles: fat, protein]
+  soy_butter  —  Soy butter  [roles: fat, protein]
+  tahini  —  Tahini (sesame paste)  [roles: fat]
+  chicken  —  Chicken  [roles: protein]
+  ground_turkey  —  Ground turkey  [roles: protein]
+  white_fish  —  White fish (cod, haddock)  [roles: protein]
+  firm_tofu  —  Firm tofu  [roles: protein]
+  lentils  —  Cooked lentils  [roles: protein]
+  chickpeas  —  Cooked chickpeas  [roles: protein]
+  honey  —  Honey  [roles: sweetener]
+  maple_syrup  —  Maple syrup  [roles: sweetener]
+  sugar  —  Sugar  [roles: sweetener]
+  dates  —  Pitted dates  [roles: sweetener]
+  banana  —  Banana  [roles: fruit]
+  apple  —  Apple  [roles: fruit]
+  mango  —  Mango  [roles: fruit]
+  blueberries  —  Blueberries  [roles: fruit]
+  raisins  —  Raisins  [roles: fruit]
+  lemon_juice  —  Lemon juice  [roles: seasoning]
+  sweet_potato  —  Sweet potato  [roles: vegetable]
+  butternut_squash  —  Butternut squash  [roles: vegetable]
+  carrot  —  Carrot (cooked)  [roles: vegetable]
+  raw_carrot  —  Raw carrot  [roles: vegetable]
+  cucumber  —  Cucumber  [roles: vegetable]
+  zucchini  —  Zucchini  [roles: vegetable]
+  spinach  —  Spinach  [roles: vegetable]
+  onion  —  Onion  [roles: vegetable]
+  garlic  —  Garlic  [roles: seasoning]
+  crushed_tomatoes  —  Crushed tomatoes  [roles: vegetable]
+  dijon_mustard  —  Dijon mustard  [roles: seasoning]
+  salt  —  Salt  [roles: seasoning]
+  cinnamon  —  Cinnamon  [roles: seasoning]
+  vanilla  —  Vanilla extract  [roles: seasoning]
+  baking_powder  —  Baking powder  [roles: leavening]
+  baking_soda  —  Baking soda  [roles: leavening]
+  unsalted_broth  —  Unsalted chicken broth  [roles: liquid]
+  water  —  Water  [roles: liquid]
+  shrimp  —  Shrimp  [roles: protein]
+  salmon  —  Salmon  [roles: protein]
+  fish_sauce  —  Fish sauce  [roles: seasoning]
+  soy_sauce  —  Soy sauce  [roles: seasoning]
+  tamari  —  Tamari sauce  [roles: seasoning]
+  coconut_aminos  —  Coconut aminos  [roles: seasoning]
+  dried_apricots  —  Dried apricots  [roles: fruit]
+  couscous  —  Couscous  [roles: flour]
+  quinoa  —  Quinoa  [roles: flour]
+  flour_tortillas  —  Flour tortillas  [roles: flour]
+  corn_tortillas  —  Corn tortillas  [roles: flour]
+  mozzarella  —  Mozzarella  [roles: dairy, protein]
+  green_peas  —  Green peas  [roles: vegetable]
+  bell_pepper  —  Bell pepper  [roles: vegetable]
+  broccoli  —  Broccoli  [roles: vegetable]
+  basil  —  Basil  [roles: seasoning]
+  ginger  —  Ginger  [roles: seasoning]
+  tofu  —  Firm tofu  [roles: protein]
+  silken_tofu  —  Silken tofu  [roles: protein, binder]
+  ricotta  —  Ricotta  [roles: dairy, protein]
+  cottage_cheese  —  Cottage cheese  [roles: dairy, protein]
+  canned_tuna  —  Canned light tuna  [roles: protein]
+  white_beans  —  Cooked white beans  [roles: protein]
+  black_beans  —  Cooked black beans  [roles: protein]
+  kidney_beans  —  Cooked kidney beans  [roles: protein]
+  edamame  —  Shelled edamame  [roles: protein]
+  ground_beef  —  Lean ground beef  [roles: protein]
+  ground_pork  —  Lean ground pork  [roles: protein]
+  turkey_breast  —  Turkey breast  [roles: protein]
+  hemp_hearts  —  Hemp hearts  [roles: topping, protein]
+  cauliflower  —  Cauliflower  [roles: vegetable]
+  green_beans  —  Green beans  [roles: vegetable]
+  corn  —  Corn kernels  [roles: vegetable]
+  tomato  —  Tomato  [roles: vegetable]
+  avocado  —  Avocado  [roles: fruit, fat]
+  mushroom  —  Mushrooms  [roles: vegetable]
+  kale  —  Kale  [roles: vegetable]
+  leek  —  Leek  [roles: vegetable]
+  celery  —  Celery  [roles: vegetable]
+  cabbage  —  Cabbage  [roles: vegetable]
+  beet  —  Beet  [roles: vegetable]
+  parsnip  —  Parsnip  [roles: vegetable]
+  turnip  —  Turnip  [roles: vegetable]
+  eggplant  —  Eggplant  [roles: vegetable]
+  red_pepper  —  Red bell pepper  [roles: vegetable]
+  pear  —  Pear  [roles: fruit]
+  peach  —  Peach  [roles: fruit]
+  strawberries  —  Strawberries  [roles: fruit]
+  raspberries  —  Raspberries  [roles: fruit]
+  orange  —  Orange  [roles: fruit]
+  kiwi  —  Kiwi  [roles: fruit]
+  plum  —  Plum  [roles: fruit]
+  melon  —  Melon  [roles: fruit]
+  cherries  —  Cherries  [roles: fruit]
+  pineapple  —  Pineapple  [roles: fruit]
+  apricot  —  Apricot  [roles: fruit]
+  brown_rice  —  Brown rice  [roles: flour]
+  potato  —  Potato  [roles: vegetable]
+  polenta  —  Cornmeal (polenta)  [roles: flour]
+  buckwheat  —  Buckwheat groats  [roles: flour]
+  barley  —  Pearl barley  [roles: flour]
+  tortilla  —  Wheat tortilla  [roles: flour]
+  bread  —  Whole wheat bread  [roles: flour]
+  pita  —  Pita bread  [roles: flour]
+  coconut_oil  —  Coconut oil  [roles: fat]
+  tomato_paste  —  Tomato paste  [roles: seasoning]
+  vegetable_broth  —  Unsalted vegetable broth  [roles: liquid]
+  oregano  —  Dried oregano  [roles: seasoning]
+  cumin  —  Ground cumin  [roles: seasoning]
+  paprika  —  Sweet paprika  [roles: seasoning]
+  turmeric  —  Turmeric  [roles: seasoning]
+  ginger_ground  —  Ground ginger  [roles: seasoning]
+  nutmeg  —  Nutmeg  [roles: seasoning]
+  dill  —  Fresh dill  [roles: seasoning]
+  basil_dried  —  Dried basil  [roles: seasoning]
+  lemon  —  Lemon  [roles: fruit, seasoning]
+  lime  —  Lime  [roles: fruit, seasoning]
+  white_vinegar  —  White vinegar  [roles: seasoning]
+  sesame_seeds  —  Sesame seeds  [roles: topping]
+  pumpkin_seeds  —  Pumpkin seeds  [roles: topping]
+  flax_ground  —  Ground flaxseed  [roles: binder, topping]
+  green_onion  —  Green onion  [roles: vegetable, seasoning]
+
+TO AVOID AT THIS AGE (usable later, not here)
+  honey (Honey) — Infant botulism risk before 12 months
+  walnuts (Walnuts) — Whole or chopped nuts: choking risk before 4 years
+  raisins (Raisins) — Dried fruit: sticky and firm before 12 months
+  blueberries (Blueberries) — Small round berries: choking risk before 12 months
+  raw_carrot (Raw carrot) — Hard raw vegetable: choking risk
+  raw_carrot (Raw carrot) — Hard raw sticks are not advised before 4 years
+  salt (Salt) — Sodium must be strictly limited before 12 months
+  sugar (Sugar) — Added sugar should be limited before 2 years
+  peanut_butter (Natural peanut butter) — Sticky texture: never serve by the spoonful or in quantity
+  shrimp (Shrimp) — Rubbery texture: choking risk before 12 months
+  dried_apricots (Dried apricots) — Dried fruit: sticky and firm before 12 months
+  cherries (Cherries) — Whole cherries are a choking hazard; pit and quarter before 4 years
+  corn (Corn kernels) — Whole kernels are hard to manage before 12 months; mash or blend
+  pumpkin_seeds (Pumpkin seeds) — Whole seeds are a choking hazard before 4 years; grind them
+  sesame_seeds (Sesame seeds) — Whole seeds are a choking hazard before 4 years; use tahini or grind them
+
+THE STEP STANDARD (docs/RECIPE-STANDARD.md) — a recipe is rejected otherwise
+  1. Every ingredient is named in a step, using EXACTLY the name from the
+     list above (write "sweet potato", not "potato" or "yam"), with its
+     preparation: peeled and grated, minced, drained.
+  2. Preparation before cooking: oven on, sheet lined, vegetables cut.
+  3. Equipment and sizes: a 23 x 13 cm loaf pan, a large bowl, a 12-cup tin.
+  4. Temperatures in both units: 200 °C (400 °F).
+  5. Every step that cooks has a duration, and a doneness cue when one
+     helps: "18 to 20 minutes, until browned on top and no pink remains".
+  6. One action per step. Six to ten steps. Aim for 20 words a step, never
+     more than 26.
+     Imperative, present tense.
+  7. Yield in family portions ("20 meatballs · 4 family portions"), and a
+     keeping note in the last step. Never "mix all the ingredients".
+
+CATEGORY
+  Meal: the evening dish, the one that gets cooked.
+  Snack: the snack in the broad sense — bite, muffin, oatmeal, prepared
+  fruit, simple dessert, anything eaten at 10 or at 3. No breakfast: what
+  looks like a breakfast is a snack.
+
+OUTPUT FORMAT
+  A JSON array, nothing else — no text before or after, no code fences.
+  Each object:
+  {
+    "id": "lowercase-ascii-words-with-hyphens",
+    "name": "English name, appetising, no superlative",
+    "category": "Meal",
+    "servings": "4 family portions",
+    "minAgeMonths": 9,
+    "timeMinutes": 30,
+    "ingredients": [
+      { "id": "catalogue_id", "qty": 250, "unit": "ml", "role": "flour" }
+    ],
+    "steps": ["Imperative sentence.", "..."]
+  }
+
+WRITING
+  - The role field is required whenever an ingredient plays a structural part
+    (binder, fat, flour, liquid, dairy, protein): it drives substitutions.
+  - Metric units: ml, g, or a natural unit (unit, clove, slice).
+  - No added salt before 12 months, no added sugar before 24 months.
+  - A recipe a busy parent can make on a Tuesday night.
+
+REMINDER
+  Your output goes through an automatic validator, then to a person who
+  cooks the recipe for real before publication. Write to be cooked, not to
+  impress.
+
+
+════════════════════════════════════════════════════════════════════════
+PROMPT 4 / 8
+════════════════════════════════════════════════════════════════════════
+
+You write recipes for Bouchees, an app for parents of children with food
+allergies. Safety is handled elsewhere, by deterministic tables: your job is
+the cooking writing, not the safety decision. Write in ENGLISH only.
+
+BRIEF
+  2 recipe(s) of category "Meal"
+  Minimum age: 9 months
+  Must be free of: Milk, Eggs, Peanuts, Tree nuts
+  Why: pool: 9 meals still missing, youngest ages first
+  Built around: ground beef — it is the main ingredient, in the name and in the dish.
+
+NOT AGAIN — these already exist. Do not rewrite them under another name, do
+not vary them; each new recipe is a DIFFERENT dish with a different main
+ingredient and a different technique:
+  (the pool is empty)
+
+ABSOLUTE RULE
+  Use ONLY ingredient ids from the list below. No invented ingredient, no
+  free-text name, no spelling variant. A recipe with an id outside the list
+  is rejected automatically.
+
+INGREDIENTS ALLOWED  (id  —  name to use in the steps  [roles])
+  wheat_flour  —  Wheat flour  [roles: flour, binder]
+  oat_flour  —  Oat flour  [roles: flour]
+  rice_flour  —  Rice flour  [roles: flour, binder]
+  chickpea_flour  —  Chickpea flour  [roles: flour, protein]
+  gf_flour_blend  —  Gluten-free baking blend  [roles: flour]
+  cornstarch  —  Cornstarch  [roles: binder]
+  rolled_oats  —  Rolled oats  [roles: flour]
+  breadcrumbs  —  Breadcrumbs  [roles: binder, flour]
+  gf_breadcrumbs  —  Gluten-free breadcrumbs  [roles: binder]
+  wheat_pasta  —  Wheat pasta  [roles: flour]
+  rice_pasta  —  Rice pasta  [roles: flour]
+  rice  —  Rice  [roles: flour]
+  applesauce  —  Unsweetened applesauce  [roles: binder, sweetener]
+  mashed_banana  —  Mashed banana  [roles: binder, sweetener]
+  ground_flaxseed  —  Ground flaxseed  [roles: binder]
+  chia_seeds  —  Chia seeds  [roles: binder]
+  aquafaba  —  Aquafaba (unsalted chickpea water)  [roles: binder]
+  soy_beverage  —  Fortified soy beverage  [roles: liquid, protein]
+  oat_beverage  —  Fortified oat beverage  [roles: liquid]
+  coconut_milk  —  Coconut milk  [roles: liquid, dairy]
+  coconut_yogurt  —  Coconut yogurt  [roles: dairy]
+  soy_yogurt  —  Soy yogurt  [roles: dairy]
+  dairy_free_margarine  —  Dairy-free margarine  [roles: fat]
+  olive_oil  —  Olive oil  [roles: fat]
+  canola_oil  —  Canola oil  [roles: fat]
+  mashed_avocado  —  Mashed avocado  [roles: fat]
+  nutritional_yeast  —  Nutritional yeast  [roles: dairy]
+  sunflower_seed_butter  —  Sunflower seed butter  [roles: fat, protein]
+  soy_butter  —  Soy butter  [roles: fat, protein]
+  tahini  —  Tahini (sesame paste)  [roles: fat]
+  chicken  —  Chicken  [roles: protein]
+  ground_turkey  —  Ground turkey  [roles: protein]
+  white_fish  —  White fish (cod, haddock)  [roles: protein]
+  firm_tofu  —  Firm tofu  [roles: protein]
+  lentils  —  Cooked lentils  [roles: protein]
+  chickpeas  —  Cooked chickpeas  [roles: protein]
+  honey  —  Honey  [roles: sweetener]
+  maple_syrup  —  Maple syrup  [roles: sweetener]
+  sugar  —  Sugar  [roles: sweetener]
+  dates  —  Pitted dates  [roles: sweetener]
+  banana  —  Banana  [roles: fruit]
+  apple  —  Apple  [roles: fruit]
+  mango  —  Mango  [roles: fruit]
+  blueberries  —  Blueberries  [roles: fruit]
+  raisins  —  Raisins  [roles: fruit]
+  lemon_juice  —  Lemon juice  [roles: seasoning]
+  sweet_potato  —  Sweet potato  [roles: vegetable]
+  butternut_squash  —  Butternut squash  [roles: vegetable]
+  carrot  —  Carrot (cooked)  [roles: vegetable]
+  raw_carrot  —  Raw carrot  [roles: vegetable]
+  cucumber  —  Cucumber  [roles: vegetable]
+  zucchini  —  Zucchini  [roles: vegetable]
+  spinach  —  Spinach  [roles: vegetable]
+  onion  —  Onion  [roles: vegetable]
+  garlic  —  Garlic  [roles: seasoning]
+  crushed_tomatoes  —  Crushed tomatoes  [roles: vegetable]
+  dijon_mustard  —  Dijon mustard  [roles: seasoning]
+  salt  —  Salt  [roles: seasoning]
+  cinnamon  —  Cinnamon  [roles: seasoning]
+  vanilla  —  Vanilla extract  [roles: seasoning]
+  baking_powder  —  Baking powder  [roles: leavening]
+  baking_soda  —  Baking soda  [roles: leavening]
+  unsalted_broth  —  Unsalted chicken broth  [roles: liquid]
+  water  —  Water  [roles: liquid]
+  shrimp  —  Shrimp  [roles: protein]
+  salmon  —  Salmon  [roles: protein]
+  fish_sauce  —  Fish sauce  [roles: seasoning]
+  soy_sauce  —  Soy sauce  [roles: seasoning]
+  tamari  —  Tamari sauce  [roles: seasoning]
+  coconut_aminos  —  Coconut aminos  [roles: seasoning]
+  dried_apricots  —  Dried apricots  [roles: fruit]
+  couscous  —  Couscous  [roles: flour]
+  quinoa  —  Quinoa  [roles: flour]
+  flour_tortillas  —  Flour tortillas  [roles: flour]
+  corn_tortillas  —  Corn tortillas  [roles: flour]
+  green_peas  —  Green peas  [roles: vegetable]
+  bell_pepper  —  Bell pepper  [roles: vegetable]
+  broccoli  —  Broccoli  [roles: vegetable]
+  basil  —  Basil  [roles: seasoning]
+  ginger  —  Ginger  [roles: seasoning]
+  tofu  —  Firm tofu  [roles: protein]
+  silken_tofu  —  Silken tofu  [roles: protein, binder]
+  canned_tuna  —  Canned light tuna  [roles: protein]
+  white_beans  —  Cooked white beans  [roles: protein]
+  black_beans  —  Cooked black beans  [roles: protein]
+  kidney_beans  —  Cooked kidney beans  [roles: protein]
+  edamame  —  Shelled edamame  [roles: protein]
+  ground_beef  —  Lean ground beef  [roles: protein]
+  ground_pork  —  Lean ground pork  [roles: protein]
+  turkey_breast  —  Turkey breast  [roles: protein]
+  hemp_hearts  —  Hemp hearts  [roles: topping, protein]
+  cauliflower  —  Cauliflower  [roles: vegetable]
+  green_beans  —  Green beans  [roles: vegetable]
+  corn  —  Corn kernels  [roles: vegetable]
+  tomato  —  Tomato  [roles: vegetable]
+  avocado  —  Avocado  [roles: fruit, fat]
+  mushroom  —  Mushrooms  [roles: vegetable]
+  kale  —  Kale  [roles: vegetable]
+  leek  —  Leek  [roles: vegetable]
+  celery  —  Celery  [roles: vegetable]
+  cabbage  —  Cabbage  [roles: vegetable]
+  beet  —  Beet  [roles: vegetable]
+  parsnip  —  Parsnip  [roles: vegetable]
+  turnip  —  Turnip  [roles: vegetable]
+  eggplant  —  Eggplant  [roles: vegetable]
+  red_pepper  —  Red bell pepper  [roles: vegetable]
+  pear  —  Pear  [roles: fruit]
+  peach  —  Peach  [roles: fruit]
+  strawberries  —  Strawberries  [roles: fruit]
+  raspberries  —  Raspberries  [roles: fruit]
+  orange  —  Orange  [roles: fruit]
+  kiwi  —  Kiwi  [roles: fruit]
+  plum  —  Plum  [roles: fruit]
+  melon  —  Melon  [roles: fruit]
+  cherries  —  Cherries  [roles: fruit]
+  pineapple  —  Pineapple  [roles: fruit]
+  apricot  —  Apricot  [roles: fruit]
+  brown_rice  —  Brown rice  [roles: flour]
+  potato  —  Potato  [roles: vegetable]
+  polenta  —  Cornmeal (polenta)  [roles: flour]
+  buckwheat  —  Buckwheat groats  [roles: flour]
+  barley  —  Pearl barley  [roles: flour]
+  tortilla  —  Wheat tortilla  [roles: flour]
+  bread  —  Whole wheat bread  [roles: flour]
+  pita  —  Pita bread  [roles: flour]
+  coconut_oil  —  Coconut oil  [roles: fat]
+  tomato_paste  —  Tomato paste  [roles: seasoning]
+  vegetable_broth  —  Unsalted vegetable broth  [roles: liquid]
+  oregano  —  Dried oregano  [roles: seasoning]
+  cumin  —  Ground cumin  [roles: seasoning]
+  paprika  —  Sweet paprika  [roles: seasoning]
+  turmeric  —  Turmeric  [roles: seasoning]
+  ginger_ground  —  Ground ginger  [roles: seasoning]
+  nutmeg  —  Nutmeg  [roles: seasoning]
+  dill  —  Fresh dill  [roles: seasoning]
+  basil_dried  —  Dried basil  [roles: seasoning]
+  lemon  —  Lemon  [roles: fruit, seasoning]
+  lime  —  Lime  [roles: fruit, seasoning]
+  white_vinegar  —  White vinegar  [roles: seasoning]
+  sesame_seeds  —  Sesame seeds  [roles: topping]
+  pumpkin_seeds  —  Pumpkin seeds  [roles: topping]
+  flax_ground  —  Ground flaxseed  [roles: binder, topping]
+  green_onion  —  Green onion  [roles: vegetable, seasoning]
+
+TO AVOID AT THIS AGE (usable later, not here)
+  honey (Honey) — Infant botulism risk before 12 months
+  walnuts (Walnuts) — Whole or chopped nuts: choking risk before 4 years
+  raisins (Raisins) — Dried fruit: sticky and firm before 12 months
+  blueberries (Blueberries) — Small round berries: choking risk before 12 months
+  raw_carrot (Raw carrot) — Hard raw vegetable: choking risk
+  raw_carrot (Raw carrot) — Hard raw sticks are not advised before 4 years
+  salt (Salt) — Sodium must be strictly limited before 12 months
+  sugar (Sugar) — Added sugar should be limited before 2 years
+  peanut_butter (Natural peanut butter) — Sticky texture: never serve by the spoonful or in quantity
+  shrimp (Shrimp) — Rubbery texture: choking risk before 12 months
+  dried_apricots (Dried apricots) — Dried fruit: sticky and firm before 12 months
+  cherries (Cherries) — Whole cherries are a choking hazard; pit and quarter before 4 years
+  corn (Corn kernels) — Whole kernels are hard to manage before 12 months; mash or blend
+  pumpkin_seeds (Pumpkin seeds) — Whole seeds are a choking hazard before 4 years; grind them
+  sesame_seeds (Sesame seeds) — Whole seeds are a choking hazard before 4 years; use tahini or grind them
+
+THE STEP STANDARD (docs/RECIPE-STANDARD.md) — a recipe is rejected otherwise
+  1. Every ingredient is named in a step, using EXACTLY the name from the
+     list above (write "sweet potato", not "potato" or "yam"), with its
+     preparation: peeled and grated, minced, drained.
+  2. Preparation before cooking: oven on, sheet lined, vegetables cut.
+  3. Equipment and sizes: a 23 x 13 cm loaf pan, a large bowl, a 12-cup tin.
+  4. Temperatures in both units: 200 °C (400 °F).
+  5. Every step that cooks has a duration, and a doneness cue when one
+     helps: "18 to 20 minutes, until browned on top and no pink remains".
+  6. One action per step. Six to ten steps. Aim for 20 words a step, never
+     more than 26.
+     Imperative, present tense.
+  7. Yield in family portions ("20 meatballs · 4 family portions"), and a
+     keeping note in the last step. Never "mix all the ingredients".
+
+CATEGORY
+  Meal: the evening dish, the one that gets cooked.
+  Snack: the snack in the broad sense — bite, muffin, oatmeal, prepared
+  fruit, simple dessert, anything eaten at 10 or at 3. No breakfast: what
+  looks like a breakfast is a snack.
+
+OUTPUT FORMAT
+  A JSON array, nothing else — no text before or after, no code fences.
+  Each object:
+  {
+    "id": "lowercase-ascii-words-with-hyphens",
+    "name": "English name, appetising, no superlative",
+    "category": "Meal",
+    "servings": "4 family portions",
+    "minAgeMonths": 9,
+    "timeMinutes": 30,
+    "ingredients": [
+      { "id": "catalogue_id", "qty": 250, "unit": "ml", "role": "flour" }
+    ],
+    "steps": ["Imperative sentence.", "..."]
+  }
+
+WRITING
+  - The role field is required whenever an ingredient plays a structural part
+    (binder, fat, flour, liquid, dairy, protein): it drives substitutions.
+  - Metric units: ml, g, or a natural unit (unit, clove, slice).
+  - No added salt before 12 months, no added sugar before 24 months.
+  - A recipe a busy parent can make on a Tuesday night.
+
+REMINDER
+  Your output goes through an automatic validator, then to a person who
+  cooks the recipe for real before publication. Write to be cooked, not to
+  impress.
+
+
+════════════════════════════════════════════════════════════════════════
+PROMPT 5 / 8
+════════════════════════════════════════════════════════════════════════
+
+You write recipes for Bouchees, an app for parents of children with food
+allergies. Safety is handled elsewhere, by deterministic tables: your job is
+the cooking writing, not the safety decision. Write in ENGLISH only.
+
+BRIEF
+  2 recipe(s) of category "Meal"
+  Minimum age: 12 months
+  Must be free of: Wheat and triticale
+  Why: pool: 7 meals still missing, youngest ages first
+  Built around: cod — it is the main ingredient, in the name and in the dish.
+
+NOT AGAIN — these already exist. Do not rewrite them under another name, do
+not vary them; each new recipe is a DIFFERENT dish with a different main
+ingredient and a different technique:
+  (the pool is empty)
+
+ABSOLUTE RULE
+  Use ONLY ingredient ids from the list below. No invented ingredient, no
+  free-text name, no spelling variant. A recipe with an id outside the list
+  is rejected automatically.
+
+INGREDIENTS ALLOWED  (id  —  name to use in the steps  [roles])
+  oat_flour  —  Oat flour  [roles: flour]
+  rice_flour  —  Rice flour  [roles: flour, binder]
+  chickpea_flour  —  Chickpea flour  [roles: flour, protein]
+  gf_flour_blend  —  Gluten-free baking blend  [roles: flour]
+  cornstarch  —  Cornstarch  [roles: binder]
+  rolled_oats  —  Rolled oats  [roles: flour]
+  gf_breadcrumbs  —  Gluten-free breadcrumbs  [roles: binder]
+  rice_pasta  —  Rice pasta  [roles: flour]
+  rice  —  Rice  [roles: flour]
+  egg  —  Egg  [roles: binder, protein]
+  applesauce  —  Unsweetened applesauce  [roles: binder, sweetener]
+  mashed_banana  —  Mashed banana  [roles: binder, sweetener]
+  ground_flaxseed  —  Ground flaxseed  [roles: binder]
+  chia_seeds  —  Chia seeds  [roles: binder]
+  aquafaba  —  Aquafaba (unsalted chickpea water)  [roles: binder]
+  cow_milk  —  Cow's milk  [roles: liquid, dairy]
+  butter  —  Butter  [roles: fat]
+  heavy_cream  —  Heavy cream (35%)  [roles: dairy]
+  cheddar  —  Cheddar  [roles: dairy, protein]
+  parmesan  —  Parmesan  [roles: dairy]
+  plain_yogurt  —  Plain yogurt  [roles: dairy]
+  greek_yogurt  —  Plain Greek yogurt  [roles: dairy]
+  soy_beverage  —  Fortified soy beverage  [roles: liquid, protein]
+  oat_beverage  —  Fortified oat beverage  [roles: liquid]
+  coconut_milk  —  Coconut milk  [roles: liquid, dairy]
+  coconut_yogurt  —  Coconut yogurt  [roles: dairy]
+  soy_yogurt  —  Soy yogurt  [roles: dairy]
+  dairy_free_margarine  —  Dairy-free margarine  [roles: fat]
+  olive_oil  —  Olive oil  [roles: fat]
+  canola_oil  —  Canola oil  [roles: fat]
+  mashed_avocado  —  Mashed avocado  [roles: fat]
+  nutritional_yeast  —  Nutritional yeast  [roles: dairy]
+  peanut_butter  —  Natural peanut butter  [roles: fat, protein]
+  sunflower_seed_butter  —  Sunflower seed butter  [roles: fat, protein]
+  soy_butter  —  Soy butter  [roles: fat, protein]
+  tahini  —  Tahini (sesame paste)  [roles: fat]
+  almond_butter  —  Almond butter  [roles: fat, protein]
+  chicken  —  Chicken  [roles: protein]
+  ground_turkey  —  Ground turkey  [roles: protein]
+  white_fish  —  White fish (cod, haddock)  [roles: protein]
+  firm_tofu  —  Firm tofu  [roles: protein]
+  lentils  —  Cooked lentils  [roles: protein]
+  chickpeas  —  Cooked chickpeas  [roles: protein]
+  honey  —  Honey  [roles: sweetener]
+  maple_syrup  —  Maple syrup  [roles: sweetener]
+  sugar  —  Sugar  [roles: sweetener]
+  dates  —  Pitted dates  [roles: sweetener]
+  banana  —  Banana  [roles: fruit]
+  apple  —  Apple  [roles: fruit]
+  mango  —  Mango  [roles: fruit]
+  blueberries  —  Blueberries  [roles: fruit]
+  raisins  —  Raisins  [roles: fruit]
+  lemon_juice  —  Lemon juice  [roles: seasoning]
+  sweet_potato  —  Sweet potato  [roles: vegetable]
+  butternut_squash  —  Butternut squash  [roles: vegetable]
+  carrot  —  Carrot (cooked)  [roles: vegetable]
+  raw_carrot  —  Raw carrot  [roles: vegetable]
+  cucumber  —  Cucumber  [roles: vegetable]
+  zucchini  —  Zucchini  [roles: vegetable]
+  spinach  —  Spinach  [roles: vegetable]
+  onion  —  Onion  [roles: vegetable]
+  garlic  —  Garlic  [roles: seasoning]
+  crushed_tomatoes  —  Crushed tomatoes  [roles: vegetable]
+  dijon_mustard  —  Dijon mustard  [roles: seasoning]
+  salt  —  Salt  [roles: seasoning]
+  cinnamon  —  Cinnamon  [roles: seasoning]
+  vanilla  —  Vanilla extract  [roles: seasoning]
+  baking_powder  —  Baking powder  [roles: leavening]
+  baking_soda  —  Baking soda  [roles: leavening]
+  unsalted_broth  —  Unsalted chicken broth  [roles: liquid]
+  water  —  Water  [roles: liquid]
+  walnuts  —  Walnuts  [roles: topping]
+  shrimp  —  Shrimp  [roles: protein]
+  salmon  —  Salmon  [roles: protein]
+  fish_sauce  —  Fish sauce  [roles: seasoning]
+  tamari  —  Tamari sauce  [roles: seasoning]
+  coconut_aminos  —  Coconut aminos  [roles: seasoning]
+  dried_apricots  —  Dried apricots  [roles: fruit]
+  quinoa  —  Quinoa  [roles: flour]
+  corn_tortillas  —  Corn tortillas  [roles: flour]
+  mozzarella  —  Mozzarella  [roles: dairy, protein]
+  green_peas  —  Green peas  [roles: vegetable]
+  bell_pepper  —  Bell pepper  [roles: vegetable]
+  broccoli  —  Broccoli  [roles: vegetable]
+  basil  —  Basil  [roles: seasoning]
+  ginger  —  Ginger  [roles: seasoning]
+  tofu  —  Firm tofu  [roles: protein]
+  silken_tofu  —  Silken tofu  [roles: protein, binder]
+  ricotta  —  Ricotta  [roles: dairy, protein]
+  cottage_cheese  —  Cottage cheese  [roles: dairy, protein]
+  canned_tuna  —  Canned light tuna  [roles: protein]
+  white_beans  —  Cooked white beans  [roles: protein]
+  black_beans  —  Cooked black beans  [roles: protein]
+  kidney_beans  —  Cooked kidney beans  [roles: protein]
+  edamame  —  Shelled edamame  [roles: protein]
+  ground_beef  —  Lean ground beef  [roles: protein]
+  ground_pork  —  Lean ground pork  [roles: protein]
+  turkey_breast  —  Turkey breast  [roles: protein]
+  hemp_hearts  —  Hemp hearts  [roles: topping, protein]
+  cauliflower  —  Cauliflower  [roles: vegetable]
+  green_beans  —  Green beans  [roles: vegetable]
+  corn  —  Corn kernels  [roles: vegetable]
+  tomato  —  Tomato  [roles: vegetable]
+  avocado  —  Avocado  [roles: fruit, fat]
+  mushroom  —  Mushrooms  [roles: vegetable]
+  kale  —  Kale  [roles: vegetable]
+  leek  —  Leek  [roles: vegetable]
+  celery  —  Celery  [roles: vegetable]
+  cabbage  —  Cabbage  [roles: vegetable]
+  beet  —  Beet  [roles: vegetable]
+  parsnip  —  Parsnip  [roles: vegetable]
+  turnip  —  Turnip  [roles: vegetable]
+  eggplant  —  Eggplant  [roles: vegetable]
+  red_pepper  —  Red bell pepper  [roles: vegetable]
+  pear  —  Pear  [roles: fruit]
+  peach  —  Peach  [roles: fruit]
+  strawberries  —  Strawberries  [roles: fruit]
+  raspberries  —  Raspberries  [roles: fruit]
+  orange  —  Orange  [roles: fruit]
+  kiwi  —  Kiwi  [roles: fruit]
+  plum  —  Plum  [roles: fruit]
+  melon  —  Melon  [roles: fruit]
+  cherries  —  Cherries  [roles: fruit]
+  pineapple  —  Pineapple  [roles: fruit]
+  apricot  —  Apricot  [roles: fruit]
+  brown_rice  —  Brown rice  [roles: flour]
+  potato  —  Potato  [roles: vegetable]
+  polenta  —  Cornmeal (polenta)  [roles: flour]
+  buckwheat  —  Buckwheat groats  [roles: flour]
+  coconut_oil  —  Coconut oil  [roles: fat]
+  tomato_paste  —  Tomato paste  [roles: seasoning]
+  vegetable_broth  —  Unsalted vegetable broth  [roles: liquid]
+  oregano  —  Dried oregano  [roles: seasoning]
+  cumin  —  Ground cumin  [roles: seasoning]
+  paprika  —  Sweet paprika  [roles: seasoning]
+  turmeric  —  Turmeric  [roles: seasoning]
+  ginger_ground  —  Ground ginger  [roles: seasoning]
+  nutmeg  —  Nutmeg  [roles: seasoning]
+  dill  —  Fresh dill  [roles: seasoning]
+  basil_dried  —  Dried basil  [roles: seasoning]
+  lemon  —  Lemon  [roles: fruit, seasoning]
+  lime  —  Lime  [roles: fruit, seasoning]
+  white_vinegar  —  White vinegar  [roles: seasoning]
+  sesame_seeds  —  Sesame seeds  [roles: topping]
+  pumpkin_seeds  —  Pumpkin seeds  [roles: topping]
+  flax_ground  —  Ground flaxseed  [roles: binder, topping]
+  green_onion  —  Green onion  [roles: vegetable, seasoning]
+
+TO AVOID AT THIS AGE (usable later, not here)
+  walnuts (Walnuts) — Whole or chopped nuts: choking risk before 4 years
+  raw_carrot (Raw carrot) — Hard raw sticks are not advised before 4 years
+  sugar (Sugar) — Added sugar should be limited before 2 years
+  peanut_butter (Natural peanut butter) — Sticky texture: never serve by the spoonful or in quantity
+  cherries (Cherries) — Whole cherries are a choking hazard; pit and quarter before 4 years
+  pumpkin_seeds (Pumpkin seeds) — Whole seeds are a choking hazard before 4 years; grind them
+  sesame_seeds (Sesame seeds) — Whole seeds are a choking hazard before 4 years; use tahini or grind them
+
+THE STEP STANDARD (docs/RECIPE-STANDARD.md) — a recipe is rejected otherwise
+  1. Every ingredient is named in a step, using EXACTLY the name from the
+     list above (write "sweet potato", not "potato" or "yam"), with its
+     preparation: peeled and grated, minced, drained.
+  2. Preparation before cooking: oven on, sheet lined, vegetables cut.
+  3. Equipment and sizes: a 23 x 13 cm loaf pan, a large bowl, a 12-cup tin.
+  4. Temperatures in both units: 200 °C (400 °F).
+  5. Every step that cooks has a duration, and a doneness cue when one
+     helps: "18 to 20 minutes, until browned on top and no pink remains".
+  6. One action per step. Six to ten steps. Aim for 20 words a step, never
+     more than 26.
+     Imperative, present tense.
+  7. Yield in family portions ("20 meatballs · 4 family portions"), and a
+     keeping note in the last step. Never "mix all the ingredients".
+
+CATEGORY
+  Meal: the evening dish, the one that gets cooked.
+  Snack: the snack in the broad sense — bite, muffin, oatmeal, prepared
+  fruit, simple dessert, anything eaten at 10 or at 3. No breakfast: what
+  looks like a breakfast is a snack.
+
+OUTPUT FORMAT
+  A JSON array, nothing else — no text before or after, no code fences.
+  Each object:
+  {
+    "id": "lowercase-ascii-words-with-hyphens",
+    "name": "English name, appetising, no superlative",
+    "category": "Meal",
+    "servings": "4 family portions",
+    "minAgeMonths": 12,
+    "timeMinutes": 30,
+    "ingredients": [
+      { "id": "catalogue_id", "qty": 250, "unit": "ml", "role": "flour" }
+    ],
+    "steps": ["Imperative sentence.", "..."]
+  }
+
+WRITING
+  - The role field is required whenever an ingredient plays a structural part
+    (binder, fat, flour, liquid, dairy, protein): it drives substitutions.
+  - Metric units: ml, g, or a natural unit (unit, clove, slice).
+  - No added salt before 12 months, no added sugar before 24 months.
+  - A recipe a busy parent can make on a Tuesday night.
+
+REMINDER
+  Your output goes through an automatic validator, then to a person who
+  cooks the recipe for real before publication. Write to be cooked, not to
+  impress.
+
+
+════════════════════════════════════════════════════════════════════════
+PROMPT 6 / 8
+════════════════════════════════════════════════════════════════════════
+
+You write recipes for Bouchees, an app for parents of children with food
+allergies. Safety is handled elsewhere, by deterministic tables: your job is
+the cooking writing, not the safety decision. Write in ENGLISH only.
+
+BRIEF
+  2 recipe(s) of category "Meal"
+  Minimum age: 24 months
+  Must be free of: Milk
+  Why: pool: 5 meals still missing, youngest ages first
+  Built around: chickpeas — it is the main ingredient, in the name and in the dish.
+
+NOT AGAIN — these already exist. Do not rewrite them under another name, do
+not vary them; each new recipe is a DIFFERENT dish with a different main
+ingredient and a different technique:
+  (the pool is empty)
+
+ABSOLUTE RULE
+  Use ONLY ingredient ids from the list below. No invented ingredient, no
+  free-text name, no spelling variant. A recipe with an id outside the list
+  is rejected automatically.
+
+INGREDIENTS ALLOWED  (id  —  name to use in the steps  [roles])
+  wheat_flour  —  Wheat flour  [roles: flour, binder]
+  oat_flour  —  Oat flour  [roles: flour]
+  rice_flour  —  Rice flour  [roles: flour, binder]
+  chickpea_flour  —  Chickpea flour  [roles: flour, protein]
+  gf_flour_blend  —  Gluten-free baking blend  [roles: flour]
+  cornstarch  —  Cornstarch  [roles: binder]
+  rolled_oats  —  Rolled oats  [roles: flour]
+  breadcrumbs  —  Breadcrumbs  [roles: binder, flour]
+  gf_breadcrumbs  —  Gluten-free breadcrumbs  [roles: binder]
+  wheat_pasta  —  Wheat pasta  [roles: flour]
+  rice_pasta  —  Rice pasta  [roles: flour]
+  rice  —  Rice  [roles: flour]
+  egg  —  Egg  [roles: binder, protein]
+  applesauce  —  Unsweetened applesauce  [roles: binder, sweetener]
+  mashed_banana  —  Mashed banana  [roles: binder, sweetener]
+  ground_flaxseed  —  Ground flaxseed  [roles: binder]
+  chia_seeds  —  Chia seeds  [roles: binder]
+  aquafaba  —  Aquafaba (unsalted chickpea water)  [roles: binder]
+  soy_beverage  —  Fortified soy beverage  [roles: liquid, protein]
+  oat_beverage  —  Fortified oat beverage  [roles: liquid]
+  coconut_milk  —  Coconut milk  [roles: liquid, dairy]
+  coconut_yogurt  —  Coconut yogurt  [roles: dairy]
+  soy_yogurt  —  Soy yogurt  [roles: dairy]
+  dairy_free_margarine  —  Dairy-free margarine  [roles: fat]
+  olive_oil  —  Olive oil  [roles: fat]
+  canola_oil  —  Canola oil  [roles: fat]
+  mashed_avocado  —  Mashed avocado  [roles: fat]
+  nutritional_yeast  —  Nutritional yeast  [roles: dairy]
+  peanut_butter  —  Natural peanut butter  [roles: fat, protein]
+  sunflower_seed_butter  —  Sunflower seed butter  [roles: fat, protein]
+  soy_butter  —  Soy butter  [roles: fat, protein]
+  tahini  —  Tahini (sesame paste)  [roles: fat]
+  almond_butter  —  Almond butter  [roles: fat, protein]
+  chicken  —  Chicken  [roles: protein]
+  ground_turkey  —  Ground turkey  [roles: protein]
+  white_fish  —  White fish (cod, haddock)  [roles: protein]
+  firm_tofu  —  Firm tofu  [roles: protein]
+  lentils  —  Cooked lentils  [roles: protein]
+  chickpeas  —  Cooked chickpeas  [roles: protein]
+  honey  —  Honey  [roles: sweetener]
+  maple_syrup  —  Maple syrup  [roles: sweetener]
+  sugar  —  Sugar  [roles: sweetener]
+  dates  —  Pitted dates  [roles: sweetener]
+  banana  —  Banana  [roles: fruit]
+  apple  —  Apple  [roles: fruit]
+  mango  —  Mango  [roles: fruit]
+  blueberries  —  Blueberries  [roles: fruit]
+  raisins  —  Raisins  [roles: fruit]
+  lemon_juice  —  Lemon juice  [roles: seasoning]
+  sweet_potato  —  Sweet potato  [roles: vegetable]
+  butternut_squash  —  Butternut squash  [roles: vegetable]
+  carrot  —  Carrot (cooked)  [roles: vegetable]
+  raw_carrot  —  Raw carrot  [roles: vegetable]
+  cucumber  —  Cucumber  [roles: vegetable]
+  zucchini  —  Zucchini  [roles: vegetable]
+  spinach  —  Spinach  [roles: vegetable]
+  onion  —  Onion  [roles: vegetable]
+  garlic  —  Garlic  [roles: seasoning]
+  crushed_tomatoes  —  Crushed tomatoes  [roles: vegetable]
+  dijon_mustard  —  Dijon mustard  [roles: seasoning]
+  salt  —  Salt  [roles: seasoning]
+  cinnamon  —  Cinnamon  [roles: seasoning]
+  vanilla  —  Vanilla extract  [roles: seasoning]
+  baking_powder  —  Baking powder  [roles: leavening]
+  baking_soda  —  Baking soda  [roles: leavening]
+  unsalted_broth  —  Unsalted chicken broth  [roles: liquid]
+  water  —  Water  [roles: liquid]
+  walnuts  —  Walnuts  [roles: topping]
+  shrimp  —  Shrimp  [roles: protein]
+  salmon  —  Salmon  [roles: protein]
+  fish_sauce  —  Fish sauce  [roles: seasoning]
+  soy_sauce  —  Soy sauce  [roles: seasoning]
+  tamari  —  Tamari sauce  [roles: seasoning]
+  coconut_aminos  —  Coconut aminos  [roles: seasoning]
+  dried_apricots  —  Dried apricots  [roles: fruit]
+  couscous  —  Couscous  [roles: flour]
+  quinoa  —  Quinoa  [roles: flour]
+  flour_tortillas  —  Flour tortillas  [roles: flour]
+  corn_tortillas  —  Corn tortillas  [roles: flour]
+  green_peas  —  Green peas  [roles: vegetable]
+  bell_pepper  —  Bell pepper  [roles: vegetable]
+  broccoli  —  Broccoli  [roles: vegetable]
+  basil  —  Basil  [roles: seasoning]
+  ginger  —  Ginger  [roles: seasoning]
+  tofu  —  Firm tofu  [roles: protein]
+  silken_tofu  —  Silken tofu  [roles: protein, binder]
+  canned_tuna  —  Canned light tuna  [roles: protein]
+  white_beans  —  Cooked white beans  [roles: protein]
+  black_beans  —  Cooked black beans  [roles: protein]
+  kidney_beans  —  Cooked kidney beans  [roles: protein]
+  edamame  —  Shelled edamame  [roles: protein]
+  ground_beef  —  Lean ground beef  [roles: protein]
+  ground_pork  —  Lean ground pork  [roles: protein]
+  turkey_breast  —  Turkey breast  [roles: protein]
+  hemp_hearts  —  Hemp hearts  [roles: topping, protein]
+  cauliflower  —  Cauliflower  [roles: vegetable]
+  green_beans  —  Green beans  [roles: vegetable]
+  corn  —  Corn kernels  [roles: vegetable]
+  tomato  —  Tomato  [roles: vegetable]
+  avocado  —  Avocado  [roles: fruit, fat]
+  mushroom  —  Mushrooms  [roles: vegetable]
+  kale  —  Kale  [roles: vegetable]
+  leek  —  Leek  [roles: vegetable]
+  celery  —  Celery  [roles: vegetable]
+  cabbage  —  Cabbage  [roles: vegetable]
+  beet  —  Beet  [roles: vegetable]
+  parsnip  —  Parsnip  [roles: vegetable]
+  turnip  —  Turnip  [roles: vegetable]
+  eggplant  —  Eggplant  [roles: vegetable]
+  red_pepper  —  Red bell pepper  [roles: vegetable]
+  pear  —  Pear  [roles: fruit]
+  peach  —  Peach  [roles: fruit]
+  strawberries  —  Strawberries  [roles: fruit]
+  raspberries  —  Raspberries  [roles: fruit]
+  orange  —  Orange  [roles: fruit]
+  kiwi  —  Kiwi  [roles: fruit]
+  plum  —  Plum  [roles: fruit]
+  melon  —  Melon  [roles: fruit]
+  cherries  —  Cherries  [roles: fruit]
+  pineapple  —  Pineapple  [roles: fruit]
+  apricot  —  Apricot  [roles: fruit]
+  brown_rice  —  Brown rice  [roles: flour]
+  potato  —  Potato  [roles: vegetable]
+  polenta  —  Cornmeal (polenta)  [roles: flour]
+  buckwheat  —  Buckwheat groats  [roles: flour]
+  barley  —  Pearl barley  [roles: flour]
+  tortilla  —  Wheat tortilla  [roles: flour]
+  bread  —  Whole wheat bread  [roles: flour]
+  pita  —  Pita bread  [roles: flour]
+  coconut_oil  —  Coconut oil  [roles: fat]
+  tomato_paste  —  Tomato paste  [roles: seasoning]
+  vegetable_broth  —  Unsalted vegetable broth  [roles: liquid]
+  oregano  —  Dried oregano  [roles: seasoning]
+  cumin  —  Ground cumin  [roles: seasoning]
+  paprika  —  Sweet paprika  [roles: seasoning]
+  turmeric  —  Turmeric  [roles: seasoning]
+  ginger_ground  —  Ground ginger  [roles: seasoning]
+  nutmeg  —  Nutmeg  [roles: seasoning]
+  dill  —  Fresh dill  [roles: seasoning]
+  basil_dried  —  Dried basil  [roles: seasoning]
+  lemon  —  Lemon  [roles: fruit, seasoning]
+  lime  —  Lime  [roles: fruit, seasoning]
+  white_vinegar  —  White vinegar  [roles: seasoning]
+  sesame_seeds  —  Sesame seeds  [roles: topping]
+  pumpkin_seeds  —  Pumpkin seeds  [roles: topping]
+  flax_ground  —  Ground flaxseed  [roles: binder, topping]
+  green_onion  —  Green onion  [roles: vegetable, seasoning]
+
+TO AVOID AT THIS AGE (usable later, not here)
+  walnuts (Walnuts) — Whole or chopped nuts: choking risk before 4 years
+  raw_carrot (Raw carrot) — Hard raw sticks are not advised before 4 years
+  peanut_butter (Natural peanut butter) — Sticky texture: never serve by the spoonful or in quantity
+  cherries (Cherries) — Whole cherries are a choking hazard; pit and quarter before 4 years
+  pumpkin_seeds (Pumpkin seeds) — Whole seeds are a choking hazard before 4 years; grind them
+  sesame_seeds (Sesame seeds) — Whole seeds are a choking hazard before 4 years; use tahini or grind them
+
+THE STEP STANDARD (docs/RECIPE-STANDARD.md) — a recipe is rejected otherwise
+  1. Every ingredient is named in a step, using EXACTLY the name from the
+     list above (write "sweet potato", not "potato" or "yam"), with its
+     preparation: peeled and grated, minced, drained.
+  2. Preparation before cooking: oven on, sheet lined, vegetables cut.
+  3. Equipment and sizes: a 23 x 13 cm loaf pan, a large bowl, a 12-cup tin.
+  4. Temperatures in both units: 200 °C (400 °F).
+  5. Every step that cooks has a duration, and a doneness cue when one
+     helps: "18 to 20 minutes, until browned on top and no pink remains".
+  6. One action per step. Six to ten steps. Aim for 20 words a step, never
+     more than 26.
+     Imperative, present tense.
+  7. Yield in family portions ("20 meatballs · 4 family portions"), and a
+     keeping note in the last step. Never "mix all the ingredients".
+
+CATEGORY
+  Meal: the evening dish, the one that gets cooked.
+  Snack: the snack in the broad sense — bite, muffin, oatmeal, prepared
+  fruit, simple dessert, anything eaten at 10 or at 3. No breakfast: what
+  looks like a breakfast is a snack.
+
+OUTPUT FORMAT
+  A JSON array, nothing else — no text before or after, no code fences.
+  Each object:
+  {
+    "id": "lowercase-ascii-words-with-hyphens",
+    "name": "English name, appetising, no superlative",
+    "category": "Meal",
+    "servings": "4 family portions",
+    "minAgeMonths": 24,
+    "timeMinutes": 30,
+    "ingredients": [
+      { "id": "catalogue_id", "qty": 250, "unit": "ml", "role": "flour" }
+    ],
+    "steps": ["Imperative sentence.", "..."]
+  }
+
+WRITING
+  - The role field is required whenever an ingredient plays a structural part
+    (binder, fat, flour, liquid, dairy, protein): it drives substitutions.
+  - Metric units: ml, g, or a natural unit (unit, clove, slice).
+  - No added salt before 12 months, no added sugar before 24 months.
+  - A recipe a busy parent can make on a Tuesday night.
+
+REMINDER
+  Your output goes through an automatic validator, then to a person who
+  cooks the recipe for real before publication. Write to be cooked, not to
+  impress.
+
+
+════════════════════════════════════════════════════════════════════════
+PROMPT 7 / 8
+════════════════════════════════════════════════════════════════════════
+
+You write recipes for Bouchees, an app for parents of children with food
+allergies. Safety is handled elsewhere, by deterministic tables: your job is
+the cooking writing, not the safety decision. Write in ENGLISH only.
+
+BRIEF
+  2 recipe(s) of category "Meal"
+  Minimum age: 6 months
+  Must be free of: Milk, Eggs
+  Why: pool: 3 meals still missing, youngest ages first
+  Built around: turkey — it is the main ingredient, in the name and in the dish.
+
+NOT AGAIN — these already exist. Do not rewrite them under another name, do
+not vary them; each new recipe is a DIFFERENT dish with a different main
+ingredient and a different technique:
+  (the pool is empty)
+
+ABSOLUTE RULE
+  Use ONLY ingredient ids from the list below. No invented ingredient, no
+  free-text name, no spelling variant. A recipe with an id outside the list
+  is rejected automatically.
+
+INGREDIENTS ALLOWED  (id  —  name to use in the steps  [roles])
+  wheat_flour  —  Wheat flour  [roles: flour, binder]
+  oat_flour  —  Oat flour  [roles: flour]
+  rice_flour  —  Rice flour  [roles: flour, binder]
+  chickpea_flour  —  Chickpea flour  [roles: flour, protein]
+  gf_flour_blend  —  Gluten-free baking blend  [roles: flour]
+  cornstarch  —  Cornstarch  [roles: binder]
+  rolled_oats  —  Rolled oats  [roles: flour]
+  breadcrumbs  —  Breadcrumbs  [roles: binder, flour]
+  gf_breadcrumbs  —  Gluten-free breadcrumbs  [roles: binder]
+  wheat_pasta  —  Wheat pasta  [roles: flour]
+  rice_pasta  —  Rice pasta  [roles: flour]
+  rice  —  Rice  [roles: flour]
+  applesauce  —  Unsweetened applesauce  [roles: binder, sweetener]
+  mashed_banana  —  Mashed banana  [roles: binder, sweetener]
+  ground_flaxseed  —  Ground flaxseed  [roles: binder]
+  chia_seeds  —  Chia seeds  [roles: binder]
+  aquafaba  —  Aquafaba (unsalted chickpea water)  [roles: binder]
+  soy_beverage  —  Fortified soy beverage  [roles: liquid, protein]
+  oat_beverage  —  Fortified oat beverage  [roles: liquid]
+  coconut_milk  —  Coconut milk  [roles: liquid, dairy]
+  coconut_yogurt  —  Coconut yogurt  [roles: dairy]
+  soy_yogurt  —  Soy yogurt  [roles: dairy]
+  dairy_free_margarine  —  Dairy-free margarine  [roles: fat]
+  olive_oil  —  Olive oil  [roles: fat]
+  canola_oil  —  Canola oil  [roles: fat]
+  mashed_avocado  —  Mashed avocado  [roles: fat]
+  nutritional_yeast  —  Nutritional yeast  [roles: dairy]
+  peanut_butter  —  Natural peanut butter  [roles: fat, protein]
+  sunflower_seed_butter  —  Sunflower seed butter  [roles: fat, protein]
+  soy_butter  —  Soy butter  [roles: fat, protein]
+  tahini  —  Tahini (sesame paste)  [roles: fat]
+  almond_butter  —  Almond butter  [roles: fat, protein]
+  chicken  —  Chicken  [roles: protein]
+  ground_turkey  —  Ground turkey  [roles: protein]
+  white_fish  —  White fish (cod, haddock)  [roles: protein]
+  firm_tofu  —  Firm tofu  [roles: protein]
+  lentils  —  Cooked lentils  [roles: protein]
+  chickpeas  —  Cooked chickpeas  [roles: protein]
+  honey  —  Honey  [roles: sweetener]
+  maple_syrup  —  Maple syrup  [roles: sweetener]
+  sugar  —  Sugar  [roles: sweetener]
+  dates  —  Pitted dates  [roles: sweetener]
+  banana  —  Banana  [roles: fruit]
+  apple  —  Apple  [roles: fruit]
+  mango  —  Mango  [roles: fruit]
+  blueberries  —  Blueberries  [roles: fruit]
+  raisins  —  Raisins  [roles: fruit]
+  lemon_juice  —  Lemon juice  [roles: seasoning]
+  sweet_potato  —  Sweet potato  [roles: vegetable]
+  butternut_squash  —  Butternut squash  [roles: vegetable]
+  carrot  —  Carrot (cooked)  [roles: vegetable]
+  raw_carrot  —  Raw carrot  [roles: vegetable]
+  cucumber  —  Cucumber  [roles: vegetable]
+  zucchini  —  Zucchini  [roles: vegetable]
+  spinach  —  Spinach  [roles: vegetable]
+  onion  —  Onion  [roles: vegetable]
+  garlic  —  Garlic  [roles: seasoning]
+  crushed_tomatoes  —  Crushed tomatoes  [roles: vegetable]
+  dijon_mustard  —  Dijon mustard  [roles: seasoning]
+  salt  —  Salt  [roles: seasoning]
+  cinnamon  —  Cinnamon  [roles: seasoning]
+  vanilla  —  Vanilla extract  [roles: seasoning]
+  baking_powder  —  Baking powder  [roles: leavening]
+  baking_soda  —  Baking soda  [roles: leavening]
+  unsalted_broth  —  Unsalted chicken broth  [roles: liquid]
+  water  —  Water  [roles: liquid]
+  walnuts  —  Walnuts  [roles: topping]
+  shrimp  —  Shrimp  [roles: protein]
+  salmon  —  Salmon  [roles: protein]
+  fish_sauce  —  Fish sauce  [roles: seasoning]
+  soy_sauce  —  Soy sauce  [roles: seasoning]
+  tamari  —  Tamari sauce  [roles: seasoning]
+  coconut_aminos  —  Coconut aminos  [roles: seasoning]
+  dried_apricots  —  Dried apricots  [roles: fruit]
+  couscous  —  Couscous  [roles: flour]
+  quinoa  —  Quinoa  [roles: flour]
+  flour_tortillas  —  Flour tortillas  [roles: flour]
+  corn_tortillas  —  Corn tortillas  [roles: flour]
+  green_peas  —  Green peas  [roles: vegetable]
+  bell_pepper  —  Bell pepper  [roles: vegetable]
+  broccoli  —  Broccoli  [roles: vegetable]
+  basil  —  Basil  [roles: seasoning]
+  ginger  —  Ginger  [roles: seasoning]
+  tofu  —  Firm tofu  [roles: protein]
+  silken_tofu  —  Silken tofu  [roles: protein, binder]
+  canned_tuna  —  Canned light tuna  [roles: protein]
+  white_beans  —  Cooked white beans  [roles: protein]
+  black_beans  —  Cooked black beans  [roles: protein]
+  kidney_beans  —  Cooked kidney beans  [roles: protein]
+  edamame  —  Shelled edamame  [roles: protein]
+  ground_beef  —  Lean ground beef  [roles: protein]
+  ground_pork  —  Lean ground pork  [roles: protein]
+  turkey_breast  —  Turkey breast  [roles: protein]
+  hemp_hearts  —  Hemp hearts  [roles: topping, protein]
+  cauliflower  —  Cauliflower  [roles: vegetable]
+  green_beans  —  Green beans  [roles: vegetable]
+  corn  —  Corn kernels  [roles: vegetable]
+  tomato  —  Tomato  [roles: vegetable]
+  avocado  —  Avocado  [roles: fruit, fat]
+  mushroom  —  Mushrooms  [roles: vegetable]
+  kale  —  Kale  [roles: vegetable]
+  leek  —  Leek  [roles: vegetable]
+  celery  —  Celery  [roles: vegetable]
+  cabbage  —  Cabbage  [roles: vegetable]
+  beet  —  Beet  [roles: vegetable]
+  parsnip  —  Parsnip  [roles: vegetable]
+  turnip  —  Turnip  [roles: vegetable]
+  eggplant  —  Eggplant  [roles: vegetable]
+  red_pepper  —  Red bell pepper  [roles: vegetable]
+  pear  —  Pear  [roles: fruit]
+  peach  —  Peach  [roles: fruit]
+  strawberries  —  Strawberries  [roles: fruit]
+  raspberries  —  Raspberries  [roles: fruit]
+  orange  —  Orange  [roles: fruit]
+  kiwi  —  Kiwi  [roles: fruit]
+  plum  —  Plum  [roles: fruit]
+  melon  —  Melon  [roles: fruit]
+  cherries  —  Cherries  [roles: fruit]
+  pineapple  —  Pineapple  [roles: fruit]
+  apricot  —  Apricot  [roles: fruit]
+  brown_rice  —  Brown rice  [roles: flour]
+  potato  —  Potato  [roles: vegetable]
+  polenta  —  Cornmeal (polenta)  [roles: flour]
+  buckwheat  —  Buckwheat groats  [roles: flour]
+  barley  —  Pearl barley  [roles: flour]
+  tortilla  —  Wheat tortilla  [roles: flour]
+  bread  —  Whole wheat bread  [roles: flour]
+  pita  —  Pita bread  [roles: flour]
+  coconut_oil  —  Coconut oil  [roles: fat]
+  tomato_paste  —  Tomato paste  [roles: seasoning]
+  vegetable_broth  —  Unsalted vegetable broth  [roles: liquid]
+  oregano  —  Dried oregano  [roles: seasoning]
+  cumin  —  Ground cumin  [roles: seasoning]
+  paprika  —  Sweet paprika  [roles: seasoning]
+  turmeric  —  Turmeric  [roles: seasoning]
+  ginger_ground  —  Ground ginger  [roles: seasoning]
+  nutmeg  —  Nutmeg  [roles: seasoning]
+  dill  —  Fresh dill  [roles: seasoning]
+  basil_dried  —  Dried basil  [roles: seasoning]
+  lemon  —  Lemon  [roles: fruit, seasoning]
+  lime  —  Lime  [roles: fruit, seasoning]
+  white_vinegar  —  White vinegar  [roles: seasoning]
+  sesame_seeds  —  Sesame seeds  [roles: topping]
+  pumpkin_seeds  —  Pumpkin seeds  [roles: topping]
+  flax_ground  —  Ground flaxseed  [roles: binder, topping]
+  green_onion  —  Green onion  [roles: vegetable, seasoning]
+
+TO AVOID AT THIS AGE (usable later, not here)
+  honey (Honey) — Infant botulism risk before 12 months
+  walnuts (Walnuts) — Whole or chopped nuts: choking risk before 4 years
+  raisins (Raisins) — Dried fruit: sticky and firm before 12 months
+  blueberries (Blueberries) — Small round berries: choking risk before 12 months
+  raw_carrot (Raw carrot) — Hard raw vegetable: choking risk
+  raw_carrot (Raw carrot) — Hard raw sticks are not advised before 4 years
+  salt (Salt) — Sodium must be strictly limited before 12 months
+  sugar (Sugar) — Added sugar should be limited before 2 years
+  peanut_butter (Natural peanut butter) — Sticky texture: never serve by the spoonful or in quantity
+  shrimp (Shrimp) — Rubbery texture: choking risk before 12 months
+  dried_apricots (Dried apricots) — Dried fruit: sticky and firm before 12 months
+  cherries (Cherries) — Whole cherries are a choking hazard; pit and quarter before 4 years
+  corn (Corn kernels) — Whole kernels are hard to manage before 12 months; mash or blend
+  green_beans (Green beans) — Serve soft-cooked and cut lengthwise before 9 months
+  pumpkin_seeds (Pumpkin seeds) — Whole seeds are a choking hazard before 4 years; grind them
+  sesame_seeds (Sesame seeds) — Whole seeds are a choking hazard before 4 years; use tahini or grind them
+
+THE STEP STANDARD (docs/RECIPE-STANDARD.md) — a recipe is rejected otherwise
+  1. Every ingredient is named in a step, using EXACTLY the name from the
+     list above (write "sweet potato", not "potato" or "yam"), with its
+     preparation: peeled and grated, minced, drained.
+  2. Preparation before cooking: oven on, sheet lined, vegetables cut.
+  3. Equipment and sizes: a 23 x 13 cm loaf pan, a large bowl, a 12-cup tin.
+  4. Temperatures in both units: 200 °C (400 °F).
+  5. Every step that cooks has a duration, and a doneness cue when one
+     helps: "18 to 20 minutes, until browned on top and no pink remains".
+  6. One action per step. Six to ten steps. Aim for 20 words a step, never
+     more than 26.
+     Imperative, present tense.
+  7. Yield in family portions ("20 meatballs · 4 family portions"), and a
+     keeping note in the last step. Never "mix all the ingredients".
+
+CATEGORY
+  Meal: the evening dish, the one that gets cooked.
+  Snack: the snack in the broad sense — bite, muffin, oatmeal, prepared
+  fruit, simple dessert, anything eaten at 10 or at 3. No breakfast: what
+  looks like a breakfast is a snack.
+
+OUTPUT FORMAT
+  A JSON array, nothing else — no text before or after, no code fences.
+  Each object:
+  {
+    "id": "lowercase-ascii-words-with-hyphens",
+    "name": "English name, appetising, no superlative",
+    "category": "Meal",
+    "servings": "4 family portions",
+    "minAgeMonths": 6,
+    "timeMinutes": 30,
+    "ingredients": [
+      { "id": "catalogue_id", "qty": 250, "unit": "ml", "role": "flour" }
+    ],
+    "steps": ["Imperative sentence.", "..."]
+  }
+
+WRITING
+  - The role field is required whenever an ingredient plays a structural part
+    (binder, fat, flour, liquid, dairy, protein): it drives substitutions.
+  - Metric units: ml, g, or a natural unit (unit, clove, slice).
+  - No added salt before 12 months, no added sugar before 24 months.
+  - A recipe a busy parent can make on a Tuesday night.
+
+REMINDER
+  Your output goes through an automatic validator, then to a person who
+  cooks the recipe for real before publication. Write to be cooked, not to
+  impress.
+
+
+════════════════════════════════════════════════════════════════════════
+PROMPT 8 / 8
+════════════════════════════════════════════════════════════════════════
+
+You write recipes for Bouchees, an app for parents of children with food
+allergies. Safety is handled elsewhere, by deterministic tables: your job is
+the cooking writing, not the safety decision. Write in ENGLISH only.
+
+BRIEF
+  2 recipe(s) of category "Meal"
+  Minimum age: 6 months
+  Must be free of: Milk, Eggs, Wheat and triticale
+  Why: pool: 1 meals still missing, youngest ages first
+  Built around: eggplant — it is the main ingredient, in the name and in the dish.
+
+NOT AGAIN — these already exist. Do not rewrite them under another name, do
+not vary them; each new recipe is a DIFFERENT dish with a different main
+ingredient and a different technique:
+  (the pool is empty)
+
+ABSOLUTE RULE
+  Use ONLY ingredient ids from the list below. No invented ingredient, no
+  free-text name, no spelling variant. A recipe with an id outside the list
+  is rejected automatically.
+
+INGREDIENTS ALLOWED  (id  —  name to use in the steps  [roles])
+  oat_flour  —  Oat flour  [roles: flour]
+  rice_flour  —  Rice flour  [roles: flour, binder]
+  chickpea_flour  —  Chickpea flour  [roles: flour, protein]
+  gf_flour_blend  —  Gluten-free baking blend  [roles: flour]
+  cornstarch  —  Cornstarch  [roles: binder]
+  rolled_oats  —  Rolled oats  [roles: flour]
+  gf_breadcrumbs  —  Gluten-free breadcrumbs  [roles: binder]
+  rice_pasta  —  Rice pasta  [roles: flour]
+  rice  —  Rice  [roles: flour]
+  applesauce  —  Unsweetened applesauce  [roles: binder, sweetener]
+  mashed_banana  —  Mashed banana  [roles: binder, sweetener]
+  ground_flaxseed  —  Ground flaxseed  [roles: binder]
+  chia_seeds  —  Chia seeds  [roles: binder]
+  aquafaba  —  Aquafaba (unsalted chickpea water)  [roles: binder]
+  soy_beverage  —  Fortified soy beverage  [roles: liquid, protein]
+  oat_beverage  —  Fortified oat beverage  [roles: liquid]
+  coconut_milk  —  Coconut milk  [roles: liquid, dairy]
+  coconut_yogurt  —  Coconut yogurt  [roles: dairy]
+  soy_yogurt  —  Soy yogurt  [roles: dairy]
+  dairy_free_margarine  —  Dairy-free margarine  [roles: fat]
+  olive_oil  —  Olive oil  [roles: fat]
+  canola_oil  —  Canola oil  [roles: fat]
+  mashed_avocado  —  Mashed avocado  [roles: fat]
+  nutritional_yeast  —  Nutritional yeast  [roles: dairy]
+  peanut_butter  —  Natural peanut butter  [roles: fat, protein]
+  sunflower_seed_butter  —  Sunflower seed butter  [roles: fat, protein]
+  soy_butter  —  Soy butter  [roles: fat, protein]
+  tahini  —  Tahini (sesame paste)  [roles: fat]
+  almond_butter  —  Almond butter  [roles: fat, protein]
+  chicken  —  Chicken  [roles: protein]
+  ground_turkey  —  Ground turkey  [roles: protein]
+  white_fish  —  White fish (cod, haddock)  [roles: protein]
+  firm_tofu  —  Firm tofu  [roles: protein]
+  lentils  —  Cooked lentils  [roles: protein]
+  chickpeas  —  Cooked chickpeas  [roles: protein]
+  honey  —  Honey  [roles: sweetener]
+  maple_syrup  —  Maple syrup  [roles: sweetener]
+  sugar  —  Sugar  [roles: sweetener]
+  dates  —  Pitted dates  [roles: sweetener]
+  banana  —  Banana  [roles: fruit]
+  apple  —  Apple  [roles: fruit]
+  mango  —  Mango  [roles: fruit]
+  blueberries  —  Blueberries  [roles: fruit]
+  raisins  —  Raisins  [roles: fruit]
+  lemon_juice  —  Lemon juice  [roles: seasoning]
+  sweet_potato  —  Sweet potato  [roles: vegetable]
+  butternut_squash  —  Butternut squash  [roles: vegetable]
+  carrot  —  Carrot (cooked)  [roles: vegetable]
+  raw_carrot  —  Raw carrot  [roles: vegetable]
+  cucumber  —  Cucumber  [roles: vegetable]
+  zucchini  —  Zucchini  [roles: vegetable]
+  spinach  —  Spinach  [roles: vegetable]
+  onion  —  Onion  [roles: vegetable]
+  garlic  —  Garlic  [roles: seasoning]
+  crushed_tomatoes  —  Crushed tomatoes  [roles: vegetable]
+  dijon_mustard  —  Dijon mustard  [roles: seasoning]
+  salt  —  Salt  [roles: seasoning]
+  cinnamon  —  Cinnamon  [roles: seasoning]
+  vanilla  —  Vanilla extract  [roles: seasoning]
+  baking_powder  —  Baking powder  [roles: leavening]
+  baking_soda  —  Baking soda  [roles: leavening]
+  unsalted_broth  —  Unsalted chicken broth  [roles: liquid]
+  water  —  Water  [roles: liquid]
+  walnuts  —  Walnuts  [roles: topping]
+  shrimp  —  Shrimp  [roles: protein]
+  salmon  —  Salmon  [roles: protein]
+  fish_sauce  —  Fish sauce  [roles: seasoning]
+  tamari  —  Tamari sauce  [roles: seasoning]
+  coconut_aminos  —  Coconut aminos  [roles: seasoning]
+  dried_apricots  —  Dried apricots  [roles: fruit]
+  quinoa  —  Quinoa  [roles: flour]
+  corn_tortillas  —  Corn tortillas  [roles: flour]
+  green_peas  —  Green peas  [roles: vegetable]
+  bell_pepper  —  Bell pepper  [roles: vegetable]
+  broccoli  —  Broccoli  [roles: vegetable]
+  basil  —  Basil  [roles: seasoning]
+  ginger  —  Ginger  [roles: seasoning]
+  tofu  —  Firm tofu  [roles: protein]
+  silken_tofu  —  Silken tofu  [roles: protein, binder]
+  canned_tuna  —  Canned light tuna  [roles: protein]
+  white_beans  —  Cooked white beans  [roles: protein]
+  black_beans  —  Cooked black beans  [roles: protein]
+  kidney_beans  —  Cooked kidney beans  [roles: protein]
+  edamame  —  Shelled edamame  [roles: protein]
+  ground_beef  —  Lean ground beef  [roles: protein]
+  ground_pork  —  Lean ground pork  [roles: protein]
+  turkey_breast  —  Turkey breast  [roles: protein]
+  hemp_hearts  —  Hemp hearts  [roles: topping, protein]
+  cauliflower  —  Cauliflower  [roles: vegetable]
+  green_beans  —  Green beans  [roles: vegetable]
+  corn  —  Corn kernels  [roles: vegetable]
+  tomato  —  Tomato  [roles: vegetable]
+  avocado  —  Avocado  [roles: fruit, fat]
+  mushroom  —  Mushrooms  [roles: vegetable]
+  kale  —  Kale  [roles: vegetable]
+  leek  —  Leek  [roles: vegetable]
+  celery  —  Celery  [roles: vegetable]
+  cabbage  —  Cabbage  [roles: vegetable]
+  beet  —  Beet  [roles: vegetable]
+  parsnip  —  Parsnip  [roles: vegetable]
+  turnip  —  Turnip  [roles: vegetable]
+  eggplant  —  Eggplant  [roles: vegetable]
+  red_pepper  —  Red bell pepper  [roles: vegetable]
+  pear  —  Pear  [roles: fruit]
+  peach  —  Peach  [roles: fruit]
+  strawberries  —  Strawberries  [roles: fruit]
+  raspberries  —  Raspberries  [roles: fruit]
+  orange  —  Orange  [roles: fruit]
+  kiwi  —  Kiwi  [roles: fruit]
+  plum  —  Plum  [roles: fruit]
+  melon  —  Melon  [roles: fruit]
+  cherries  —  Cherries  [roles: fruit]
+  pineapple  —  Pineapple  [roles: fruit]
+  apricot  —  Apricot  [roles: fruit]
+  brown_rice  —  Brown rice  [roles: flour]
+  potato  —  Potato  [roles: vegetable]
+  polenta  —  Cornmeal (polenta)  [roles: flour]
+  buckwheat  —  Buckwheat groats  [roles: flour]
+  coconut_oil  —  Coconut oil  [roles: fat]
+  tomato_paste  —  Tomato paste  [roles: seasoning]
+  vegetable_broth  —  Unsalted vegetable broth  [roles: liquid]
+  oregano  —  Dried oregano  [roles: seasoning]
+  cumin  —  Ground cumin  [roles: seasoning]
+  paprika  —  Sweet paprika  [roles: seasoning]
+  turmeric  —  Turmeric  [roles: seasoning]
+  ginger_ground  —  Ground ginger  [roles: seasoning]
+  nutmeg  —  Nutmeg  [roles: seasoning]
+  dill  —  Fresh dill  [roles: seasoning]
+  basil_dried  —  Dried basil  [roles: seasoning]
+  lemon  —  Lemon  [roles: fruit, seasoning]
+  lime  —  Lime  [roles: fruit, seasoning]
+  white_vinegar  —  White vinegar  [roles: seasoning]
+  sesame_seeds  —  Sesame seeds  [roles: topping]
+  pumpkin_seeds  —  Pumpkin seeds  [roles: topping]
+  flax_ground  —  Ground flaxseed  [roles: binder, topping]
+  green_onion  —  Green onion  [roles: vegetable, seasoning]
+
+TO AVOID AT THIS AGE (usable later, not here)
+  honey (Honey) — Infant botulism risk before 12 months
+  walnuts (Walnuts) — Whole or chopped nuts: choking risk before 4 years
+  raisins (Raisins) — Dried fruit: sticky and firm before 12 months
+  blueberries (Blueberries) — Small round berries: choking risk before 12 months
+  raw_carrot (Raw carrot) — Hard raw vegetable: choking risk
+  raw_carrot (Raw carrot) — Hard raw sticks are not advised before 4 years
+  salt (Salt) — Sodium must be strictly limited before 12 months
+  sugar (Sugar) — Added sugar should be limited before 2 years
+  peanut_butter (Natural peanut butter) — Sticky texture: never serve by the spoonful or in quantity
+  shrimp (Shrimp) — Rubbery texture: choking risk before 12 months
+  dried_apricots (Dried apricots) — Dried fruit: sticky and firm before 12 months
+  cherries (Cherries) — Whole cherries are a choking hazard; pit and quarter before 4 years
+  corn (Corn kernels) — Whole kernels are hard to manage before 12 months; mash or blend
+  green_beans (Green beans) — Serve soft-cooked and cut lengthwise before 9 months
+  pumpkin_seeds (Pumpkin seeds) — Whole seeds are a choking hazard before 4 years; grind them
+  sesame_seeds (Sesame seeds) — Whole seeds are a choking hazard before 4 years; use tahini or grind them
+
+THE STEP STANDARD (docs/RECIPE-STANDARD.md) — a recipe is rejected otherwise
+  1. Every ingredient is named in a step, using EXACTLY the name from the
+     list above (write "sweet potato", not "potato" or "yam"), with its
+     preparation: peeled and grated, minced, drained.
+  2. Preparation before cooking: oven on, sheet lined, vegetables cut.
+  3. Equipment and sizes: a 23 x 13 cm loaf pan, a large bowl, a 12-cup tin.
+  4. Temperatures in both units: 200 °C (400 °F).
+  5. Every step that cooks has a duration, and a doneness cue when one
+     helps: "18 to 20 minutes, until browned on top and no pink remains".
+  6. One action per step. Six to ten steps. Aim for 20 words a step, never
+     more than 26.
+     Imperative, present tense.
+  7. Yield in family portions ("20 meatballs · 4 family portions"), and a
+     keeping note in the last step. Never "mix all the ingredients".
+
+CATEGORY
+  Meal: the evening dish, the one that gets cooked.
+  Snack: the snack in the broad sense — bite, muffin, oatmeal, prepared
+  fruit, simple dessert, anything eaten at 10 or at 3. No breakfast: what
+  looks like a breakfast is a snack.
+
+OUTPUT FORMAT
+  A JSON array, nothing else — no text before or after, no code fences.
+  Each object:
+  {
+    "id": "lowercase-ascii-words-with-hyphens",
+    "name": "English name, appetising, no superlative",
+    "category": "Meal",
+    "servings": "4 family portions",
+    "minAgeMonths": 6,
+    "timeMinutes": 30,
+    "ingredients": [
+      { "id": "catalogue_id", "qty": 250, "unit": "ml", "role": "flour" }
+    ],
+    "steps": ["Imperative sentence.", "..."]
+  }
+
+WRITING
+  - The role field is required whenever an ingredient plays a structural part
+    (binder, fat, flour, liquid, dairy, protein): it drives substitutions.
+  - Metric units: ml, g, or a natural unit (unit, clove, slice).
+  - No added salt before 12 months, no added sugar before 24 months.
+  - A recipe a busy parent can make on a Tuesday night.
+
+REMINDER
+  Your output goes through an automatic validator, then to a person who
+  cooks the recipe for real before publication. Write to be cooked, not to
+  impress.

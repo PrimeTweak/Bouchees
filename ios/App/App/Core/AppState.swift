@@ -111,14 +111,14 @@ final class AppState {
     var searchScope: [Recipe] {
         var out = (0..<7).flatMap { recipes(on: $0) }
         if subscribed {
-            let start = weekStart(-1), passee = picks(week: -1)
-            out += (0..<7).flatMap { d in (passee[start + d].map { [$0.meal, $0.snack] } ?? []).compactMap { $0 } }
+            let start = weekStart(-1), lastWeek = picks(week: -1)
+            out += (0..<7).flatMap { d in (lastWeek[start + d].map { [$0.meal, $0.snack] } ?? []).compactMap { $0 } }
                 .compactMap { recipeByID($0) }
             out += topRated
         }
         out += saved.recipes
-        var vus = Set<String>()
-        return out.filter { vus.insert($0.id).inserted }
+        var seen = Set<String>()
+        return out.filter { seen.insert($0.id).inserted }
     }
 
     /// The current week, with the plan's moves.
@@ -228,7 +228,7 @@ final class AppState {
     }
 
     var shoppingList: [ShoppingItem] {
-        guard let engine, engine.pret else { return [] }
+        guard let engine, engine.isReady else { return [] }
         return (try? engine.shoppingList(weekRecipes, for: activeProfile)) ?? []
     }
 
@@ -274,7 +274,7 @@ final class AppState {
         }) else { return [] }
 
         return entry.options.map { o in
-            let nom = definition(o.id)?.name ?? o.id
+            let optionName = definition(o.id)?.name ?? o.id
             var detail = o.ratio ?? ""
             if let age = o.minAgeMonths, age > 0 {
                 detail += detail.isEmpty ? "" : " · "
@@ -283,10 +283,10 @@ final class AppState {
                  * swap is safe for the age of their child. */
                 detail += String(format: String(localized: "from %lld months"), age)
             }
-            let pris = chosenName.map {
-                nom.caseInsensitiveCompare($0) == .orderedSame
+            let isChosen = chosenName.map {
+                optionName.caseInsensitiveCompare($0) == .orderedSame
             } ?? false
-            return SubstitutionOption(name: nom, detail: detail, chosen: pris)
+            return SubstitutionOption(name: optionName, detail: detail, chosen: isChosen)
         }
     }
 
@@ -297,13 +297,13 @@ final class AppState {
     }
 
     func adaptPreview(_ recipe: Recipe, for profile: ChildProfile) -> AdaptedRecipe? {
-        guard let engine, engine.pret else { return nil }
+        guard let engine, engine.isReady else { return nil }
         return try? engine.adapt([recipe], for: profile).first
     }
 
     func tally(for profile: ChildProfile) -> ProfileTally {
         var t = ProfileTally()
-        guard let engine, engine.pret, !recipes.isEmpty,
+        guard let engine, engine.isReady, !recipes.isEmpty,
               let results = try? engine.adapt(recipes, for: profile) else { return t }
         for r in results {
             switch r.status {
@@ -332,7 +332,7 @@ final class AppState {
     /// The substitution table, decoded once for display. The engine uses its
     /// own copy through the bridge; this is only for showing the reasoning.
     private(set) var substitutionTable: [SubstitutionEntry]?
-    private let serveur = RemoteStore()
+    private let remote = RemoteStore()
     let subscription = Subscription()
     let saved = SavedRecipes()
 
@@ -341,11 +341,11 @@ final class AppState {
     private(set) var topRated: [Recipe] = []
     private(set) var ratingThreshold = 5
 
-    // MARK: - ChildProfile courant
+    // MARK: - Active profile
 
     var activeProfile: ChildProfile {
         if familyMode && profiles.count > 1 { return ChildProfile.family(profiles) }
-        return profiles.first { $0.id == activeProfileID } ?? profiles.first ?? .defaut
+        return profiles.first { $0.id == activeProfileID } ?? profiles.first ?? .fallback
     }
 
     /// The profile family mode resolves to, exposed so the picker can show its
@@ -381,7 +381,7 @@ final class AppState {
 
         do {
             let m = try RecipeEngine()
-            try m.chargerDonnees(
+            try m.loadData(
                 ingredients: try Resources.data("ingredients", "json"),
                 substitutions: try Resources.data("substitutions", "json"),
                 base: try Resources.data("base", "json"),
@@ -402,7 +402,7 @@ final class AppState {
             return
         }
 
-        chargerCorpusLocal()
+        loadLocalCorpus()
         recompute()
         isLoading = false
         refreshPlan()
@@ -410,7 +410,7 @@ final class AppState {
     }
 
     /// Downloaded corpus if there is one, otherwise the batches shipped in the app.
-    private func chargerCorpusLocal() {
+    private func loadLocalCorpus() {
         sequence = RecipeSequence(seed: local.sequenceSeed(), epoch: local.sequenceEpoch(), rotationWeeks: 16)
         history = local.readHistory()
         /* A cache from before the pool has no catalogue fields: it cannot
@@ -446,7 +446,7 @@ final class AppState {
         return cards.sorted { $0.name < $1.name }
     }
 
-    // MARK: - Synchronisation
+    // MARK: - Sync
 
     /// The catalogue first, then the bodies the three weeks need. A body the
     /// account is not entitled to stays a card, and the day shows locked.
@@ -458,12 +458,12 @@ final class AppState {
         var token = subscription.serverToken
         if token == nil { token = await subscription.currentTransaction() }
         do {
-            let manif = try await serveur.manifest(token: token)
-            if let a = manif.subscribed { subscribed = a }
-            if let r = manif.rotationWeeks, r != sequence.rotationWeeks {
+            let manifest = try await remote.manifest(token: token)
+            if let a = manifest.subscribed { subscribed = a }
+            if let r = manifest.rotationWeeks, r != sequence.rotationWeeks {
                 sequence = RecipeSequence(seed: sequence.seed, epoch: sequence.epoch, rotationWeeks: r)
             }
-            let cat = try await serveur.catalogue().catalogue
+            let cat = try await remote.catalogue().catalogue
             /* Keep every body already here; take the card's fields fresh. */
             let bodies = Dictionary(uniqueKeysWithValues: recipes.filter { $0.hasBody }.map { ($0.id, $0) })
             recipes = cat.map { c in bodies[c.id].map { c.with(body: $0) } ?? c }.sorted { $0.name < $1.name }
@@ -490,8 +490,8 @@ final class AppState {
     private func fetchMissingBodies(token: String?) async {
         /* What the subscription gives: this week, the week before, what is
          * saved, and the top fifteen. Never the whole pool. */
-        let semaines = subscribed ? [-1, 0] : [0]
-        var needed: [String] = semaines
+        let weeks = subscribed ? [-1, 0] : [0]
+        var needed: [String] = weeks
             .flatMap { picks(week: $0).values.flatMap { [$0.meal, $0.snack] } }.compactMap { $0 }
         /* Every day a locked week previews, so each has a body to open. */
         needed += [-1, 1].flatMap { w in
@@ -509,18 +509,18 @@ final class AppState {
         do {
             for chunk in stride(from: 0, to: missing.count, by: 100) {
                 let ids = Array(missing[chunk..<min(chunk + 100, missing.count)])
-                merge(try await serveur.recipes(ids: ids, token: token).recipes)
+                merge(try await remote.recipes(ids: ids, token: token).recipes)
             }
         } catch RepositoryError.subscriptionRequired {
             let free = missing.filter { recipeByID($0)?.free == true }
-            if !free.isEmpty, let r = try? await serveur.recipes(ids: free, token: token) { merge(r.recipes) }
+            if !free.isEmpty, let r = try? await remote.recipes(ids: free, token: token) { merge(r.recipes) }
         } catch {}
     }
 
     // MARK: - Adaptation
 
     func recompute() {
-        guard let engine, engine.pret, !recipes.isEmpty else {
+        guard let engine, engine.isReady, !recipes.isEmpty else {
             adapted = []
             return
         }
@@ -534,9 +534,9 @@ final class AppState {
 
     /// Recipe and result paired, in corpus order.
     var pairs: [(recipe: Recipe, result: AdaptedRecipe)] {
-        let parId = Dictionary(uniqueKeysWithValues: adapted.map { ($0.id, $0) })
+        let byID = Dictionary(uniqueKeysWithValues: adapted.map { ($0.id, $0) })
         return recipes.compactMap { r in
-            guard let res = parId[r.id] else { return nil }
+            guard let res = byID[r.id] else { return nil }
             return (r, res)
         }
     }
@@ -592,7 +592,7 @@ final class AppState {
     func loadRatings() async {
         let ids = (recipes.map(\.id) + saved.recipes.map(\.id))
         guard !ids.isEmpty else { return }
-        if let a = try? await serveur.ratings(ids: Array(Set(ids)), token: subscription.serverToken) {
+        if let a = try? await remote.ratings(ids: Array(Set(ids)), token: subscription.serverToken) {
             ratings = a
         }
     }
@@ -600,16 +600,16 @@ final class AppState {
     /// Without one, the note is the parent's own record and nothing asks them
     /// to sign in. Rating requires an account: without one, nothing stops a
     /// single person voting a hundred times.
-    func rate(_ recetteId: String, note: Int?) async {
-        local.writeLocalRating(recetteId, note: note)
+    func rate(_ recipeID: String, note: Int?) async {
+        local.writeLocalRating(recipeID, note: note)
         let mine = note
-        let shared = ratings[recetteId]
-        ratings[recetteId] = RatingSummary(votes: shared?.votes ?? 0,
+        let shared = ratings[recipeID]
+        ratings[recipeID] = RatingSummary(votes: shared?.votes ?? 0,
                                            average: shared?.average, myRating: mine)
         guard let token = subscription.serverToken else { return }
         do {
-            let a = try await serveur.rate(recetteId, note: note, ageMonths: activeProfile.ageMonths, token: token)
-            ratings[recetteId] = a
+            let a = try await remote.rate(recipeID, note: note, ageMonths: activeProfile.ageMonths, token: token)
+            ratings[recipeID] = a
         } catch {
             syncMessage = "The rating couldn’t be saved. Try again later."
         }
@@ -625,7 +625,7 @@ final class AppState {
     }
 
     func loadTopRated() async {
-        if let r = try? await serveur.topRated(ageMonths: activeProfile.ageMonths, token: subscription.serverToken) {
+        if let r = try? await remote.topRated(ageMonths: activeProfile.ageMonths, token: subscription.serverToken) {
             topRated = r.recipes
             ratingThreshold = r.threshold
         }
@@ -792,14 +792,14 @@ final class AppState {
     /// Weeks rotate: photos outside the window and not saved no longer need to
     /// take up disk space.
     private func prunePhotos() async {
-        var garder = Set<String>()
+        var keep = Set<String>()
         for r in recipes + saved.recipes + topRated {
-            if let f = r.image { garder.insert(f) }
+            if let f = r.image { keep.insert(f) }
             /* The thumbnail too: it is a separate file, and pruning without
              * it deleted every list thumbnail on each sync. */
-            if let t = r.thumb { garder.insert(t) }
+            if let t = r.thumb { keep.insert(t) }
         }
-        await PhotoCache.partage.nettoyer(garder: garder)
+        await PhotoCache.shared.prune(keeping: keep)
     }
 
     // MARK: - Lookups
@@ -816,43 +816,41 @@ final class AppState {
 
     // MARK: - Scanner
 
-    func evaluateLabel(_ texte: String) throws -> ProductVerdict {
-        guard let engine else { throw EngineError.exception("engine indisponible") }
-        return try engine.evaluateLabel(texte, evites: activeProfile.allergens)
+    func evaluateLabel(_ text: String) throws -> ProductVerdict {
+        guard let engine else { throw EngineError.exception("engine unavailable") }
+        return try engine.evaluateLabel(text, avoiding: activeProfile.allergens)
     }
 
     func lookUpProduct(code: String) async throws -> GroceryProduct {
-        try await serveur.product(code: code, token: subscription.serverToken)
+        try await remote.product(code: code, token: subscription.serverToken)
     }
 
-    // MARK: - Compte
+    // MARK: - Account
 
     func linkPurchase(_ jws: String) async {
         guard let token = subscription.serverToken else { return }
-        if let r = try? await serveur.linkTransaction(jws, token: token), let a = r.subscribed {
+        if let r = try? await remote.linkTransaction(jws, token: token), let a = r.subscribed {
             subscribed = a
             await sync()
         }
     }
-
-    // MARK: - Lots
-
 
 }
 
 // MARK: - Shared formatting
 
 enum Format {
-    /// "milk, eggs and peanuts" rather than "milk, eggs, peanuts": the joining
-    /// word is localised: French needs "et", English "and".
+    /// One decimal at most, with the separator of the phone's locale.
     static func number(_ v: Double) -> String {
-        v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
+        v.formatted(.number.grouping(.never).precision(.fractionLength(0...1)))
     }
 
+    /// "milk, eggs and peanuts" rather than "milk, eggs, peanuts": the joining
+    /// word is localised: French needs "et", English "and".
     static func list(_ items: [String]) -> String {
         guard items.count > 1 else { return items.first ?? "" }
-        let et = String(localized: "and", comment: "joins the last two items of a list")
-        return items.dropLast().joined(separator: ", ") + " " + et + " " + (items.last ?? "")
+        let conjunction = String(localized: "and", comment: "joins the last two items of a list")
+        return items.dropLast().joined(separator: ", ") + " " + conjunction + " " + (items.last ?? "")
     }
 
     static func age(_ months: Int) -> String {

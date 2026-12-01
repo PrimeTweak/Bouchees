@@ -1,11 +1,11 @@
-/* Adaptateurs de sources — lot 3, v0.2 Each adapter turns a source schema
- * into the raw format commun : { source, externalId, originalName, portions?,
- * tempsMin?, lines: [texte], steps: [texte], url?, license } The. */
+/* Source adapters. Each turns a source schema into the common raw format:
+ * { source, externalId, originalName, servings?, timeMinutes?, lines: [text],
+ * steps: [text], url?, license } */
 "use strict";
 
-/* Accepts TWO shapes, because the monthly prompt asks the model for a tableau
- * nu et qu'il serait absurde d'exiger un emballage manuel ensuite : [ {...},
- * {...} ] (tableau direct) { source, license, recipes: [...] } (with. */
+/* Accepts TWO shapes, because the monthly prompt asks the model for a bare
+ * array and wrapping it by hand afterwards would be absurd: [ {...}, {...} ]
+ * or { source, license, recipes: [...] }. */
 function generic(doc) {
   var wrapper = Array.isArray(doc)
     ? { source: "in-house", license: "original content, written for Bouchées", recipes: doc }

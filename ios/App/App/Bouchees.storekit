@@ -23,14 +23,19 @@
           "introductoryOffer" : null,
           "localizations" : [
             {
-              "description" : "Un nouveau lot de recettes chaque mois, ciblé sur vos profils.",
+              "description" : "Fourteen new recipes every Monday, adapted to your children.",
+              "displayName" : "Monthly",
+              "locale" : "en_CA"
+            },
+            {
+              "description" : "Quatorze nouvelles recettes chaque lundi, adaptées à vos enfants.",
               "displayName" : "Mensuel",
               "locale" : "fr_CA"
             }
           ],
           "productID" : "ca.bouchees.abo.mensuel",
           "recurringSubscriptionPeriod" : "P1M",
-          "referenceName" : "Abonnement mensuel",
+          "referenceName" : "Monthly subscription",
           "subscriptionGroupID" : "bouchees-abo",
           "type" : "RecurringSubscription"
         },
@@ -43,14 +48,19 @@
           "introductoryOffer" : null,
           "localizations" : [
             {
-              "description" : "Douze lots de recettes, ciblés sur vos profils.",
+              "description" : "Fourteen new recipes every Monday, billed once a year.",
+              "displayName" : "Yearly",
+              "locale" : "en_CA"
+            },
+            {
+              "description" : "Quatorze nouvelles recettes chaque lundi, facturé une fois par an.",
               "displayName" : "Annuel",
               "locale" : "fr_CA"
             }
           ],
           "productID" : "ca.bouchees.abo.annuel",
           "recurringSubscriptionPeriod" : "P1Y",
-          "referenceName" : "Abonnement annuel",
+          "referenceName" : "Yearly subscription",
           "subscriptionGroupID" : "bouchees-abo",
           "type" : "RecurringSubscription"
         }

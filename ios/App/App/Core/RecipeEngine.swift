@@ -5,23 +5,23 @@ import Foundation
 import JavaScriptCore
 
 enum EngineError: LocalizedError {
-    case contexteIndisponible
-    case scriptIntrouvable(String)
+    case contextUnavailable
+    case scriptMissing(String)
     case exception(String)
-    case reponseVide(String)
-    case decodage(String)
+    case emptyAnswer(String)
+    case unreadable(String)
 
     var errorDescription: String? {
         switch self {
-        case .contexteIndisponible:
+        case .contextUnavailable:
             return String(localized: "The engine could not start.")
-        case .scriptIntrouvable(let n):
+        case .scriptMissing(let n):
             return String(localized: "Engine file missing: \(n)")
         case .exception(let m):
             return String(localized: "The engine reported an error: \(m)")
-        case .reponseVide(let f):
+        case .emptyAnswer(let f):
             return String(localized: "The engine returned nothing for \(f).")
-        case .decodage(let m):
+        case .unreadable(let m):
             return String(localized: "The engine's answer could not be read: \(m)")
         }
     }
@@ -32,39 +32,39 @@ final class RecipeEngine {
 
     private let context: JSContext
     private var bridge: JSValue?
-    private var derniereException: String?
+    private var lastException: String?
 
     /// Cache per profile: recomputing 30 recipes on every redraw would be
     /// waste. The key changes as soon as the age or an allergen changes.
     private var cache: [String: [AdaptedRecipe]] = [:]
 
-    private(set) var pret = false
+    private(set) var isReady = false
     private(set) var catalogue: [String: IngredientDefinition] = [:]
     private(set) var base: ReferenceTables?
 
     // MARK: - Startup
 
     init() throws {
-        guard let ctx = JSContext() else { throw EngineError.contexteIndisponible }
+        guard let ctx = JSContext() else { throw EngineError.contextUnavailable }
         context = ctx
         context.exceptionHandler = { [weak self] _, exception in
-            self?.derniereException = exception?.toString() ?? "exception inconnue"
+            self?.lastException = exception?.toString() ?? "unknown exception"
         }
-        try chargerScripts()
+        try loadScripts()
     }
 
-    private func chargerScripts() throws {
+    private func loadScripts() throws {
         for name in ["engine", "native-bridge"] {
             guard let url = Resources.url(name, "js") else {
-                throw EngineError.scriptIntrouvable("\(name).js")
+                throw EngineError.scriptMissing("\(name).js")
             }
             let source = try String(contentsOf: url, encoding: .utf8)
-            derniereException = nil
+            lastException = nil
             context.evaluateScript(source)
-            if let e = derniereException { throw EngineError.exception("\(name).js — \(e)") }
+            if let e = lastException { throw EngineError.exception("\(name).js — \(e)") }
         }
-        guard let p = context.objectForKeyedSubscript("PONT"), !p.isUndefined else {
-            throw EngineError.exception("PONT not found after loading")
+        guard let p = context.objectForKeyedSubscript("BRIDGE"), !p.isUndefined else {
+            throw EngineError.exception("BRIDGE not found after loading")
         }
         bridge = p
     }
@@ -72,108 +72,107 @@ final class RecipeEngine {
     /// Injects the safety tables: until that is done the engine refuses to
     /// answer — never a silent default value. - Parameter lexicon: label
     /// vocabulary for the scanner.
-    func chargerDonnees(ingredients: Data, substitutions: Data, base baseData: Data,
+    func loadData(ingredients: Data, substitutions: Data, base baseData: Data,
                         lexicon: Data? = nil) throws {
         let lex = lexicon.map { String(decoding: $0, as: UTF8.self) } ?? "null"
-        let enveloppe = """
+        let payload = """
         {"ingredients":\(String(decoding: ingredients, as: UTF8.self)),\
         "substitutions":\(String(decoding: substitutions, as: UTF8.self)),\
         "lexicon":\(lex),\
         "base":\(String(decoding: baseData, as: UTF8.self))}
         """
-        _ = try appeler("load", [enveloppe])
+        _ = try call("load", [payload])
 
-        let decodeur = JSONDecoder()
-        catalogue = try decodeur.decode([String: IngredientDefinition].self, from: ingredients)
-        base = try decodeur.decode(ReferenceTables.self, from: baseData)
+        let jsonDecoder = JSONDecoder()
+        catalogue = try jsonDecoder.decode([String: IngredientDefinition].self, from: ingredients)
+        base = try jsonDecoder.decode(ReferenceTables.self, from: baseData)
         cache.removeAll()
-        pret = true
+        isReady = true
     }
 
-    // MARK: - Appels
+    // MARK: - Calls
 
     @discardableResult
-    private func appeler(_ methode: String, _ arguments: [Any]) throws -> String {
+    private func call(_ method: String, _ arguments: [Any]) throws -> String {
         guard let bridge else { throw EngineError.exception("bridge not initialised") }
-        derniereException = nil
-        let retour = bridge.invokeMethod(methode, withArguments: arguments)
-        if let e = derniereException { throw EngineError.exception("\(methode) — \(e)") }
-        guard let texte = retour?.toString(), !texte.isEmpty, texte != "undefined" else {
-            throw EngineError.reponseVide(methode)
+        lastException = nil
+        let value = bridge.invokeMethod(method, withArguments: arguments)
+        if let e = lastException { throw EngineError.exception("\(method) — \(e)") }
+        guard let text = value?.toString(), !text.isEmpty, text != "undefined" else {
+            throw EngineError.emptyAnswer(method)
         }
-        return texte
+        return text
     }
 
-    private func decoder<T: Decodable>(_ type: T.Type, _ json: String, _ contexteErreur: String) throws -> T {
+    private func decode<T: Decodable>(_ type: T.Type, _ json: String, _ errorContext: String) throws -> T {
         guard let data = json.data(using: .utf8) else {
-            throw EngineError.decodage("\(contexteErreur) : encodage impossible")
+            throw EngineError.unreadable("\(errorContext): not UTF-8")
         }
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
-            throw EngineError.decodage("\(contexteErreur) : \(error)")
+            throw EngineError.unreadable("\(errorContext): \(error)")
         }
     }
 
-    private func key(_ profile: ChildProfile, _ nombreRecettes: Int) -> String {
-        "\(profile.ageMonths)|\(profile.allergens.sorted().joined(separator: ","))|\(nombreRecettes)"
+    private func key(_ profile: ChildProfile, _ recipeCount: Int) -> String {
+        "\(profile.ageMonths)|\(profile.allergens.sorted().joined(separator: ","))|\(recipeCount)"
     }
 
-    // MARK: - API publique
+    // MARK: - Public API
 
     /// Adapts the whole corpus at once. One round trip into JS instead of
     /// thirty, and the result is cached for this profile.
     func adapt(_ recipes: [Recipe], for profile: ChildProfile) throws -> [AdaptedRecipe] {
-        guard pret else { throw EngineError.exception("data not loaded") }
+        guard isReady else { throw EngineError.exception("data not loaded") }
         let k = key(profile, recipes.count)
         if let existing = cache[k] { return existing }
 
-        let encodeur = JSONEncoder()
-        let jsonRecettes = String(decoding: try encodeur.encode(recipes), as: UTF8.self)
-        let jsonProfil = String(decoding: try encodeur.encode(
-            ProfilPourMoteur(ageMonths: profile.ageMonths, allergens: profile.allergens)), as: UTF8.self)
+        let encoder = JSONEncoder()
+        let jsonRecipes = String(decoding: try encoder.encode(recipes), as: UTF8.self)
+        let jsonProfile = String(decoding: try encoder.encode(
+            EngineProfile(ageMonths: profile.ageMonths, allergens: profile.allergens)), as: UTF8.self)
 
-        let raw = try appeler("adaptBatch", [jsonRecettes, jsonProfil])
-        let resultats = try decoder([AdaptedRecipe].self, raw, "adapterLot")
-        cache[k] = resultats
-        return resultats
+        let raw = try call("adaptBatch", [jsonRecipes, jsonProfile])
+        let results = try decode([AdaptedRecipe].self, raw, "adaptBatch")
+        cache[k] = results
+        return results
     }
 
     func adapt(_ recipe: Recipe, for profile: ChildProfile) throws -> AdaptedRecipe {
-        let encodeur = JSONEncoder()
-        let jsonRecette = String(decoding: try encodeur.encode(recipe), as: UTF8.self)
-        let jsonProfil = String(decoding: try encodeur.encode(
-            ProfilPourMoteur(ageMonths: profile.ageMonths, allergens: profile.allergens)), as: UTF8.self)
-        let raw = try appeler("adapt", [jsonRecette, jsonProfil])
-        return try decoder(AdaptedRecipe.self, raw, "adapter")
+        let encoder = JSONEncoder()
+        let jsonRecipe = String(decoding: try encoder.encode(recipe), as: UTF8.self)
+        let jsonProfile = String(decoding: try encoder.encode(
+            EngineProfile(ageMonths: profile.ageMonths, allergens: profile.allergens)), as: UTF8.self)
+        let raw = try call("adapt", [jsonRecipe, jsonProfile])
+        return try decode(AdaptedRecipe.self, raw, "adapt")
     }
 
     func stage(for ageMonths: Int) throws -> TextureStage {
-        let raw = try appeler("stage", [ageMonths])
-        return try decoder(TextureStage.self, raw, "stage")
+        let raw = try call("stage", [ageMonths])
+        return try decode(TextureStage.self, raw, "stage")
     }
 
-    /// Reads the label of a scanned product. The engine aggregates; Swift only displays.
+    /// The week's shopping list. The engine aggregates; Swift only displays.
     func shoppingList(_ recipes: [Recipe], for profile: ChildProfile) throws -> [ShoppingItem] {
-        guard pret else { throw EngineError.exception("data not loaded") }
-        let encodeur = JSONEncoder()
-        let jsonRecettes = String(decoding: try encodeur.encode(recipes), as: UTF8.self)
-        let jsonProfil = String(decoding: try encodeur.encode(
-            ProfilPourMoteur(ageMonths: profile.ageMonths,
+        guard isReady else { throw EngineError.exception("data not loaded") }
+        let encoder = JSONEncoder()
+        let jsonRecipes = String(decoding: try encoder.encode(recipes), as: UTF8.self)
+        let jsonProfile = String(decoding: try encoder.encode(
+            EngineProfile(ageMonths: profile.ageMonths,
                              allergens: profile.allergens)), as: UTF8.self)
-        let raw = try appeler("shoppingList", [jsonRecettes, jsonProfil])
-        return try decoder([ShoppingItem].self, raw, "shoppingList")
+        let raw = try call("shoppingList", [jsonRecipes, jsonProfile])
+        return try decode([ShoppingItem].self, raw, "shoppingList")
     }
 
-    func evaluateLabel(_ texte: String, evites: [String]) throws -> ProductVerdict {
-        let jsonEvites = String(decoding: try JSONEncoder().encode(evites), as: UTF8.self)
-        let raw = try appeler("evaluateLabel", [texte, jsonEvites])
-        return try decoder(ProductVerdict.self, raw, "evaluateLabel")
+    /// Reads the ingredient list printed on a scanned product.
+    func evaluateLabel(_ text: String, avoiding: [String]) throws -> ProductVerdict {
+        let jsonAvoided = String(decoding: try JSONEncoder().encode(avoiding), as: UTF8.self)
+        let raw = try call("evaluateLabel", [text, jsonAvoided])
+        return try decode(ProductVerdict.self, raw, "evaluateLabel")
     }
 
-    // MARK: - Confort
-
-    func name(deIngredient id: String) -> String { catalogue[id]?.name ?? id }
+    // MARK: - Conveniences
 
     func allergenName(_ id: String) -> String {
         base?.allergens.first { $0.id == id }?.name ?? id
@@ -184,8 +183,8 @@ final class RecipeEngine {
     }
 }
 
-/// Forme minimale attendue par le bridge JS.
-private struct ProfilPourMoteur: Encodable {
+/// The profile as the JS bridge reads it.
+private struct EngineProfile: Encodable {
     let ageMonths: Int
     let allergens: [String]
 }

@@ -45,11 +45,8 @@ enum Tone {
 
     static let text = dyn(light: 0x17140F, dark: 0xF4F1EC)       // 15.8:1
     static let text2 = dyn(light: 0x6B635A, dark: 0x948C83)      // 5.4:1
-    /* 2.9:1 — under the body threshold ON PURPOSE. Reserved for quantities
-     * beside a name that carries the meaning, never for a word standing
-     * alone. */
-    /* One shade darker than the comp: 4.6:1 on the canvas, so the smallest
-     * text — eyebrows, the disclaimer — clears AA. */
+    /* 4.6:1 on the canvas, so the smallest text — eyebrows, the disclaimer —
+     * clears AA. */
     static let text3 = dyn(light: 0x7A7167, dark: 0x8E867D)
 
     // ---- verdicts ----
@@ -60,6 +57,9 @@ enum Tone {
     static let yes = dyn(light: 0x1E8347, dark: 0x5FD08A)      // 4.8:1 / 8.9:1
     static let swap = dyn(light: 0xA35F00, dark: 0xF0AC46)     // 4.8:1 / 9.4:1
     static let no = dyn(light: 0xC4291C, dark: 0xFF5B4F)       // 5.9:1 / 6.4:1
+    /// Amber words on an amber wash: one step darker in light, where the
+    /// verdict amber falls to 4.1:1 on its own wash.
+    static let swapInk = dyn(light: 0x955700, dark: 0xF0AC46)
 
     // ---- brand ----
     // Actions, selection, the active tab. NEVER a verdict.
@@ -89,11 +89,22 @@ enum Tone {
 
     /// The label over a photo. Brighter than brand so it survives the veil.
     static let heroAccent = Color(red: 1, green: 0.66, blue: 0.56)
-    static let brandDeep = dyn(light: 0xC0421F, dark: 0xC03A20)
+
+    // ---- fills under white text ----
+    /* The dark-mode inks above are 2 to 3:1 under white. These fills hold
+     * 5:1 or better in both appearances. */
+    static let brandFillTop = fixed(0xC8401F)
+    static let brandFill = fixed(0xBA381E)
+    static let yesFill = fixed(0x187540)
+    static let swapFill = fixed(0x955700)
+    static let noFill = fixed(0xBC261A)
+    /// Text on a fill, and its quieter second line.
+    static let onFill = Color.white
+    static let onFill2 = Color.white.opacity(0.85)
 
     /// The gradient on a primary button. Two stops, top-lit.
     static var brandGradient: LinearGradient {
-        LinearGradient(colors: [brand, brandDeep],
+        LinearGradient(colors: [brandFillTop, brandFill],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
@@ -103,16 +114,13 @@ enum Tone {
     }
 
     // ---- names the rest of the app already uses ----
-    // Kept as aliases rather than renamed everywhere: a rename that touches
-    // One helper rather than twenty call sites, so none is missed.
+    // Kept as aliases rather than renamed at every call site.
 
     static var surface: Color { cardTop }
     static var textSecondary: Color { text2 }
     static var textTertiary: Color { text3 }
 
-    /// Verdict washes, for banners and cards that carry a status.
-    static let yesWash = dyn(light: 0xEFF6F1, dark: 0x0F2214)
-    static let swapWash = dyn(light: 0xFDF5E9, dark: 0x2A1E0A)
+    private static func fixed(_ hex: UInt32) -> Color { Color(UIColor(hex: hex)) }
     private static func dyn(light: UInt32, dark: UInt32, darkAlpha: Double = 1) -> Color {
         Color(UIColor { t in
             t.userInterfaceStyle == .dark
@@ -146,7 +154,7 @@ struct TypeSpec {
 }
 
 /// Eight sizes, by name. Every text in the app uses one of them; the weight
-/// is the call site's. Nothing under ten points.
+/// is the call site's. Nothing under ten points, and no sentence under eleven.
 enum Type {
     static let display = TypeSpec(32, .bold)
     static let title = TypeSpec(22, .bold)
@@ -155,6 +163,8 @@ enum Type {
     static let secondary = TypeSpec(13)
     static let caption = TypeSpec(12)
     static let label = TypeSpec(11, .bold)
+    /// Eleven points, regular: a sentence at the label's size.
+    static let note = TypeSpec(11)
     static let micro = TypeSpec(10)
 }
 
@@ -231,12 +241,18 @@ enum Layout {
     static let topVeil: CGFloat = 150
 
     static let cardRadius: CGFloat = 20
-    /// The 2026 bento exaggerates the radius: tiles read as tactile rather
-    /// than rectangular.
-    static let tileRadius: CGFloat = 30
     static let sheetRadius: CGFloat = 30
     static let thumb: CGFloat = 66
     static let thumbRadius: CGFloat = 20
+}
+
+extension View {
+    /// Extends the touch area of a control drawn smaller than 44 points. The
+    /// padding is taken back after the hit shape is set, so nothing moves.
+    func tapArea(_ drawn: CGFloat, _ edges: Edge.Set = .all) -> some View {
+        let reach = max(0, (Layout.tap - drawn) / 2)
+        return padding(edges, reach).contentShape(.rect).padding(edges, -reach)
+    }
 }
 
 // MARK: - Liquid Glass
@@ -392,31 +408,39 @@ extension RecipeStatus {
 // MARK: - Buttons
 
 /// The primary action: a two-stop gradient, a specular top edge, and a shadow
-/// in the brand's own colour. A flat fill reads as cheap at this size.
+/// in the brand's own colour. Disabled, it goes flat and grey.
 struct PrimaryButton: ButtonStyle {
+    var height: CGFloat = 54
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaledFont(Type.body, weight: .semibold)
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 54)
-            .background {
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
-                    .fill(Tone.brandGradient)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 19, style: .continuous)
-                            .strokeBorder(.white.opacity(0.32), lineWidth: 0.75)
-                    }
-            }
-            .shadow(color: Tone.brandDeep.opacity(0.42), radius: 16, y: 10)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.soft(0.16), value: configuration.isPressed)
+        PrimaryButtonBody(configuration: configuration, height: height)
     }
 }
 
-// MARK: - Top bar
+private struct PrimaryButtonBody: View {
+    let configuration: PrimaryButton.Configuration
+    let height: CGFloat
+    @Environment(\.isEnabled) private var isEnabled
 
-extension View {
+    var body: some View {
+        configuration.label
+            .scaledFont(Type.body, weight: .semibold)
+            .foregroundStyle(isEnabled ? Tone.onFill : Tone.text3)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .background {
+                RoundedRectangle(cornerRadius: 19, style: .continuous)
+                    .fill(isEnabled ? AnyShapeStyle(Tone.brandGradient)
+                                    : AnyShapeStyle(Tone.text.opacity(0.08)))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 19, style: .continuous)
+                            .strokeBorder(.white.opacity(isEnabled ? 0.32 : 0), lineWidth: 0.75)
+                    }
+            }
+            .shadow(color: Tone.brandFill.opacity(isEnabled ? 0.42 : 0), radius: 16, y: 10)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.soft(0.16), value: configuration.isPressed)
+    }
 }
 
 // MARK: - The soft top bar

@@ -411,9 +411,9 @@ function visuel(r, res){
     return '<img src="' + ech(r.image) + '" alt="" loading="lazy" '
       + 'style="width:100%;height:100%;object-fit:cover" '
       + 'onerror="this.parentNode.innerHTML=this.getAttribute(\'data-repli\')" '
-      + 'data-repli="' + ech(Illustration.plat(res, donnees.catalogue, r.categorie)) + '">';
+      + 'data-repli="' + ech(Illustration.dish(res, donnees.catalogue, r.categorie)) + '">';
   }
-  return Illustration.plat(res, donnees.catalogue, r.categorie);
+  return Illustration.dish(res, donnees.catalogue, r.categorie);
 }
 function sansAcc(t){ return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(); }
 function fqte(q){ return String(q).replace(".", ","); }
@@ -642,7 +642,7 @@ function rendreAccueil(){
       + '<div class="grille-all">' + liste.map(function(id){
           var a = DONNEES.base.allergenes.find(function(x){return x.id===id;});
           return '<button class="all-btn" aria-pressed="'+(b.allergenes.indexOf(id)!==-1)+'" data-all="'+id+'">'
-            + Illustration.glyphe(id) + '<span>'+ech(a.nom)+'</span></button>';
+            + Illustration.glyph(id) + '<span>'+ech(a.nom)+'</span></button>';
         }).join("") + '</div>'
       + (etat.autresOuverts ? '' : '<button class="lien-plus" id="aAutres">+ Voir les 5 autres allergènes</button>')
       + (b.allergenes.length ? '' : '<p class="aucune-all">Aucun pour l\u2019instant — c\u2019est correct, ça se change en tout temps.</p>')
@@ -754,7 +754,7 @@ function rendreFeuille(){
     + liste.map(function(id){
         var a = DONNEES.base.allergenes.find(function(x){return x.id===id;});
         return '<button class="all-btn" aria-pressed="'+(f.allergenes.indexOf(id)!==-1)+'" data-fall="'+id+'">'
-          + Illustration.glyphe(id) + '<span>'+ech(a.nom)+'</span></button>';
+          + Illustration.glyph(id) + '<span>'+ech(a.nom)+'</span></button>';
       }).join("") + '</div>'
     + (f.autres ? '' : '<button class="lien-plus" id="fAutres">+ Voir les 5 autres allergènes</button>') + '</div>'
     + '<div class="f-actions"><button class="btn btn-principal" id="fOk">Enregistrer</button>'
@@ -804,7 +804,7 @@ function reindexer(){
 reindexer();
 function calculer(prof){
   return recettes.filter(function(r){ return !estVerrouillee(r); }).map(function(r){
-    return { r:r, res:Engine.adapterRecette(r, {allergenes:prof.allergenes, ageMois:prof.ageMois}, donnees) };
+    return { r:r, res:Engine.adaptRecipe(r, {allergens:prof.allergenes, ageMonths:prof.ageMois}, donnees) };
   });
 }
 function passeFiltres(p){
@@ -992,7 +992,7 @@ function ouvrirFiche(id){
   var r = recettes.find(function(x){ return x.id===id; });
   if(!r) return;
   var prof = profilResolu();
-  var res = Engine.adapterRecette(r, {allergenes:prof.allergenes, ageMois:prof.ageMois}, donnees);
+  var res = Engine.adaptRecipe(r, {allergens:prof.allergenes, ageMonths:prof.ageMois}, donnees);
   etat.ficheOuverte = id;
 
   var vcls, vic, vtt, vss;

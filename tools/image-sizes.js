@@ -54,7 +54,7 @@ try { manifest = JSON.parse(fs.readFileSync(path.join(root, "generation/images/m
 catch (e) {}
 const claimed = {};
 Object.keys(manifest).forEach(function (id) {
-  if (manifest[id].fichier) claimed[path.basename(manifest[id].fichier)] = manifest[id].largeur;
+  if (manifest[id].file) claimed[path.basename(manifest[id].file)] = manifest[id].width;
 });
 
 const files = fs.readdirSync(dir).filter(function (f) { return /\.(png|webp|jpe?g)$/i.test(f); });

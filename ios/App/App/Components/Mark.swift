@@ -2,6 +2,7 @@
 // @2x/@3x, and no drift between light and dark. Mark.swift
 
 import SwiftUI
+import UIKit
 
 struct BoucheesMark: View {
     var size: CGFloat = 32
@@ -94,10 +95,15 @@ struct LaunchView: View {
         .task { await run() }
     }
 
+    /// The springs, or no movement at all when the parent asked for less motion.
+    private func motion(_ spring: Animation) -> Animation? {
+        UIAccessibility.isReduceMotionEnabled ? nil : spring
+    }
+
     private func run() async {
         /* A settle, not a bounce: 0.82 up past 1 and back. The overshoot is
          * what makes it feel like an object landing rather than a fade. */
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.62)) {
+        withAnimation(motion(.spring(response: 0.42, dampingFraction: 0.62))) {
             settled = true
         }
 
@@ -105,7 +111,7 @@ struct LaunchView: View {
         /* The bite lands with more spring than the mark — it is a smaller
          * thing arriving faster, and the extra bounce is what reads as a
          * bite rather than a dot appearing. */
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.5)) {
+        withAnimation(motion(.spring(response: 0.34, dampingFraction: 0.5))) {
             bitten = true
         }
 

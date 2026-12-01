@@ -28,10 +28,10 @@ function fieldsOf(structName) {
     const f = line.match(/^\s*(?:let|var)\s+(\w+)\s*:\s*(.+)$/);
     if (!f) return;
     const rest = f[2].trim();
-    const suivante = (lines[idx + 1] || "").trim();
+    const nextLine = (lines[idx + 1] || "").trim();
     /* A type annotation never holds a brace: one on the line, or opening
      * the next, means a computed property. */
-    if (rest.includes("{") || suivante.startsWith("{")) return;
+    if (rest.includes("{") || nextLine.startsWith("{")) return;
     if (rest.includes("=")) return;                                /* has a default */
     out.push({ name: f[1], optional: rest.replace(/\s*\{.*$/, "").trim().endsWith("?") });
   });
@@ -114,7 +114,7 @@ const emitted = { status: new Set(), ingredientStatus: new Set(), level: new Set
 [[[], 6], [["milk"], 9], [["egg", "milk", "peanut"], 24], [["wheat", "soy"], 12],
  [["tree_nut"], 48], [["fish", "shellfish"], 18]].forEach(function (p) {
   corpus.forEach(function (r) {
-    const res = Engine.adapterRecette(r, { allergens: p[0], ageMois: p[1] }, data);
+    const res = Engine.adaptRecipe(r, { allergens: p[0], ageMonths: p[1] }, data);
     emitted.status.add(res.status);
     (res.ingredients || []).forEach(function (i) { if (i.status) emitted.ingredientStatus.add(i.status); });
     (res.alerts || []).forEach(function (a) { if (a.level) emitted.level.add(a.level); });
@@ -139,25 +139,25 @@ const engineSwift = fs.readFileSync(path.join(root, "ios/App/App/Core/RecipeEngi
 const exposed = (bridge.match(/^\s{4}(\w+): function/gm) || []).map(function (l) {
   return l.trim().split(":")[0];
 });
-const called = Array.from(new Set((engineSwift.match(/appeler\("(\w+)"/g) || []).map(function (l) {
+const called = Array.from(new Set((engineSwift.match(/\bcall\("(\w+)"/g) || []).map(function (l) {
   return l.match(/"(\w+)"/)[1];
 })));
 called.forEach(function (nameCalled) {
   if (exposed.indexOf(nameCalled) === -1) {
-    problems.push("the Swift calls PONT." + nameCalled + "(), which the bridge does not expose" +
+    problems.push("the Swift calls BRIDGE." + nameCalled + "(), which the bridge does not expose" +
       "  (it exposes: " + exposed.join(", ") + ")");
   }
 });
 
 /* The profile crosses the bridge as JSON: the keys Swift encodes must be the
  * keys the bridge reads, or an age rule is skipped without any error. */
-const profileSent = ((engineSwift.match(/struct ProfilPourMoteur[^{]*\{([^}]*)\}/) || [])[1] || "")
+const profileSent = ((engineSwift.match(/struct EngineProfile[^{]*\{([^}]*)\}/) || [])[1] || "")
   .split("\n").map(function (l) { return (l.match(/^\s*let\s+(\w+)\s*:/) || [])[1]; }).filter(Boolean);
 const profileRead = Array.from(new Set(
   (((bridge.match(/function engineProfile\([^)]*\)\s*\{([\s\S]*?)\n  \}/) || [])[1] || "")
     .match(/\bp\.(\w+)/g) || []).map(function (k) { return k.slice(2); })
 ));
-if (!profileSent.length) problems.push("struct ProfilPourMoteur not found in RecipeEngine.swift");
+if (!profileSent.length) problems.push("struct EngineProfile not found in RecipeEngine.swift");
 if (!profileRead.length) problems.push("engineProfile() not found in native-bridge.js");
 if (profileSent.length && profileRead.length) {
   profileRead.forEach(function (k) {
@@ -175,25 +175,24 @@ if (profileSent.length && profileRead.length) {
 }
 
 /* ---------- the scanner verdict, nested inside a struct ------------------- */
-/* The enum walk above only finds TOP-LEVEL enums, so ProductVerdict.Statut
- * escaped it — and it had drifted exactly like the others: the bridge emits
- * safe/avoid/uncertain while Swift declared sur/a_eviter/incertain. */
+/* The enum walk above only finds top-level enums, so ProductVerdict.Status
+ * is checked here: the bridge's statuses must all be declared in Swift. */
 const bridgeSrc = fs.readFileSync(path.join(root, "engine/native-bridge.js"), "utf8");
-const statutsEmis = Array.from(new Set(
+const statusesEmitted = Array.from(new Set(
   (bridgeSrc.match(/status\s*=\s*"(\w+)"/g) || []).map(function (m) { return m.match(/"(\w+)"/)[1]; })
 ));
-const blocStatut = swift.match(/enum Statut[^{]*\{((?:.|\n)*?)\n\s*\}/);
-if (!blocStatut) {
-  problems.push("enum Statut not found in Models.swift");
+const statusBlock = swift.match(/enum Status[^{]*\{((?:.|\n)*?)\n\s*\}/);
+if (!statusBlock) {
+  problems.push("enum Status not found in Models.swift");
 } else {
-  const declares = blocStatut[1]
+  const declared = statusBlock[1]
     .split("\n").filter(function (l) { return /^\s*case\s/.test(l); }).join(" ")
     .replace(/case|=/g, " ").split(/[\s,]+/)
     .map(function (w) { return w.replace(/"/g, "").trim(); }).filter(Boolean);
-  statutsEmis.forEach(function (v) {
-    if (declares.indexOf(v) === -1) {
-      problems.push('scanner verdict: the bridge emits "' + v + '" which ProductVerdict.Statut ' +
-        "does not declare  (it declares: " + declares.join(", ") + ") — every scan would " +
+  statusesEmitted.forEach(function (v) {
+    if (declared.indexOf(v) === -1) {
+      problems.push('scanner verdict: the bridge emits "' + v + '" which ProductVerdict.Status ' +
+        "does not declare  (it declares: " + declared.join(", ") + ") — every scan would " +
         "fall through to the fallback");
     }
   });
@@ -201,7 +200,7 @@ if (!blocStatut) {
 
 /* A swift field that matches nothing in the data: `Recipe.lot` decoded to nil
  * on every recipe because the published field is called `batch`. */
-(function champsOrphelins() {
+(function orphanFields() {
   var swiftPath = path.join(__dirname, "..", "ios/App/App/Models/Models.swift");
   if (!fs.existsSync(swiftPath)) return;
 
@@ -209,27 +208,27 @@ if (!blocStatut) {
   /* `struct Recipe[^{]*` also matched RecipeIngredient, so a field that is
    * perfectly valid there was reported as orphaned. The word boundary keeps
    * it to the type we mean. */
-  var bloc = swift.match(/struct Recipe(?![A-Za-z])[^{]*\{([\s\S]*?)\n\}/);
-  if (!bloc) return;
+  var block = swift.match(/struct Recipe(?![A-Za-z])[^{]*\{([\s\S]*?)\n\}/);
+  if (!block) return;
 
-  var champs = [];
+  var fields = [];
   var re = /^\s*let (\w+): ([\w\[\]?]+)/gm, m;
-  while ((m = re.exec(bloc[1])) !== null) {
-    if (m[2].slice(-1) === "?") champs.push(m[1]);
+  while ((m = re.exec(block[1])) !== null) {
+    if (m[2].slice(-1) === "?") fields.push(m[1]);
   }
 
   /* Filled by the app, the ratings endpoint or an optional pipeline step —
-   * `thumb` appears once PHOTOS-REDUIRE.command has run — never by the corpus. */
-  var locaux = ["source", "image", "imageReviewed", "stepsOriginal",
+   * `thumb` appears once PHOTOS-SHRINK.command has run — never by the corpus. */
+  var localOnly = ["source", "image", "imageReviewed", "stepsOriginal",
                 "votes", "average", "myRating", "thumb"];
-  var vus = {};
+  var seen = {};
 
   function scan(f) {
     if (!fs.existsSync(f)) return;
     var c = JSON.parse(fs.readFileSync(f, "utf8"));
     var arr = Array.isArray(c) ? c : (c.recipes || []);
     arr.forEach(function (r) {
-      Object.keys(r).forEach(function (k) { vus[k] = true; });
+      Object.keys(r).forEach(function (k) { seen[k] = true; });
     });
   }
 
@@ -244,8 +243,8 @@ if (!blocStatut) {
     });
   }
 
-  champs.forEach(function (c) {
-    if (!vus[c] && locaux.indexOf(c) === -1) {
+  fields.forEach(function (c) {
+    if (!seen[c] && localOnly.indexOf(c) === -1) {
       problems.push("Recipe." + c + " matches no field in any data file — an " +
         "optional that matches nothing decodes to nil in silence");
     }

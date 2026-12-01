@@ -367,33 +367,18 @@ svg{display:block}
 <div class="fiche" id="fiche" role="dialog" aria-modal="true" aria-label="Recette"><div id="ficheContenu"></div></div>
 
 <script>
-/* Substitution engine — the only place that decides anything.
- *
- * Zero dependencies, UMD, runs identically in Node, a browser and
- * JavaScriptCore. That is deliberate: one engine means one truth, and on food
- * allergies a second implementation would be a second truth.
- *
- * INVARIANTS, PROVEN BY THE TEST SUITE
- *   - An adapted recipe never contains an avoided allergen.
- *   - No substitute is ever offered below its minimum age.
- *   - Allergens are DERIVED from the ingredient catalogue, never read off an
- *     external label. A partner feed can be wrong; our catalogue is the
- *     reference.
- *   - When no safe substitute exists, the recipe is marked not_adaptable with
- *     a blocking alert. Never a silent removal — a parent must see the reason.
- *   - Age rules apply to the FINAL ingredient, after substitution. Swapping in
- *     honey for a nine-month-old would otherwise slip through.
- */
-(function (racine, fabrique) {
-  if (typeof module !== "undefined" && module.exports) module.exports = fabrique();
-  else racine.Engine = fabrique();
+/* Substitution engine — the only place that decides anything: zero
+ * dependencies, UMD, runs identically in Node, a browser and JavaScriptCore. */
+(function (root, factory) {
+  if (typeof module !== "undefined" && module.exports) module.exports = factory();
+  else root.Engine = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  /* ---------- utilitaires ---------- */
+  /* ---------- helpers ---------- */
 
-  function roleDe(usage, def) {
-    return usage.role || (def && def.roles && def.roles[0]) || "autre";
+  function roleOf(usage, def) {
+    return usage.role || (def && def.roles && def.roles[0]) || "other";
   }
 
   function intersection(a, b) {
@@ -402,104 +387,303 @@ svg{display:block}
 
   /* Allergen families present in a list of ingredient usages, derived from the
    * catalogue — never read off an external label. */
-  function allergenesDe(usages, catalogue) {
-    var vus = {};
+  function allergensOf(usages, catalogue) {
+    var seen = {};
     usages.forEach(function (u) {
       if (u.status === "omitted" || u.status === "blocked") return;
       var id = u.to || u.id;
       var def = catalogue[id];
       if (!def) return;
-      def.allergens.forEach(function (a) { vus[a] = true; });
+      def.allergens.forEach(function (a) { seen[a] = true; });
     });
-    return Object.keys(vus).sort();
+    return Object.keys(seen).sort();
   }
 
-  function analyserAllergenes(recette, catalogue) {
-    return allergenesDe(recette.ingredients, catalogue);
+  function analyseAllergens(recipe, catalogue) {
+    return allergensOf(recipe.ingredients, catalogue);
+  }
+
+  /* Brings the step text in line with the adapted ingredient list: a swapped
+   * ingredient takes its replacement's name, an omitted one is marked as
+   * left out. Longest name first, so "cow's milk" is matched before "milk". */
+  function rewriteSteps(steps, ingredients) {
+    if (!steps || !steps.length) return steps;
+
+    var changed = ingredients
+      .filter(function (i) { return (i.status === "swapped" && i.toName) || i.status === "omitted"; })
+      .sort(function (a, b) { return b.name.length - a.name.length; });
+    if (!changed.length) return steps;
+
+    return steps.map(function (step) {
+      var text = typeof step === "string" ? step : step.text;
+      if (!text) return step;
+
+      changed.forEach(function (i) {
+        var mention = mentionOf(i.name, text);
+        if (!mention) return;
+        text = text.replace(mention, function (found) {
+          if (i.status === "omitted") return found + " (left out)";
+          /* A name that opens a sentence stays capitalised. */
+          return found[0] === found[0].toUpperCase()
+            ? i.toName.charAt(0).toUpperCase() + i.toName.slice(1)
+            : i.toName.charAt(0).toLowerCase() + i.toName.slice(1);
+        });
+      });
+
+      return typeof step === "string" ? text : Object.assign({}, step, { text: text });
+    });
+  }
+
+  /* How a step names an ingredient: the full catalogue name when the text has
+   * it, otherwise its head noun with any leading words of the name, so
+   * "peanut butter" is matched whole. Plurals are allowed. */
+  function mentionOf(name, text) {
+    var full = new RegExp("\\b" + escapeRegExp(name) + "s?\\b", "gi");
+    if (full.test(text)) { full.lastIndex = 0; return full; }
+    var head = headNoun(name);
+    if (!head) return null;
+    return new RegExp("\\b(?:" + wordsBefore(name, head) + "\\s+)?" + escapeRegExp(head) + "s?\\b", "gi");
+  }
+
+  /* "Cow's milk" -> "milk". Skips words that are too generic to match safely. */
+  function headNoun(name) {
+    var words = String(name).toLowerCase().split(/[\s']+/).filter(Boolean);
+    var last = words[words.length - 1];
+    if (!last || last.length < 3) return null;
+    if (["oil", "water", "salt", "sugar", "powder"].indexOf(last) !== -1) return null;
+    return last;
+  }
+
+  /* The words that sit before the head noun, as an alternation: for
+   * "Peanut butter" and head "butter", this yields "peanut". */
+  function wordsBefore(name, head) {
+    var words = String(name).toLowerCase().split(/[\s']+/).filter(Boolean);
+    var before = words.slice(0, words.lastIndexOf(head)).filter(function (m) {
+      return m.length > 2;
+    });
+    return before.length ? before.map(escapeRegExp).join("|") : "";
+  }
+
+  function escapeRegExp(t) {
+    return String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\/*__MOTEUR__*/");
+  }
+
+  /* Everything a parent buys for one batch, already adapted: no milk on the
+   * list, fortified soy beverage instead, with the swap noted so they know
+   * why when they are standing in front of the shelf. */
+  function shoppingList(recipes, options, data) {
+    var catalogue = data.catalogue;
+    var lines = {};
+
+    recipes.forEach(function (recipe) {
+      var adapted = adaptRecipe(recipe, options, data);
+
+      adapted.ingredients.forEach(function (ing) {
+        if (ing.status === "omitted") return;
+
+        var name = ing.toName || ing.name;
+        var key = name.toLowerCase();
+
+        if (!lines[key]) {
+          var def = catalogue && catalogue[ing.to || ing.id];
+          lines[key] = {
+            name: name,
+            aisle: aisleFor(ing, catalogue),
+            /* A pantry staple: salt, oil, baking powder. Listed apart, and not
+             * counted as something to buy. */
+            staple: !!(def && def.staple),
+            quantities: [],
+            recipes: [],
+            replaces: ing.status === "swapped" ? ing.name : null
+          };
+        }
+
+        var line = lines[key];
+        if (line.recipes.indexOf(recipe.name) === -1) {
+          line.recipes.push(recipe.name);
+        }
+
+        /* qty arrives as a bare number from the published batches and as
+         * { value } from the local corpus. Accept both rather than depending
+         * on which path loaded the recipe. */
+        var value = typeof ing.qty === "number" ? ing.qty
+                   : (ing.qty && ing.qty.value) || 0;
+        if (value) {
+          var unit = ing.unit || "";
+          var existing = null;
+          for (var i = 0; i < line.quantities.length; i++) {
+            if (line.quantities[i].unit === unit) { existing = line.quantities[i]; break; }
+          }
+          if (existing) existing.value += value;
+          else line.quantities.push({ value: value, unit: unit });
+        }
+      });
+    });
+
+    var output = [];
+    for (var k in lines) { if (lines.hasOwnProperty(k)) output.push(lines[k]); }
+
+    return output.sort(function (a, b) {
+      if (a.aisle !== b.aisle) {
+        return AISLE_ORDER.indexOf(a.aisle) - AISLE_ORDER.indexOf(b.aisle);
+      }
+      return a.name.localeCompare(b.name);
+    });
+  }
+
+  /* A parent walks a store by section, so a list ordered any other way costs
+   * them laps. The aisle comes from the ingredient's own role in the
+   * catalogue — no new data to maintain. */
+  var AISLE_ORDER = ["produce", "protein", "refrigerated", "pantry", "frozen", "other"];
+
+  var AISLE_BY_ROLE = {
+    vegetable: "produce", fruit: "produce",
+    protein: "protein",
+    dairy: "refrigerated", liquid: "refrigerated",
+    flour: "pantry", binder: "pantry", sweetener: "pantry",
+    seasoning: "pantry", fat: "pantry", leavening: "pantry", topping: "pantry"
+  };
+
+  function aisleFor(ing, catalogue) {
+    var id = ing.to || ing.id;
+    var def = catalogue && catalogue[id];
+    var roles = (def && def.roles) || [];
+    for (var i = 0; i < roles.length; i++) {
+      if (AISLE_BY_ROLE[roles[i]]) return AISLE_BY_ROLE[roles[i]];
+    }
+    return "other";
   }
 
   /* Texture stage that applies to a given age. */
-  function stadePour(ageMois, base) {
+  function stageFor(ageMonths, base) {
     for (var i = 0; i < base.stages.length; i++) {
       var s = base.stages[i];
-      if (ageMois >= s.min && ageMois <= s.max) return s;
+      if (ageMonths >= s.min && ageMonths <= s.max) return s;
     }
     return base.stages[base.stages.length - 1];
   }
 
   /* First age rule that applies to an ingredient at a given age. Rules are
    * ordered youngest bracket first in base.ageRules; the first match wins. */
-  function interditPour(id, ageMois, base) {
+  function ageRuleFor(id, ageMonths, base) {
     for (var i = 0; i < base.ageRules.length; i++) {
       var r = base.ageRules[i];
-      if (r.target === id && ageMois < r.beforeMonths) return r;
+      if (r.target === id && ageMonths < r.beforeMonths) return r;
     }
     return null;
   }
 
   /* Substitution rule for (ingredient, role). */
-  function reglePour(id, role, tableSubst) {
-    for (var i = 0; i < tableSubst.length; i++) {
-      var r = tableSubst[i];
+  function ruleFor(id, role, substitutions) {
+    for (var i = 0; i < substitutions.length; i++) {
+      var r = substitutions[i];
       if (r.target === id && r.role === role) return r;
     }
     return null;
   }
 
   /* Deterministic pick of a substitute: the first option in the table that
-   * (1) introduces no avoided allergen,
-   * (2) meets its own minimum age,
-   * (3) is not itself blocked at that age with no way out.
-   * Retourne null si aucune option ne passe. */
-  function choisirSubstitut(regle, allergenesEvites, ageMois, catalogue, base) {
-    if (!regle) return null;
-    for (var i = 0; i < regle.options.length; i++) {
-      var o = regle.options[i];
-      if (o.minAgeMonths > ageMois) continue;
+   * (1) introduces no avoided allergen, (2) meets its own minimum age, (3) is
+   * not itself blocked at that age with no way out. */
+  function chooseSubstitute(rule, avoidedAllergens, ageMonths, catalogue, base) {
+    if (!rule) return null;
+    for (var i = 0; i < rule.options.length; i++) {
+      var o = rule.options[i];
+      if (o.minAgeMonths > ageMonths) continue;
       if (o.id === "_omit") return o;
       var def = catalogue[o.id];
       if (!def) continue;
-      if (intersection(def.allergens, allergenesEvites).length > 0) continue;
-      var interdit = interditPour(o.id, ageMois, base);
-      if (interdit && interdit.action.type === "block") continue;
+      if (intersection(def.allergens, avoidedAllergens).length > 0) continue;
+      var ageRule = ageRuleFor(o.id, ageMonths, base);
+      if (ageRule && ageRule.action.type === "block") continue;
       return o;
     }
     return null;
   }
 
-  /* ---------- fonction principale ---------- */
+  /* The substitute's own quantity, read from its ratio: a count becomes a
+   * measure ("60 ml per egg"), a rate scales ("15 ml per 30 g"), a share
+   * applies ("half the amount"). The first amount is the substitute's. */
+  function measure(item) {
+    var qty = typeof item.qty === "number" ? item.qty : (item.qty && item.qty.value);
+    if (!(qty > 0)) return;
+    var ratio = String(item.ratio || "");
+    var perItem = /^(\d+(?:\.\d+)?) (ml|g)\b.*? per (?:(\d+) )?(?!(?:ml|g)\b)[a-z]+(?:,.*)?$/i.exec(ratio);
+    if (item.unit === "unit" && perItem) {
+      return setQuantity(item, qty * Number(perItem[1]) / Number(perItem[3] || 1), perItem[2]);
+    }
+    var rate = /^(\d+(?:\.\d+)?) (ml|g) per (\d+(?:\.\d+)?) (ml|g)\b/i.exec(ratio);
+    if (rate && item.unit === rate[4]) {
+      return setQuantity(item, qty * Number(rate[1]) / Number(rate[3]), rate[2]);
+    }
+    if (rate) {
+      /* Grams against millilitres: no honest number, so the ratio carries
+       * the recipe's own amount and the parent measures. */
+      item.ratio = ratio + " \u2014 the recipe uses " + qty + " " + item.unit + " of " + item.name.toLowerCase();
+      item.qty = "";
+      item.unit = "";
+      return;
+    }
+    var percent = /^(\d+)% of\b/i.exec(ratio);
+    var share = percent ? Number(percent[1]) / 100
+              : /^half\b/i.test(ratio) ? 1 / 2
+              : /^one third\b/i.test(ratio) ? 1 / 3 : null;
+    if (share) setQuantity(item, qty * share, item.unit);
+  }
 
-  /* adapterRecette(recette, { allergens: [...], ageMois: n }, donnees)
-   * donnees = { catalogue, substitutions, base }
-   * Returns a complete object: ingredients carrying the origin of every
-   * decision, graded alerts, texture guidance, overall status. */
-  function adapterRecette(recette, options, donnees) {
-    var evites = (options.allergens || []).slice().sort();
-    var ageMois = options.ageMois;
-    var catalogue = donnees.catalogue;
-    var base = donnees.base;
+  function setQuantity(item, value, unit) {
+    item.qty = Math.max(1, Math.round(value));
+    item.unit = unit;
+  }
 
-    var resultat = {
-      id: recette.id,
-      name: recette.name,
-      status: "as_is",          /* telle_quelle | adaptee | non_adaptable */
+  /* ---------- main function ---------- */
+
+  /* adaptRecipe(recipe, { allergens: [...], ageMonths: n }, data), with
+   * data = { catalogue, substitutions, base }: every ingredient with the
+   * origin of its decision, graded alerts, the texture and the steps. */
+  function adaptRecipe(recipe, options, data) {
+    var avoided = (options.allergens || []).slice().sort();
+    var ageMonths = options.ageMonths;
+    var catalogue = data.catalogue;
+    var base = data.base;
+
+    var result = {
+      id: recipe.id,
+      name: recipe.name,
+      status: "as_is",          /* as_is | adapted | not_adaptable */
       swapCount: 0,
       ingredients: [],
       alerts: [],
-      texture: stadePour(ageMois, base),
-      steps: recette.steps
+      texture: stageFor(ageMonths, base),
+      steps: recipe.steps
     };
 
-    if (ageMois < recette.minAgeMonths) {
-      resultat.alerts.push({
+    if (ageMonths < recipe.minAgeMonths) {
+      result.alerts.push({
         level: "caution",
-        message: "This recipe is written for " + recette.minAgeMonths + " months and up — texture and shape need rethinking below that age."
+        message: "This recipe is written for " + recipe.minAgeMonths + " months and up — texture and shape need rethinking below that age."
       });
     }
 
-    recette.ingredients.forEach(function (usage) {
+    /* An ingredient the catalogue does not know carries unknown allergens, so
+     * the recipe cannot be called safe. The validator refuses these upstream;
+     * this is the second line, for a corrupt file or a future import. */
+    var unknown = (recipe.ingredients || []).filter(function (u) {
+      return !catalogue[u.to || u.id];
+    });
+    if (unknown.length) {
+      result.status = "not_adaptable";
+      result.alerts.push({
+        level: "blocking",
+        message: "This recipe uses an ingredient the safety tables do not know: " +
+                 unknown.map(function (u) { return u.to || u.id; }).join(", ") + "."
+      });
+      return result;
+    }
+
+    recipe.ingredients.forEach(function (usage) {
       var def = catalogue[usage.id];
-      var role = roleDe(usage, def);
+      var role = roleOf(usage, def);
       var item = {
         id: usage.id,
         name: def ? def.name : usage.id,
@@ -511,216 +695,215 @@ svg{display:block}
       if (def && def.note) item.ingredientNote = def.note;
 
       /* 1 — allergen conflict on the original ingredient */
-      var conflit = def ? intersection(def.allergens, evites) : [];
-      if (conflit.length > 0) {
-        var regle = reglePour(usage.id, role, donnees.substitutions);
-        var choix = choisirSubstitut(regle, evites, ageMois, catalogue, base);
-        if (!choix) {
+      var conflict = def ? intersection(def.allergens, avoided) : [];
+      if (conflict.length > 0) {
+        var rule = ruleFor(usage.id, role, data.substitutions);
+        var choice = chooseSubstitute(rule, avoided, ageMonths, catalogue, base);
+        if (!choice) {
           item.status = "blocked";
-          item.reason = "Contains: " + conflit.join(", ");
-          resultat.status = "not_adaptable";
-          resultat.alerts.push({
+          item.reason = "Contains: " + conflict.join(", ");
+          result.status = "not_adaptable";
+          result.alerts.push({
             level: "blocking",
-            message: "No safe substitute for " + item.name + " (" + conflit.join(", ") + ") at this age."
+            message: "No safe substitute for " + item.name + " (" + conflict.join(", ") + ") at this age."
           });
-        } else if (choix.id === "_omit") {
+        } else if (choice.id === "_omit") {
           item.status = "omitted";
-          item.reason = "Contains: " + conflit.join(", ");
-          item.ratio = choix.ratio;
-          resultat.swapCount++;
+          item.reason = "Contains: " + conflict.join(", ");
+          item.ratio = choice.ratio;
+          result.swapCount++;
         } else {
-          var defSub = catalogue[choix.id];
+          var defSub = catalogue[choice.id];
           item.status = "swapped";
-          item.to = choix.id;
+          item.to = choice.id;
           item.toName = defSub.name;
-          item.ratio = choix.ratio;
-          item.reason = "Contains: " + conflit.join(", ");
-          if (choix.note) item.substituteNote = choix.note;
+          item.ratio = choice.ratio;
+          item.reason = "Contains: " + conflict.join(", ");
+          if (choice.note) item.substituteNote = choice.note;
           if (defSub.note) item.ingredientNote = defSub.note;
-          resultat.swapCount++;
+          result.swapCount++;
         }
       }
 
       /* 2 — age rules on the FINAL ingredient (original or substitute) */
       if (item.status !== "blocked") {
-        var idFinal = item.to || item.id;
-        var interdit = (item.status === "omitted") ? null : interditPour(idFinal, ageMois, base);
-        if (interdit) {
-          if (interdit.action.type === "swap") {
-            var defSwap = catalogue[interdit.action.to];
-            var conflitSwap = intersection(defSwap.allergens, evites);
-            if (conflitSwap.length > 0) {
+        var finalId = item.to || item.id;
+        var ageRule = (item.status === "omitted") ? null : ageRuleFor(finalId, ageMonths, base);
+        if (ageRule) {
+          if (ageRule.action.type === "swap") {
+            var defSwap = catalogue[ageRule.action.to];
+            var swapConflict = intersection(defSwap.allergens, avoided);
+            if (swapConflict.length > 0) {
               item.status = "blocked";
-              resultat.status = "not_adaptable";
-              resultat.alerts.push({
+              result.status = "not_adaptable";
+              result.alerts.push({
                 level: "blocking",
-                message: item.name + " should be avoided before " + interdit.beforeMonths +
-                  " months, and its replacement (" + defSwap.name + ") contains: " + conflitSwap.join(", ") + "."
+                message: item.name + " should be avoided before " + ageRule.beforeMonths +
+                  " months, and its replacement (" + defSwap.name + ") contains: " + swapConflict.join(", ") + "."
               });
             } else {
               item.status = "swapped";
-              item.to = interdit.action.to;
+              item.to = ageRule.action.to;
               item.toName = defSwap.name;
-              item.ratio = interdit.action.ratio;
-              item.reason = interdit.reason;
-              resultat.swapCount++;
-              resultat.alerts.push({ level: "info", message: item.name + " -> " + defSwap.name + ": " + interdit.reason + "." });
+              item.ratio = ageRule.action.ratio;
+              item.reason = ageRule.reason;
+              result.swapCount++;
+              result.alerts.push({ level: "info", message: item.name + " -> " + defSwap.name + ": " + ageRule.reason + "." });
             }
-          } else if (interdit.action.type === "prep") {
-            item.prep = interdit.action.note;
-            resultat.alerts.push({
+          } else if (ageRule.action.type === "prep") {
+            item.prep = ageRule.action.note;
+            result.alerts.push({
               level: "safety",
-              message: item.name + " — " + interdit.reason + ". " + interdit.action.note + "."
+              message: item.name + " — " + ageRule.reason + ". " + ageRule.action.note + "."
             });
           } else {
             item.status = "blocked";
-            resultat.status = "not_adaptable";
-            resultat.alerts.push({
+            result.status = "not_adaptable";
+            result.alerts.push({
               level: "blocking",
-              message: item.name + " should be avoided before " + interdit.beforeMonths + " months: " + interdit.reason + "."
+              message: item.name + " should be avoided before " + ageRule.beforeMonths + " months: " + ageRule.reason + "."
             });
           }
         }
       }
 
-      resultat.ingredients.push(item);
+      if (item.status === "swapped") measure(item);
+      result.ingredients.push(item);
     });
 
-    if (resultat.status !== "not_adaptable" && resultat.swapCount > 0) {
-      resultat.status = "adapted";
+    if (result.status !== "not_adaptable" && result.swapCount > 0) {
+      result.status = "adapted";
     }
 
     /* Checkable invariant: the allergens derived from the result never
      * intersect the avoided list, except when status is not_adaptable. */
-    resultat.remainingAllergens = allergenesDe(resultat.ingredients, catalogue);
-    return resultat;
+    result.remainingAllergens = allergensOf(result.ingredients, catalogue);
+    /* The steps as written stay available beside the adapted ones. */
+    result.stepsOriginal = recipe.steps;
+    result.steps = rewriteSteps(recipe.steps, result.ingredients);
+
+    return result;
   }
 
   return {
-    analyserAllergenes: analyserAllergenes,
-    adapterRecette: adapterRecette,
-    stadePour: stadePour,
-    interditPour: interditPour,
-    choisirSubstitut: choisirSubstitut,
-    allergenesDe: allergenesDe
+    analyseAllergens: analyseAllergens,
+    adaptRecipe: adaptRecipe,
+    shoppingList: shoppingList,
+    stageFor: stageFor,
+    ageRuleFor: ageRuleFor,
+    chooseSubstitute: chooseSubstitute,
+    allergensOf: allergensOf
   };
 });
 
-/* Visual system
- * Illustration.plat(adaptedResult, catalogue) -> SVG string
- *
- * The key point: the drawing is derived from the ingredients AFTER adaptation.
- * Quand le beurre d'arachide devient du beurre de tournesol, la tuile change
- * de couleur. Une image ne peut donc jamais contredire la fiche — c'est le
- * the fatal flaw of a stock photo in an allergy app.
- *
- * Deterministic: same recipe plus same profile -> same image, to the pixel.
- */
-(function (racine, fabrique) {
-  if (typeof module !== "undefined" && module.exports) module.exports = fabrique();
-  else racine.Illustration = fabrique();
+/* Illustration.dish(adaptedResult, catalogue) draws an SVG from the
+ * ingredients AFTER adaptation, so the picture never contradicts the card.
+ * Deterministic: same recipe and profile, same image. */
+(function (root, factory) {
+  if (typeof module !== "undefined" && module.exports) module.exports = factory();
+  else root.Illustration = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  /* ---------- palette alimentaire ----------
-   * [couleur, forme, masse]  masse : 3 = base du plat, 2 = garniture, 1 = touche */
-  var ING = {
-    farine_ble: ["#E6CB93", "poudre", 3], farine_avoine: ["#DEC49B", "poudre", 3],
-    farine_riz: ["#EDE3CE", "poudre", 3], farine_pois_chiches: ["#E0C583", "poudre", 3],
-    melange_sans_gluten: ["#E9DCBE", "poudre", 3], chapelure: ["#DBB782", "grain", 2],
-    chapelure_sans_gluten: ["#E4CDA6", "grain", 2], flocons_avoine: ["#D9C49A", "grain", 3],
-    pates_ble: ["#E9C97F", "brin", 3], pates_riz: ["#EFE2CB", "brin", 3],
-    riz: ["#F1EADB", "grain", 3], couscous: ["#E6CE9B", "grain", 3], quinoa: ["#D8C6A4", "grain", 3],
-    tortillas_ble: ["#E7CE9C", "poudre", 3], tortillas_mais: ["#EFCF80", "poudre", 3],
-    fecule_mais: ["#F2ECDE", "poudre", 1],
+  /* ---------- food palette ----------
+   * [colour, shape, weight]  weight: 3 = base of the dish, 2 = topping, 1 = touch */
+  var INGREDIENTS = {
+    wheat_flour: ["#E6CB93", "powder", 3], oat_flour: ["#DEC49B", "powder", 3],
+    rice_flour: ["#EDE3CE", "powder", 3], chickpea_flour: ["#E0C583", "powder", 3],
+    gf_flour_blend: ["#E9DCBE", "powder", 3], breadcrumbs: ["#DBB782", "grain", 2],
+    gf_breadcrumbs: ["#E4CDA6", "grain", 2], rolled_oats: ["#D9C49A", "grain", 3],
+    wheat_pasta: ["#E9C97F", "strand", 3], rice_pasta: ["#EFE2CB", "strand", 3],
+    rice: ["#F1EADB", "grain", 3], couscous: ["#E6CE9B", "grain", 3], quinoa: ["#D8C6A4", "grain", 3],
+    flour_tortillas: ["#E7CE9C", "powder", 3], corn_tortillas: ["#EFCF80", "powder", 3],
+    cornstarch: ["#F2ECDE", "powder", 1],
 
-    oeuf: ["#F2C64E", "rond", 2], compote_pommes: ["#E3CE93", "arc", 2],
-    puree_banane: ["#EBD588", "arc", 2], lin_moulu: ["#9E7A50", "poudre", 1],
-    graines_chia: ["#4C4237", "poudre", 1], aquafaba: ["#EDE6D3", "arc", 1],
+    egg: ["#F2C64E", "round", 2], applesauce: ["#E3CE93", "arc", 2],
+    mashed_banana: ["#EBD588", "arc", 2], ground_flaxseed: ["#9E7A50", "powder", 1],
+    chia_seeds: ["#4C4237", "powder", 1], aquafaba: ["#EDE6D3", "arc", 1],
 
-    lait_vache: ["#F6F1E4", "arc", 2], boisson_soya: ["#EFE7D2", "arc", 2],
-    boisson_avoine: ["#EDE2CC", "arc", 2], lait_coco: ["#F8F5EC", "arc", 2],
-    beurre: ["#F0D479", "goutte", 1], margarine_sans_lait: ["#F2DA92", "goutte", 1],
-    creme_35: ["#F7F2E5", "arc", 2], yogourt_nature: ["#F6F2E8", "arc", 2],
-    yogourt_grec: ["#F4F0E6", "arc", 2], yogourt_soya: ["#EFE8D6", "arc", 2],
-    yogourt_coco: ["#F8F5EC", "arc", 2],
-    fromage_cheddar: ["#E79B33", "chunk", 2], fromage_mozzarella: ["#F4EEDD", "chunk", 2],
-    fromage_parmesan: ["#EBD9A8", "poudre", 1], levure_alimentaire: ["#E0B84E", "poudre", 1],
+    cow_milk: ["#F6F1E4", "arc", 2], soy_beverage: ["#EFE7D2", "arc", 2],
+    oat_beverage: ["#EDE2CC", "arc", 2], coconut_milk: ["#F8F5EC", "arc", 2],
+    butter: ["#F0D479", "drop", 1], dairy_free_margarine: ["#F2DA92", "drop", 1],
+    heavy_cream: ["#F7F2E5", "arc", 2], plain_yogurt: ["#F6F2E8", "arc", 2],
+    greek_yogurt: ["#F4F0E6", "arc", 2], soy_yogurt: ["#EFE8D6", "arc", 2],
+    coconut_yogurt: ["#F8F5EC", "arc", 2],
+    cheddar: ["#E79B33", "chunk", 2], mozzarella: ["#F4EEDD", "chunk", 2],
+    parmesan: ["#EBD9A8", "powder", 1], nutritional_yeast: ["#E0B84E", "powder", 1],
 
-    huile_olive: ["#B7A03C", "goutte", 1], huile_canola: ["#E2C558", "goutte", 1],
-    puree_avocat: ["#7E9B4E", "arc", 2],
-    beurre_arachide: ["#BE8347", "goutte", 2], beurre_tournesol: ["#A98A55", "goutte", 2],
-    beurre_soya: ["#B79A62", "goutte", 2], tahini: ["#D3BC86", "goutte", 2],
-    beurre_amande: ["#B98D5E", "goutte", 2], noix_grenoble: ["#9C7248", "rond", 1],
+    olive_oil: ["#B7A03C", "drop", 1], canola_oil: ["#E2C558", "drop", 1],
+    mashed_avocado: ["#7E9B4E", "arc", 2],
+    peanut_butter: ["#BE8347", "drop", 2], sunflower_seed_butter: ["#A98A55", "drop", 2],
+    soy_butter: ["#B79A62", "drop", 2], tahini: ["#D3BC86", "drop", 2],
+    almond_butter: ["#B98D5E", "drop", 2], walnuts: ["#9C7248", "round", 1],
 
-    poulet: ["#D8A778", "chunk", 3], dinde_hachee: ["#C99672", "chunk", 3],
-    poisson_blanc: ["#EBDCC6", "chunk", 3], saumon: ["#E8926B", "chunk", 3],
-    crevette: ["#EE9F80", "chunk", 2], tofu_ferme: ["#F1EBDA", "chunk", 3],
-    lentilles: ["#9A7A4E", "rond", 3], pois_chiches: ["#D8BC7E", "rond", 3],
+    chicken: ["#D8A778", "chunk", 3], ground_turkey: ["#C99672", "chunk", 3],
+    white_fish: ["#EBDCC6", "chunk", 3], salmon: ["#E8926B", "chunk", 3],
+    shrimp: ["#EE9F80", "chunk", 2], firm_tofu: ["#F1EBDA", "chunk", 3],
+    lentils: ["#9A7A4E", "round", 3], chickpeas: ["#D8BC7E", "round", 3],
 
-    miel: ["#E0A32C", "goutte", 1], sirop_erable: ["#B5722C", "goutte", 1],
-    sucre: ["#F4EFE3", "poudre", 1], dattes: ["#7A5136", "rond", 2],
+    honey: ["#E0A32C", "drop", 1], maple_syrup: ["#B5722C", "drop", 1],
+    sugar: ["#F4EFE3", "powder", 1], dates: ["#7A5136", "round", 2],
 
-    banane: ["#EDD264", "rond", 2], pomme: ["#C5533A", "rond", 2],
-    mangue: ["#EFA22F", "rond", 2], bleuets: ["#5A5A93", "rond", 1],
-    raisins_secs: ["#7B5340", "rond", 1], abricots_seches: ["#DE9440", "rond", 1],
-    jus_citron: ["#EFDD73", "goutte", 1],
+    banana: ["#EDD264", "round", 2], apple: ["#C5533A", "round", 2],
+    mango: ["#EFA22F", "round", 2], blueberries: ["#5A5A93", "round", 1],
+    raisins: ["#7B5340", "round", 1], dried_apricots: ["#DE9440", "round", 1],
+    lemon_juice: ["#EFDD73", "drop", 1],
 
-    patate_douce: ["#DE8B41", "chunk", 3], courge_butternut: ["#E5A03F", "chunk", 3],
-    carotte: ["#DE7F32", "chunk", 2], carotte_crue: ["#E88A38", "chunk", 2],
-    concombre: ["#8FAE5E", "rond", 2], courgette: ["#7C9E4F", "rond", 2],
-    epinards: ["#4F7A3E", "feuille", 2], petits_pois: ["#6E9B45", "rond", 2],
-    poivron: ["#CE4C39", "chunk", 2], brocoli: ["#557F42", "feuille", 2],
-    oignon: ["#E8DFC9", "arc", 1], ail: ["#EFE8D6", "rond", 1],
-    tomates_broyees: ["#C24A2E", "arc", 3],
+    sweet_potato: ["#DE8B41", "chunk", 3], butternut_squash: ["#E5A03F", "chunk", 3],
+    carrot: ["#DE7F32", "chunk", 2], raw_carrot: ["#E88A38", "chunk", 2],
+    cucumber: ["#8FAE5E", "round", 2], zucchini: ["#7C9E4F", "round", 2],
+    spinach: ["#4F7A3E", "leaf", 2], green_peas: ["#6E9B45", "round", 2],
+    bell_pepper: ["#CE4C39", "chunk", 2], broccoli: ["#557F42", "leaf", 2],
+    onion: ["#E8DFC9", "arc", 1], garlic: ["#EFE8D6", "round", 1],
+    crushed_tomatoes: ["#C24A2E", "arc", 3],
 
-    moutarde_dijon: ["#D8B23F", "goutte", 1], sel: ["#F5F2EA", "poudre", 1],
-    cannelle: ["#9A6238", "poudre", 1], vanille: ["#C4A578", "goutte", 1],
-    basilic: ["#4E7B3C", "feuille", 1], gingembre: ["#D7B36A", "poudre", 1],
-    sauce_soya: ["#4A3226", "arc", 1], sauce_tamari: ["#4A3226", "arc", 1],
-    coco_aminos: ["#6B4A33", "arc", 1], sauce_poisson: ["#8A6437", "goutte", 1],
-    levure_chimique: ["#F5F2EA", "poudre", 1], bicarbonate: ["#F5F2EA", "poudre", 1],
-    bouillon_sans_sel: ["#E4D7B4", "arc", 2], eau: ["#EDF1EE", "arc", 1]
+    dijon_mustard: ["#D8B23F", "drop", 1], salt: ["#F5F2EA", "powder", 1],
+    cinnamon: ["#9A6238", "powder", 1], vanilla: ["#C4A578", "drop", 1],
+    basil: ["#4E7B3C", "leaf", 1], ginger: ["#D7B36A", "powder", 1],
+    soy_sauce: ["#4A3226", "arc", 1], tamari: ["#4A3226", "arc", 1],
+    coconut_aminos: ["#6B4A33", "arc", 1], fish_sauce: ["#8A6437", "drop", 1],
+    baking_powder: ["#F5F2EA", "powder", 1], baking_soda: ["#F5F2EA", "powder", 1],
+    unsalted_broth: ["#E4D7B4", "arc", 2], water: ["#EDF1EE", "arc", 1]
   };
 
-  var PAR_ROLE = {
-    farine: ["#E6CB93", "poudre", 3], proteine: ["#D8A778", "chunk", 3],
-    legume: ["#7C9E4F", "rond", 2], fruit: ["#D98A50", "rond", 2],
-    lacte: ["#F5F0E3", "arc", 2], liquide: ["#EAE3D0", "arc", 2],
-    gras: ["#E2C558", "goutte", 1], liant: ["#E3CE93", "arc", 1],
-    sucrant: ["#C98A34", "goutte", 1], garniture: ["#9C7248", "rond", 1],
-    assaisonnement: ["#C8B994", "poudre", 1], levant: ["#F5F2EA", "poudre", 1]
+  var BY_ROLE = {
+    flour: ["#E6CB93", "powder", 3], protein: ["#D8A778", "chunk", 3],
+    vegetable: ["#7C9E4F", "round", 2], fruit: ["#D98A50", "round", 2],
+    dairy: ["#F5F0E3", "arc", 2], liquid: ["#EAE3D0", "arc", 2],
+    fat: ["#E2C558", "drop", 1], binder: ["#E3CE93", "arc", 1],
+    sweetener: ["#C98A34", "drop", 1], topping: ["#9C7248", "round", 1],
+    seasoning: ["#C8B994", "powder", 1], leavening: ["#F5F2EA", "powder", 1]
   };
 
-  var TEINTES_FOND = {
-    "Déjeuner":  ["#F7F1E4", "#EFE4CE"],
-    "Repas":     ["#EDF2EA", "#DFEAD9"],
-    "Collation": ["#F8EFF3", "#F0E1E9"],
-    "Dessert":   ["#F4EFF6", "#E8E0EF"]
+  var BACKGROUND_TINTS = {
+    Breakfast: ["#F7F1E4", "#EFE4CE"],
+    Meal:      ["#EDF2EA", "#DFEAD9"],
+    Snack:     ["#F8EFF3", "#F0E1E9"],
+    Dessert:   ["#F4EFF6", "#E8E0EF"]
   };
 
   /* ---------- deterministic randomness ---------- */
-  function graine(texte) {
+  function seed(text) {
     var h = 2166136261;
-    for (var i = 0; i < texte.length; i++) { h ^= texte.charCodeAt(i); h = Math.imul(h, 16777619); }
+    for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
     return h >>> 0;
   }
-  function alea(etat) {
+  function randomFrom(state) {
     return function () {
-      etat |= 0; etat = (etat + 0x6D2B79F5) | 0;
-      var t = Math.imul(etat ^ (etat >>> 15), 1 | etat);
+      state |= 0; state = (state + 0x6D2B79F5) | 0;
+      var t = Math.imul(state ^ (state >>> 15), 1 | state);
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  var arr = function (n) { return Math.round(n * 100) / 100; };
-  function foncer(hex, k) {
+  var r2 = function (n) { return Math.round(n * 100) / 100; };
+  function darken(hex, k) {
     var n = parseInt(hex.slice(1), 16);
     var r = Math.round(((n >> 16) & 255) * k), v = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k);
     return "#" + (1 << 24 | r << 16 | v << 8 | b).toString(16).slice(1);
   }
 
-  /* ---------- formes ---------- */
+  /* ---------- shapes ---------- */
   function blob(cx, cy, r, rnd, points) {
     points = points || 9;
     var d = "", i, a, rr, x, y;
@@ -728,110 +911,110 @@ svg{display:block}
       a = (i / points) * Math.PI * 2;
       rr = r * (0.9 + rnd() * 0.2);
       x = cx + Math.cos(a) * rr; y = cy + Math.sin(a) * rr * 0.94;
-      d += (i === 0 ? "M" : "L") + arr(x) + " " + arr(y);
+      d += (i === 0 ? "M" : "L") + r2(x) + " " + r2(y);
     }
     return d + "Z";
   }
-  function goutte(cx, cy, t) {
-    return "M" + arr(cx) + " " + arr(cy - t) +
-      "C" + arr(cx + t * 0.85) + " " + arr(cy - t * 0.15) +
-      " " + arr(cx + t * 0.6) + " " + arr(cy + t) +
-      " " + arr(cx) + " " + arr(cy + t) +
-      "C" + arr(cx - t * 0.6) + " " + arr(cy + t) +
-      " " + arr(cx - t * 0.85) + " " + arr(cy - t * 0.15) +
-      " " + arr(cx) + " " + arr(cy - t) + "Z";
+  function dropPath(cx, cy, t) {
+    return "M" + r2(cx) + " " + r2(cy - t) +
+      "C" + r2(cx + t * 0.85) + " " + r2(cy - t * 0.15) +
+      " " + r2(cx + t * 0.6) + " " + r2(cy + t) +
+      " " + r2(cx) + " " + r2(cy + t) +
+      "C" + r2(cx - t * 0.6) + " " + r2(cy + t) +
+      " " + r2(cx - t * 0.85) + " " + r2(cy - t * 0.15) +
+      " " + r2(cx) + " " + r2(cy - t) + "Z";
   }
-  function feuille(cx, cy, t, rot) {
-    return '<path d="M' + arr(cx - t) + " " + arr(cy) +
-      "Q" + arr(cx) + " " + arr(cy - t * 0.95) + " " + arr(cx + t) + " " + arr(cy) +
-      "Q" + arr(cx) + " " + arr(cy + t * 0.95) + " " + arr(cx - t) + " " + arr(cy) +
-      'Z" transform="rotate(' + arr(rot) + " " + arr(cx) + " " + arr(cy) + ')"';
+  function leafPath(cx, cy, t, rot) {
+    return '<path d="M' + r2(cx - t) + " " + r2(cy) +
+      "Q" + r2(cx) + " " + r2(cy - t * 0.95) + " " + r2(cx + t) + " " + r2(cy) +
+      "Q" + r2(cx) + " " + r2(cy + t * 0.95) + " " + r2(cx - t) + " " + r2(cy) +
+      'Z" transform="rotate(' + r2(rot) + " " + r2(cx) + " " + r2(cy) + ')"';
   }
 
-  function dessiner(forme, cx, cy, t, couleur, rnd) {
+  function draw(shape, cx, cy, t, colour, rnd) {
     var rot = rnd() * 360, o = "", i;
-    if (forme === "chunk") {
-      return '<rect x="' + arr(cx - t) + '" y="' + arr(cy - t * 0.78) + '" width="' + arr(t * 2) +
-        '" height="' + arr(t * 1.56) + '" rx="' + arr(t * 0.42) + '" fill="' + couleur +
-        '" transform="rotate(' + arr(rot * 0.16 - 8) + " " + arr(cx) + " " + arr(cy) + ')"/>';
+    if (shape === "chunk") {
+      return '<rect x="' + r2(cx - t) + '" y="' + r2(cy - t * 0.78) + '" width="' + r2(t * 2) +
+        '" height="' + r2(t * 1.56) + '" rx="' + r2(t * 0.42) + '" fill="' + colour +
+        '" transform="rotate(' + r2(rot * 0.16 - 8) + " " + r2(cx) + " " + r2(cy) + ')"/>';
     }
-    if (forme === "rond") {
+    if (shape === "round") {
       for (i = 0; i < 3; i++) {
         var a = rot + i * 118, d = t * 0.72;
-        o += '<circle cx="' + arr(cx + Math.cos(a * Math.PI / 180) * d) + '" cy="' +
-          arr(cy + Math.sin(a * Math.PI / 180) * d * 0.9) + '" r="' + arr(t * 0.6) + '" fill="' + couleur + '"/>';
+        o += '<circle cx="' + r2(cx + Math.cos(a * Math.PI / 180) * d) + '" cy="' +
+          r2(cy + Math.sin(a * Math.PI / 180) * d * 0.9) + '" r="' + r2(t * 0.6) + '" fill="' + colour + '"/>';
       }
       return o;
     }
-    if (forme === "grain") {
+    if (shape === "grain") {
       for (i = 0; i < 5; i++) {
         var ag = rot + i * 72;
-        o += '<ellipse cx="' + arr(cx + Math.cos(ag * Math.PI / 180) * t * 0.8) + '" cy="' +
-          arr(cy + Math.sin(ag * Math.PI / 180) * t * 0.7) + '" rx="' + arr(t * 0.46) + '" ry="' + arr(t * 0.26) +
-          '" fill="' + couleur + '" transform="rotate(' + arr(ag * 0.7) + " " + arr(cx) + " " + arr(cy) + ')"/>';
+        o += '<ellipse cx="' + r2(cx + Math.cos(ag * Math.PI / 180) * t * 0.8) + '" cy="' +
+          r2(cy + Math.sin(ag * Math.PI / 180) * t * 0.7) + '" rx="' + r2(t * 0.46) + '" ry="' + r2(t * 0.26) +
+          '" fill="' + colour + '" transform="rotate(' + r2(ag * 0.7) + " " + r2(cx) + " " + r2(cy) + ')"/>';
       }
       return o;
     }
-    if (forme === "brin") {
+    if (shape === "strand") {
       for (i = 0; i < 3; i++) {
         var dy = (i - 1) * t * 0.62;
-        o += '<path d="M' + arr(cx - t * 1.5) + " " + arr(cy + dy) + "q" + arr(t * 0.75) + " " + arr(-t * 0.5) +
-          " " + arr(t * 1.5) + " 0 q" + arr(t * 0.75) + " " + arr(t * 0.5) + " " + arr(t * 1.5) + ' 0" fill="none" stroke="' +
-          couleur + '" stroke-width="' + arr(t * 0.42) + '" stroke-linecap="round"/>';
+        o += '<path d="M' + r2(cx - t * 1.5) + " " + r2(cy + dy) + "q" + r2(t * 0.75) + " " + r2(-t * 0.5) +
+          " " + r2(t * 1.5) + " 0 q" + r2(t * 0.75) + " " + r2(t * 0.5) + " " + r2(t * 1.5) + ' 0" fill="none" stroke="' +
+          colour + '" stroke-width="' + r2(t * 0.42) + '" stroke-linecap="round"/>';
       }
       return o;
     }
-    if (forme === "arc") {
-      return '<path d="M' + arr(cx - t * 1.35) + " " + arr(cy) + "a" + arr(t * 1.35) + " " + arr(t * 0.95) +
-        " 0 0 1 " + arr(t * 2.7) + ' 0" fill="none" stroke="' + couleur + '" stroke-width="' + arr(t * 0.6) +
-        '" stroke-linecap="round" transform="rotate(' + arr(rot * 0.3 - 15) + " " + arr(cx) + " " + arr(cy) + ')"/>';
+    if (shape === "arc") {
+      return '<path d="M' + r2(cx - t * 1.35) + " " + r2(cy) + "a" + r2(t * 1.35) + " " + r2(t * 0.95) +
+        " 0 0 1 " + r2(t * 2.7) + ' 0" fill="none" stroke="' + colour + '" stroke-width="' + r2(t * 0.6) +
+        '" stroke-linecap="round" transform="rotate(' + r2(rot * 0.3 - 15) + " " + r2(cx) + " " + r2(cy) + ')"/>';
     }
-    if (forme === "goutte") return '<path d="' + goutte(cx, cy, t * 0.95) + '" fill="' + couleur + '"/>';
-    if (forme === "feuille") return "<" + "path " + feuille(cx, cy, t * 1.15, rot * 0.4 - 20).slice(6) + ' fill="' + couleur + '"/>';
-    /* poudre */
+    if (shape === "drop") return '<path d="' + dropPath(cx, cy, t * 0.95) + '" fill="' + colour + '"/>';
+    if (shape === "leaf") return "<" + "path " + leafPath(cx, cy, t * 1.15, rot * 0.4 - 20).slice(6) + ' fill="' + colour + '"/>';
+    /* powder */
     for (i = 0; i < 7; i++) {
-      o += '<circle cx="' + arr(cx + (rnd() - 0.5) * t * 2.6) + '" cy="' + arr(cy + (rnd() - 0.5) * t * 2.2) +
-        '" r="' + arr(t * 0.19 + rnd() * t * 0.1) + '" fill="' + couleur + '"/>';
+      o += '<circle cx="' + r2(cx + (rnd() - 0.5) * t * 2.6) + '" cy="' + r2(cy + (rnd() - 0.5) * t * 2.2) +
+        '" r="' + r2(t * 0.19 + rnd() * t * 0.1) + '" fill="' + colour + '"/>';
     }
     return o;
   }
 
   /* ---------- composition ---------- */
-  function visuelDe(id, role, catalogue) {
-    if (ING[id]) return ING[id];
+  function visualOf(id, role, catalogue) {
+    if (INGREDIENTS[id]) return INGREDIENTS[id];
     var def = catalogue[id];
     var r = role || (def && def.roles && def.roles[0]) || "seasoning";
-    return PAR_ROLE[r] || PAR_ROLE.assaisonnement;
+    return BY_ROLE[r] || BY_ROLE.seasoning;
   }
 
-  function plat(resultat, catalogue, category) {
-    var visibles = resultat.ingredients.filter(function (i) {
+  function dish(result, catalogue, category) {
+    var visible = result.ingredients.filter(function (i) {
       return i.status !== "omitted" && i.status !== "blocked";
     }).map(function (i) {
       var id = i.to || i.id;
-      var v = visuelDe(id, i.role, catalogue);
-      return { id: id, couleur: v[0], forme: v[1], masse: v[2] };
+      var v = visualOf(id, i.role, catalogue);
+      return { id: id, colour: v[0], shape: v[1], weight: v[2] };
     });
 
-    var cle = resultat.id + "|" + visibles.map(function (v) { return v.id; }).join(",");
-    var rnd = alea(graine(cle));
-    var fond = TEINTES_FOND[category] || TEINTES_FOND["Repas"];
+    var key = result.id + "|" + visible.map(function (v) { return v.id; }).join(",");
+    var rnd = randomFrom(seed(key));
+    var tint = BACKGROUND_TINTS[category] || BACKGROUND_TINTS.Meal;
 
-    var tries = visibles.slice().sort(function (a, b) { return b.masse - a.masse; });
-    var base = tries[0] || { couleur: "#E9E3D2", forme: "poudre" };
+    var sorted = visible.slice().sort(function (a, b) { return b.weight - a.weight; });
+    var base = sorted[0] || { colour: "#E9E3D2", shape: "powder" };
     var accents = [];
-    var vus = {};
-    tries.slice(1).forEach(function (v) {
-      if (vus[v.couleur + v.forme] || accents.length >= 6) return;
-      vus[v.couleur + v.forme] = 1;
+    var seen = {};
+    sorted.slice(1).forEach(function (v) {
+      if (seen[v.colour + v.shape] || accents.length >= 6) return;
+      seen[v.colour + v.shape] = 1;
       accents.push(v);
     });
 
-    var cx = 160, cy = 126, uid = "b" + (graine(cle) % 100000);
+    var cx = 160, cy = 126, uid = "b" + (seed(key) % 100000);
     var s = '<svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true" preserveAspectRatio="xMidYMid slice">';
     s += '<defs><clipPath id="' + uid + '"><circle cx="' + cx + '" cy="' + cy + '" r="74"/></clipPath>' +
       '<linearGradient id="g' + uid + '" x1="0" y1="0" x2="0.6" y2="1">' +
-      '<stop offset="0" stop-color="' + fond[0] + '"/><stop offset="1" stop-color="' + fond[1] + '"/></linearGradient>' +
+      '<stop offset="0" stop-color="' + tint[0] + '"/><stop offset="1" stop-color="' + tint[1] + '"/></linearGradient>' +
       '<radialGradient id="o' + uid + '" cx="0.5" cy="0.5" r="0.5">' +
       '<stop offset="0.62" stop-color="#1B211B" stop-opacity="0"/>' +
       '<stop offset="1" stop-color="#1B211B" stop-opacity="0.17"/></radialGradient></defs>';
@@ -839,13 +1022,13 @@ svg{display:block}
 
     /* crumbs on the table: seeded positions, never the same twice */
     accents.slice(0, 3).forEach(function (a, i) {
-      var ang = (graine(a.id + cle) % 360) * Math.PI / 180;
+      var ang = (seed(a.id + key) % 360) * Math.PI / 180;
       var d0 = 112 + rnd() * 26;
       var px = cx + Math.cos(ang) * d0, py = cy + Math.sin(ang) * d0 * 0.78;
       var dist = Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
       if (dist < 104) { px = cx + (px - cx) / dist * 106; py = cy + (py - cy) / dist * 106; }
       px = Math.max(24, Math.min(296, px)); py = Math.max(24, Math.min(216, py));
-      s += '<g opacity=".6">' + dessiner(a.forme, px, py, 7 + rnd() * 3, a.couleur, rnd) + "</g>";
+      s += '<g opacity=".6">' + draw(a.shape, px, py, 7 + rnd() * 3, a.colour, rnd) + "</g>";
     });
 
     s += '<ellipse cx="' + cx + '" cy="' + (cy + 84) + '" rx="86" ry="12" fill="#1B211B" opacity=".08"/>';
@@ -855,43 +1038,43 @@ svg{display:block}
 
     s += '<g clip-path="url(#' + uid + ')">';
 
-    /* La base se dessine selon sa NATURE : un potage remplit le bol,
-     * something in pieces sits as pieces, a bake forms a dome. */
-    var mode = (base.forme === "arc") ? "liquid" : (base.forme === "chunk" ? "morceaux" : "dome");
+    /* The base is drawn by its NATURE: a soup fills the bowl, something in
+     * pieces sits as pieces, a bake forms a dome. */
+    var mode = (base.shape === "arc") ? "liquid" : (base.shape === "chunk" ? "pieces" : "dome");
     if (mode === "liquid") {
-      s += '<circle cx="' + cx + '" cy="' + cy + '" r="74" fill="' + base.couleur + '"/>';
-      s += '<circle cx="' + cx + '" cy="' + (cy + 10) + '" r="70" fill="' + foncer(base.couleur, 0.92) + '"/>';
+      s += '<circle cx="' + cx + '" cy="' + cy + '" r="74" fill="' + base.colour + '"/>';
+      s += '<circle cx="' + cx + '" cy="' + (cy + 10) + '" r="70" fill="' + darken(base.colour, 0.92) + '"/>';
       s += '<path d="M' + (cx - 46) + " " + (cy + 6) + "q23 -20 46 0 q23 20 46 0" +
         '" fill="none" stroke="#FFFFFF" opacity=".3" stroke-width="5" stroke-linecap="round"/>';
-    } else if (mode === "morceaux") {
-      s += '<circle cx="' + cx + '" cy="' + cy + '" r="72" fill="' + base.couleur + '" opacity=".3"/>';
+    } else if (mode === "pieces") {
+      s += '<circle cx="' + cx + '" cy="' + cy + '" r="72" fill="' + base.colour + '" opacity=".3"/>';
       for (var c = 0; c < 5; c++) {
         var ac = c * 72 + rnd() * 26;
-        s += dessiner("chunk", cx + Math.cos(ac * Math.PI / 180) * (16 + rnd() * 24),
-          cy + Math.sin(ac * Math.PI / 180) * (15 + rnd() * 22), 15 + rnd() * 6, base.couleur, rnd);
+        s += draw("chunk", cx + Math.cos(ac * Math.PI / 180) * (16 + rnd() * 24),
+          cy + Math.sin(ac * Math.PI / 180) * (15 + rnd() * 22), 15 + rnd() * 6, base.colour, rnd);
       }
     } else {
-      s += '<path d="' + blob(cx, cy + 9, 64, rnd, 11) + '" fill="' + foncer(base.couleur, 0.86) + '"/>';
-      s += '<path d="' + blob(cx, cy + 1, 65, rnd, 11) + '" fill="' + base.couleur + '"/>';
-      if (base.forme === "brin" || base.forme === "grain") {
+      s += '<path d="' + blob(cx, cy + 9, 64, rnd, 11) + '" fill="' + darken(base.colour, 0.86) + '"/>';
+      s += '<path d="' + blob(cx, cy + 1, 65, rnd, 11) + '" fill="' + base.colour + '"/>';
+      if (base.shape === "strand" || base.shape === "grain") {
         for (var k = 0; k < 8; k++) {
           var ab = k * 45 + rnd() * 22;
-          s += dessiner(base.forme, cx + Math.cos(ab * Math.PI / 180) * (18 + rnd() * 24),
-            cy + Math.sin(ab * Math.PI / 180) * (16 + rnd() * 22), 11, foncer(base.couleur, 0.84), rnd);
+          s += draw(base.shape, cx + Math.cos(ab * Math.PI / 180) * (18 + rnd() * 24),
+            cy + Math.sin(ab * Math.PI / 180) * (16 + rnd() * 22), 11, darken(base.colour, 0.84), rnd);
         }
       }
     }
 
-    /* garnitures : assez nombreuses pour que le bol ait l'air plein */
+    /* toppings: enough of them for the bowl to look full */
     var n = accents.length;
     accents.forEach(function (a, i) {
       var reps = n <= 2 ? 3 : (n <= 4 ? 2 : 1);
       for (var j = 0; j < reps; j++) {
         var idx = i + j * n;
-        var ang = idx * 137.508 + (graine(a.id) % 70);
+        var ang = idx * 137.508 + (seed(a.id) % 70);
         var ray = 13 + 42 * Math.sqrt((idx + 0.55) / Math.max(n * reps, 1));
-        s += dessiner(a.forme, cx + Math.cos(ang * Math.PI / 180) * ray,
-          cy + Math.sin(ang * Math.PI / 180) * ray * 0.93, 12 + rnd() * 5, a.couleur, rnd);
+        s += draw(a.shape, cx + Math.cos(ang * Math.PI / 180) * ray,
+          cy + Math.sin(ang * Math.PI / 180) * ray * 0.93, 12 + rnd() * 5, a.colour, rnd);
       }
     });
     s += "</g>";
@@ -904,30 +1087,30 @@ svg{display:block}
   }
 
   /* ---------- allergen glyphs (monoline, currentColor) ---------- */
-  var G = {
-    lait: '<path d="M7 3h6v3l2 3v9H5v-9l2-3z"/><path d="M7 6h6"/>',
-    oeuf: '<path d="M10 3c3 0 5 4.2 5 7.6C15 14.3 12.8 17 10 17s-5-2.7-5-6.4C5 7.2 7 3 10 3z"/>',
-    arachide: '<path d="M7.4 4.2c2 0 2.6 1.6 3.4 2.8.9 1.3 2.4 1.6 2.4 3.6 0 2.2-1.6 3.9-3.6 3.9-2 0-2.7-1.5-3.5-2.7C5.2 10.5 3.7 10 3.7 8.1c0-2.1 1.7-3.9 3.7-3.9z" transform="translate(3 1)"/><path d="M8.6 8.6l2.8 2.8"/>',
-    noix: '<circle cx="10" cy="10" r="6.5"/><path d="M10 3.5v13M7 5.2c1.6 2.4 1.6 7.2 0 9.6M13 5.2c-1.6 2.4-1.6 7.2 0 9.6"/>',
-    ble: '<path d="M10 17V7"/><path d="M10 7.5c0-2 1.2-3.4 3-3.9.3 2.1-.8 3.6-3 3.9zM10 7.5c0-2-1.2-3.4-3-3.9-.3 2.1.8 3.6 3 3.9zM10 12c0-2 1.2-3.4 3-3.9.3 2.1-.8 3.6-3 3.9zM10 12c0-2-1.2-3.4-3-3.9-.3 2.1.8 3.6 3 3.9z"/>',
-    soya: '<path d="M4.5 12.5c0-4 3.5-7.5 7.5-7.5 2 0 3.5 1.5 3.5 3.5 0 4-3.5 7.5-7.5 7.5-2 0-3.5-1.5-3.5-3.5z"/><circle cx="8" cy="12.5" r="1.4"/><circle cx="11.8" cy="9" r="1.4"/>',
+  var GLYPHS = {
+    milk: '<path d="M7 3h6v3l2 3v9H5v-9l2-3z"/><path d="M7 6h6"/>',
+    egg: '<path d="M10 3c3 0 5 4.2 5 7.6C15 14.3 12.8 17 10 17s-5-2.7-5-6.4C5 7.2 7 3 10 3z"/>',
+    peanut: '<path d="M7.4 4.2c2 0 2.6 1.6 3.4 2.8.9 1.3 2.4 1.6 2.4 3.6 0 2.2-1.6 3.9-3.6 3.9-2 0-2.7-1.5-3.5-2.7C5.2 10.5 3.7 10 3.7 8.1c0-2.1 1.7-3.9 3.7-3.9z" transform="translate(3 1)"/><path d="M8.6 8.6l2.8 2.8"/>',
+    tree_nut: '<circle cx="10" cy="10" r="6.5"/><path d="M10 3.5v13M7 5.2c1.6 2.4 1.6 7.2 0 9.6M13 5.2c-1.6 2.4-1.6 7.2 0 9.6"/>',
+    wheat: '<path d="M10 17V7"/><path d="M10 7.5c0-2 1.2-3.4 3-3.9.3 2.1-.8 3.6-3 3.9zM10 7.5c0-2-1.2-3.4-3-3.9-.3 2.1.8 3.6 3 3.9zM10 12c0-2 1.2-3.4 3-3.9.3 2.1-.8 3.6-3 3.9zM10 12c0-2-1.2-3.4-3-3.9-.3 2.1.8 3.6 3 3.9z"/>',
+    soy: '<path d="M4.5 12.5c0-4 3.5-7.5 7.5-7.5 2 0 3.5 1.5 3.5 3.5 0 4-3.5 7.5-7.5 7.5-2 0-3.5-1.5-3.5-3.5z"/><circle cx="8" cy="12.5" r="1.4"/><circle cx="11.8" cy="9" r="1.4"/>',
     sesame: '<ellipse cx="7" cy="8" rx="1.8" ry="2.8" transform="rotate(-25 7 8)"/><ellipse cx="12.5" cy="7" rx="1.8" ry="2.8" transform="rotate(20 12.5 7)"/><ellipse cx="10" cy="13" rx="1.8" ry="2.8" transform="rotate(-8 10 13)"/>',
-    poisson: '<path d="M3 10c2.6-3 5.6-4.5 8.6-4.5 2.4 0 4.2 1.8 5.4 4.5-1.2 2.7-3 4.5-5.4 4.5C8.6 14.5 5.6 13 3 10z"/><path d="M3 10L1.2 7v6L3 10z"/><circle cx="12.6" cy="9" r=".9"/>',
-    crustaces_mollusques: '<path d="M15 5.5c-4 0-7.5 2.4-7.5 5.4 0 2.2 1.8 3.8 4 3.8 2 0 3.5-1.3 3.5-3"/><path d="M7.5 11c-1.6 0-3-.9-3.6-2.3M15 5.5c1.2-.6 2-1.5 2.3-2.5"/><circle cx="14.4" cy="7.6" r=".8"/>',
-    moutarde: '<path d="M8 3h4v2.2l1.6 2.3V17H6.4V7.5L8 5.2z"/><path d="M6.4 10h7.2"/>',
-    sulfites: '<path d="M8 3h4v4.4l3.3 7.1c.5 1.1-.2 2.5-1.5 2.5H6.2c-1.3 0-2-1.4-1.5-2.5L8 7.4V3z"/><circle cx="9" cy="13.4" r="1"/><circle cx="11.8" cy="15" r=".8"/>'
+    fish: '<path d="M3 10c2.6-3 5.6-4.5 8.6-4.5 2.4 0 4.2 1.8 5.4 4.5-1.2 2.7-3 4.5-5.4 4.5C8.6 14.5 5.6 13 3 10z"/><path d="M3 10L1.2 7v6L3 10z"/><circle cx="12.6" cy="9" r=".9"/>',
+    shellfish: '<path d="M15 5.5c-4 0-7.5 2.4-7.5 5.4 0 2.2 1.8 3.8 4 3.8 2 0 3.5-1.3 3.5-3"/><path d="M7.5 11c-1.6 0-3-.9-3.6-2.3M15 5.5c1.2-.6 2-1.5 2.3-2.5"/><circle cx="14.4" cy="7.6" r=".8"/>',
+    mustard: '<path d="M8 3h4v2.2l1.6 2.3V17H6.4V7.5L8 5.2z"/><path d="M6.4 10h7.2"/>',
+    sulphites: '<path d="M8 3h4v4.4l3.3 7.1c.5 1.1-.2 2.5-1.5 2.5H6.2c-1.3 0-2-1.4-1.5-2.5L8 7.4V3z"/><circle cx="9" cy="13.4" r="1"/><circle cx="11.8" cy="15" r=".8"/>'
   };
-  function glyphe(id) {
+  function glyph(id) {
     return '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" ' +
       'stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      (G[id] || '<circle cx="10" cy="10" r="6"/>') + "</svg>";
+      (GLYPHS[id] || '<circle cx="10" cy="10" r="6"/>') + "</svg>";
   }
 
-  return { plat: plat, glyphe: glyphe, visuelDe: visuelDe };
+  return { dish: dish, glyph: glyph, visualOf: visualOf };
 });
 
-var DONNEES = {"ingredients":{"wheat_flour":{"name":"Wheat flour","nameFr":"Farine de blé","allergens":["wheat"],"roles":["flour","binder"]},"oat_flour":{"name":"Oat flour","nameFr":"Farine d'avoine","allergens":[],"roles":["flour"],"note":"Choose certified gluten-free oats if celiac disease is a concern"},"rice_flour":{"name":"Rice flour","nameFr":"Farine de riz","allergens":[],"roles":["flour","binder"]},"chickpea_flour":{"name":"Chickpea flour","nameFr":"Farine de pois chiches","allergens":[],"roles":["flour","protein"]},"gf_flour_blend":{"name":"Gluten-free baking blend","nameFr":"Mélange à pâtisserie sans gluten","allergens":[],"roles":["flour"],"note":"Check the blend — some contain soy"},"cornstarch":{"name":"Cornstarch","nameFr":"Fécule de maïs","allergens":[],"roles":["binder"]},"rolled_oats":{"name":"Rolled oats","nameFr":"Flocons d'avoine","allergens":[],"roles":["flour"],"note":"Certified pure oats if celiac disease is a concern"},"breadcrumbs":{"name":"Breadcrumbs","nameFr":"Chapelure","allergens":["wheat"],"roles":["binder","flour"]},"gf_breadcrumbs":{"name":"Gluten-free breadcrumbs","nameFr":"Chapelure sans gluten","allergens":[],"roles":["binder"]},"wheat_pasta":{"name":"Wheat pasta","nameFr":"Pâtes de blé","allergens":["wheat"],"roles":["flour"]},"rice_pasta":{"name":"Rice pasta","nameFr":"Pâtes de riz","allergens":[],"roles":["flour"]},"rice":{"name":"Rice","nameFr":"Riz","allergens":[],"roles":["flour"]},"egg":{"name":"Egg","nameFr":"Œuf","allergens":["egg"],"roles":["binder","protein"],"unit":"unit"},"applesauce":{"name":"Unsweetened applesauce","nameFr":"Compote de pommes non sucrée","allergens":[],"roles":["binder","sweetener"]},"mashed_banana":{"name":"Mashed banana","nameFr":"Banane écrasée","allergens":[],"roles":["binder","sweetener"]},"ground_flaxseed":{"name":"Ground flaxseed","nameFr":"Graines de lin moulues","allergens":[],"roles":["binder"]},"chia_seeds":{"name":"Chia seeds","nameFr":"Graines de chia","allergens":[],"roles":["binder"]},"aquafaba":{"name":"Aquafaba (unsalted chickpea water)","nameFr":"Aquafaba (eau de pois chiches sans sel)","allergens":[],"roles":["binder"]},"cow_milk":{"name":"Cow's milk","nameFr":"Lait de vache","allergens":["milk"],"roles":["liquid","dairy"]},"butter":{"name":"Butter","nameFr":"Beurre","allergens":["milk"],"roles":["fat"]},"heavy_cream":{"name":"Heavy cream (35%)","nameFr":"Crème 35 %","allergens":["milk"],"roles":["dairy"]},"cheddar":{"name":"Cheddar","nameFr":"Cheddar","allergens":["milk"],"roles":["dairy","protein"]},"parmesan":{"name":"Parmesan","nameFr":"Parmesan","allergens":["milk"],"roles":["dairy"]},"plain_yogurt":{"name":"Plain yogurt","nameFr":"Yogourt nature","allergens":["milk"],"roles":["dairy"]},"greek_yogurt":{"name":"Plain Greek yogurt","nameFr":"Yogourt grec nature","allergens":["milk"],"roles":["dairy"]},"soy_beverage":{"name":"Fortified soy beverage","nameFr":"Boisson de soya enrichie","allergens":["soy"],"roles":["liquid","protein"]},"oat_beverage":{"name":"Fortified oat beverage","nameFr":"Boisson d'avoine enrichie","allergens":[],"roles":["liquid"],"note":"Fine for cooking from 6 months; not as a main drink before 2 years"},"coconut_milk":{"name":"Coconut milk","nameFr":"Lait de coco","allergens":[],"roles":["liquid","dairy"],"note":"Coconut is not classified as a tree nut in Canada; allergy is possible but rare"},"coconut_yogurt":{"name":"Coconut yogurt","nameFr":"Yogourt de coco","allergens":[],"roles":["dairy"]},"soy_yogurt":{"name":"Soy yogurt","nameFr":"Yogourt de soya","allergens":["soy"],"roles":["dairy"]},"dairy_free_margarine":{"name":"Dairy-free margarine","nameFr":"Margarine sans produits laitiers","allergens":[],"roles":["fat"],"note":"Check the label — some brands contain soy"},"olive_oil":{"name":"Olive oil","nameFr":"Huile d'olive","allergens":[],"roles":["fat"]},"canola_oil":{"name":"Canola oil","nameFr":"Huile de canola","allergens":[],"roles":["fat"]},"mashed_avocado":{"name":"Mashed avocado","nameFr":"Avocat écrasé","allergens":[],"roles":["fat"]},"nutritional_yeast":{"name":"Nutritional yeast","nameFr":"Levure alimentaire","allergens":[],"roles":["dairy"],"note":"Cheesy flavour; does not melt — bind it with a purée (squash, sweet potato)"},"peanut_butter":{"name":"Natural peanut butter","nameFr":"Beurre d'arachide naturel","allergens":["peanut"],"roles":["fat","protein"]},"sunflower_seed_butter":{"name":"Sunflower seed butter","nameFr":"Beurre de graines de tournesol","allergens":[],"roles":["fat","protein"]},"soy_butter":{"name":"Soy butter","nameFr":"Beurre de soya","allergens":["soy"],"roles":["fat","protein"]},"tahini":{"name":"Tahini (sesame paste)","nameFr":"Tahini (beurre de sésame)","allergens":["sesame"],"roles":["fat"]},"almond_butter":{"name":"Almond butter","nameFr":"Beurre d'amande","allergens":["tree_nut"],"roles":["fat","protein"]},"chicken":{"name":"Chicken","nameFr":"Poulet","allergens":[],"roles":["protein"]},"ground_turkey":{"name":"Ground turkey","nameFr":"Dinde hachée","allergens":[],"roles":["protein"]},"white_fish":{"name":"White fish (cod, haddock)","nameFr":"Poisson blanc (morue, aiglefin)","allergens":["fish"],"roles":["protein"]},"firm_tofu":{"name":"Firm tofu","nameFr":"Tofu ferme","allergens":["soy"],"roles":["protein"]},"lentils":{"name":"Cooked lentils","nameFr":"Lentilles cuites","allergens":[],"roles":["protein"]},"chickpeas":{"name":"Cooked chickpeas","nameFr":"Pois chiches cuits","allergens":[],"roles":["protein"]},"honey":{"name":"Honey","nameFr":"Miel","allergens":[],"roles":["sweetener"]},"maple_syrup":{"name":"Maple syrup","nameFr":"Sirop d'érable","allergens":[],"roles":["sweetener"]},"sugar":{"name":"Sugar","nameFr":"Sucre","allergens":[],"roles":["sweetener"]},"dates":{"name":"Pitted dates","nameFr":"Dattes dénoyautées","allergens":[],"roles":["sweetener"]},"banana":{"name":"Banana","nameFr":"Banane","allergens":[],"roles":["fruit"]},"apple":{"name":"Apple","nameFr":"Pomme","allergens":[],"roles":["fruit"]},"mango":{"name":"Mango","nameFr":"Mangue","allergens":[],"roles":["fruit"]},"blueberries":{"name":"Blueberries","nameFr":"Bleuets","allergens":[],"roles":["fruit"]},"raisins":{"name":"Raisins","nameFr":"Raisins secs","allergens":[],"roles":["fruit"],"note":"Golden raisins are sulphited — choose brown raisins if sulphite-sensitive"},"lemon_juice":{"name":"Lemon juice","nameFr":"Jus de citron","allergens":[],"roles":["seasoning"]},"sweet_potato":{"name":"Sweet potato","nameFr":"Patate douce","allergens":[],"roles":["vegetable"]},"butternut_squash":{"name":"Butternut squash","nameFr":"Courge musquée","allergens":[],"roles":["vegetable"]},"carrot":{"name":"Carrot (cooked)","nameFr":"Carotte (cuite)","allergens":[],"roles":["vegetable"]},"raw_carrot":{"name":"Raw carrot","nameFr":"Carotte crue","allergens":[],"roles":["vegetable"]},"cucumber":{"name":"Cucumber","nameFr":"Concombre","allergens":[],"roles":["vegetable"]},"zucchini":{"name":"Zucchini","nameFr":"Courgette","allergens":[],"roles":["vegetable"]},"spinach":{"name":"Spinach","nameFr":"Épinards","allergens":[],"roles":["vegetable"]},"onion":{"name":"Onion","nameFr":"Oignon","allergens":[],"roles":["vegetable"]},"garlic":{"name":"Garlic","nameFr":"Ail","allergens":[],"roles":["seasoning"]},"crushed_tomatoes":{"name":"Crushed tomatoes","nameFr":"Tomates broyées","allergens":[],"roles":["vegetable"]},"dijon_mustard":{"name":"Dijon mustard","nameFr":"Moutarde de Dijon","allergens":["mustard"],"roles":["seasoning"]},"salt":{"name":"Salt","nameFr":"Sel","allergens":[],"roles":["seasoning"]},"cinnamon":{"name":"Cinnamon","nameFr":"Cannelle","allergens":[],"roles":["seasoning"]},"vanilla":{"name":"Vanilla extract","nameFr":"Extrait de vanille","allergens":[],"roles":["seasoning"]},"baking_powder":{"name":"Baking powder","nameFr":"Poudre à pâte","allergens":[],"roles":["leavening"]},"baking_soda":{"name":"Baking soda","nameFr":"Bicarbonate de soude","allergens":[],"roles":["leavening"]},"unsalted_broth":{"name":"Unsalted chicken broth","nameFr":"Bouillon de poulet sans sel","allergens":[],"roles":["liquid"]},"water":{"name":"Water","nameFr":"Eau","allergens":[],"roles":["liquid"]},"walnuts":{"name":"Walnuts","nameFr":"Noix de Grenoble","allergens":["tree_nut"],"roles":["topping"]},"shrimp":{"name":"Shrimp","nameFr":"Crevettes","allergens":["shellfish"],"roles":["protein"]},"salmon":{"name":"Salmon","nameFr":"Saumon","allergens":["fish"],"roles":["protein"]},"fish_sauce":{"name":"Fish sauce","nameFr":"Sauce de poisson","allergens":["fish"],"roles":["seasoning"]},"soy_sauce":{"name":"Soy sauce","nameFr":"Sauce soya","allergens":["soy","wheat"],"roles":["seasoning"],"note":"Regular soy sauce contains wheat"},"tamari":{"name":"Tamari sauce","nameFr":"Sauce tamari","allergens":["soy"],"roles":["seasoning"],"note":"Soy without wheat — check for a gluten-free statement"},"coconut_aminos":{"name":"Coconut aminos","nameFr":"Aminos de coco","allergens":[],"roles":["seasoning"]},"dried_apricots":{"name":"Dried apricots","nameFr":"Abricots séchés","allergens":["sulphites"],"roles":["fruit"],"note":"Bright orange dried apricots are sulphited; unsulphited brown ones exist"},"couscous":{"name":"Couscous","nameFr":"Couscous","allergens":["wheat"],"roles":["flour"]},"quinoa":{"name":"Quinoa","nameFr":"Quinoa","allergens":[],"roles":["flour"]},"flour_tortillas":{"name":"Flour tortillas","nameFr":"Tortillas de blé","allergens":["wheat"],"roles":["flour"]},"corn_tortillas":{"name":"Corn tortillas","nameFr":"Tortillas de maïs","allergens":[],"roles":["flour"]},"mozzarella":{"name":"Mozzarella","nameFr":"Mozzarella","allergens":["milk"],"roles":["dairy","protein"]},"green_peas":{"name":"Green peas","nameFr":"Petits pois","allergens":[],"roles":["vegetable"]},"bell_pepper":{"name":"Bell pepper","nameFr":"Poivron","allergens":[],"roles":["vegetable"]},"broccoli":{"name":"Broccoli","nameFr":"Brocoli","allergens":[],"roles":["vegetable"]},"basil":{"name":"Basil","nameFr":"Basilic","allergens":[],"roles":["seasoning"]},"ginger":{"name":"Ginger","nameFr":"Gingembre","allergens":[],"roles":["seasoning"]}},"substitutions":[{"role":"binder","target":"egg","options":[{"id":"applesauce","ratio":"60 ml per egg","note":"The best moist binder in baking","minAgeMonths":6},{"id":"ground_flaxseed","ratio":"15 ml flax + 45 ml water per egg, rested 5 min","minAgeMonths":6},{"id":"mashed_banana","ratio":"60 ml per egg","note":"Banana flavour is noticeable","minAgeMonths":6},{"id":"aquafaba","ratio":"45 ml per egg","minAgeMonths":12}]},{"role":"protein","target":"egg","options":[{"id":"chickpea_flour","ratio":"60 ml flour + 60 ml water per egg","note":"Omelette-like texture once cooked","minAgeMonths":6},{"id":"firm_tofu","ratio":"80 g crumbled per 2 eggs","minAgeMonths":6}]},{"role":"liquid","target":"cow_milk","options":[{"id":"soy_beverage","ratio":"1 for 1","note":"Closest to milk in protein content","minAgeMonths":6},{"id":"oat_beverage","ratio":"1 for 1","minAgeMonths":6},{"id":"coconut_milk","ratio":"1 for 1","note":"Coconut flavour is noticeable","minAgeMonths":6}]},{"role":"dairy","target":"heavy_cream","options":[{"id":"coconut_milk","ratio":"the creamy part of the can, 1 for 1","minAgeMonths":6},{"id":"oat_beverage","ratio":"1 for 1 — lighter sauce","minAgeMonths":6}]},{"role":"fat","target":"butter","options":[{"id":"dairy_free_margarine","ratio":"1 for 1","minAgeMonths":6},{"id":"canola_oil","ratio":"75% of the butter volume","minAgeMonths":6},{"id":"mashed_avocado","ratio":"1 for 1","note":"Gentle cooking only","minAgeMonths":6}]},{"role":"dairy","target":"plain_yogurt","options":[{"id":"soy_yogurt","ratio":"1 for 1","minAgeMonths":6},{"id":"coconut_yogurt","ratio":"1 for 1","minAgeMonths":6}]},{"role":"dairy","target":"greek_yogurt","options":[{"id":"soy_yogurt","ratio":"1 for 1, drained 30 min to thicken","minAgeMonths":6},{"id":"coconut_yogurt","ratio":"1 for 1","minAgeMonths":6}]},{"role":"dairy","target":"cheddar","options":[{"id":"nutritional_yeast","ratio":"30 ml per 250 ml of cheese, bound with squash purée","note":"Cheesy flavour, but it does not melt","minAgeMonths":6}]},{"role":"dairy","target":"parmesan","options":[{"id":"nutritional_yeast","ratio":"15 ml per 30 g","minAgeMonths":6}]},{"role":"flour","target":"wheat_flour","options":[{"id":"gf_flour_blend","ratio":"1 for 1","minAgeMonths":6},{"id":"oat_flour","ratio":"1 for 1 — denser texture","minAgeMonths":6}]},{"role":"binder","target":"wheat_flour","options":[{"id":"cornstarch","ratio":"half the amount of flour","minAgeMonths":6},{"id":"rice_flour","ratio":"1 for 1","minAgeMonths":6}]},{"role":"flour","target":"wheat_pasta","options":[{"id":"rice_pasta","ratio":"1 for 1","minAgeMonths":6}]},{"role":"binder","target":"breadcrumbs","options":[{"id":"gf_breadcrumbs","ratio":"1 for 1","minAgeMonths":6},{"id":"rolled_oats","ratio":"1 for 1, blended","minAgeMonths":6}]},{"role":"fat","target":"peanut_butter","options":[{"id":"sunflower_seed_butter","ratio":"1 for 1","minAgeMonths":6},{"id":"soy_butter","ratio":"1 for 1","minAgeMonths":6},{"id":"tahini","ratio":"1 for 1 — more bitter","minAgeMonths":6},{"id":"almond_butter","ratio":"1 for 1","minAgeMonths":6}]},{"role":"fat","target":"tahini","options":[{"id":"sunflower_seed_butter","ratio":"1 for 1","minAgeMonths":6},{"id":"olive_oil","ratio":"one third of the amount — different flavour","minAgeMonths":6}]},{"role":"protein","target":"white_fish","options":[{"id":"chicken","ratio":"1 for 1, chopped","minAgeMonths":6},{"id":"firm_tofu","ratio":"1 for 1, pressed dry","minAgeMonths":6},{"id":"lentils","ratio":"1 for 1, well drained","minAgeMonths":6}]},{"role":"seasoning","target":"dijon_mustard","options":[{"id":"_omit","ratio":"leave it out — the recipe works without it","minAgeMonths":6}]},{"role":"protein","target":"shrimp","options":[{"id":"chicken","ratio":"1 for 1, diced","minAgeMonths":6},{"id":"firm_tofu","ratio":"1 for 1, cubed","minAgeMonths":6},{"id":"white_fish","ratio":"1 for 1","minAgeMonths":6}]},{"role":"protein","target":"salmon","options":[{"id":"chicken","ratio":"1 for 1","minAgeMonths":6},{"id":"firm_tofu","ratio":"1 for 1","minAgeMonths":6},{"id":"lentils","ratio":"1 for 1, well drained","minAgeMonths":6}]},{"role":"seasoning","target":"soy_sauce","options":[{"id":"tamari","ratio":"1 for 1","minAgeMonths":6},{"id":"coconut_aminos","ratio":"1 for 1 — milder","minAgeMonths":6}]},{"role":"seasoning","target":"fish_sauce","options":[{"id":"_omit","ratio":"leave it out — the recipe works without it","minAgeMonths":6}]},{"role":"flour","target":"couscous","options":[{"id":"quinoa","ratio":"1 for 1, cooked","minAgeMonths":6},{"id":"rice","ratio":"1 for 1, cooked","minAgeMonths":6}]},{"role":"flour","target":"flour_tortillas","options":[{"id":"corn_tortillas","ratio":"1 for 1","minAgeMonths":6}]},{"role":"dairy","target":"mozzarella","options":[{"id":"nutritional_yeast","ratio":"30 ml per 250 ml of cheese, bound with a purée","note":"Cheesy flavour, but it does not melt","minAgeMonths":6}]},{"role":"fruit","target":"dried_apricots","options":[{"id":"raisins","ratio":"1 for 1","note":"Choose unsulphited brown raisins","minAgeMonths":6},{"id":"dates","ratio":"1 for 1, chopped","minAgeMonths":6}]},{"role":"protein","target":"firm_tofu","options":[{"id":"chicken","ratio":"1 for 1, cubed","minAgeMonths":6},{"id":"chickpeas","ratio":"1 for 1, well rinsed","minAgeMonths":6}]}],"base":{"allergens":[{"id":"milk","nameFr":"Lait","name":"Milk"},{"id":"egg","nameFr":"Œufs","name":"Eggs"},{"id":"peanut","nameFr":"Arachides","name":"Peanuts"},{"id":"tree_nut","nameFr":"Noix","name":"Tree nuts"},{"id":"wheat","nameFr":"Blé et triticale","name":"Wheat and triticale"},{"id":"soy","nameFr":"Soya","name":"Soy"},{"id":"sesame","nameFr":"Sésame","name":"Sesame"},{"id":"fish","nameFr":"Poisson","name":"Fish"},{"id":"shellfish","nameFr":"Crustacés et mollusques","name":"Crustaceans and molluscs"},{"id":"mustard","nameFr":"Moutarde","name":"Mustard"},{"id":"sulphites","nameFr":"Sulfites","name":"Sulphites"}],"stages":[{"min":6,"max":8,"texture":"Smooth purées, and large soft sticks the child can hold","note":"A stick should crush between two fingers. Nothing hard, round or slippery.","name":"6-8 months"},{"min":9,"max":11,"texture":"Coarsely mashed, small soft pieces, finger foods","note":"Pieces the size of a pea, soft enough to crush on the palate.","name":"9-11 months"},{"min":12,"max":23,"texture":"Soft pieces; most family dishes work","note":"Still cut grapes and cherry tomatoes lengthwise into quarters.","name":"1-2 years"},{"min":24,"max":47,"texture":"Normal cutting, with care","note":"Whole nuts, popcorn and hard candy stay out until 4 years.","name":"2-3 years"},{"min":48,"max":999,"texture":"Any texture","name":"4 years and up"}],"ageRules":[{"target":"honey","beforeMonths":12,"reason":"Infant botulism risk before 12 months","action":{"type":"swap","ratio":"1 for 1","to":"maple_syrup"}},{"target":"walnuts","beforeMonths":48,"reason":"Whole or chopped nuts: choking risk before 4 years","action":{"type":"prep","note":"Grind finely and stir into the mixture"}},{"target":"raisins","beforeMonths":12,"reason":"Dried fruit: sticky and firm before 12 months","action":{"type":"prep","note":"Soak in hot water until plump, then chop"}},{"target":"blueberries","beforeMonths":12,"reason":"Small round berries: choking risk before 12 months","action":{"type":"prep","note":"Crush each berry between your fingers"}},{"target":"raw_carrot","beforeMonths":12,"reason":"Hard raw vegetable: choking risk","action":{"type":"prep","note":"Steam until tender, or grate very finely"}},{"target":"raw_carrot","beforeMonths":48,"reason":"Hard raw sticks are not advised before 4 years","action":{"type":"prep","note":"Serve finely grated rather than in sticks"}},{"target":"salt","beforeMonths":12,"reason":"Sodium must be strictly limited before 12 months","action":{"type":"prep","note":"Leave out the salt; season the adult portion separately"}},{"target":"sugar","beforeMonths":24,"reason":"Added sugar should be limited before 2 years","action":{"type":"prep","note":"Halve it or leave it out — the recipe still works"}},{"target":"peanut_butter","beforeMonths":48,"reason":"Sticky texture: never serve by the spoonful or in quantity","action":{"type":"prep","note":"Always thin it or stir it in — never by the spoonful"}},{"target":"shrimp","beforeMonths":12,"reason":"Rubbery texture: choking risk before 12 months","action":{"type":"prep","note":"Chop very finely, cook thoroughly"}},{"target":"dried_apricots","beforeMonths":12,"reason":"Dried fruit: sticky and firm before 12 months","action":{"type":"prep","note":"Soak in hot water until plump, then chop"}}]},"recettes":[{"id":"banana-oat-muffins","name":"Banana oat muffins","category":"Breakfast","servings":"12 muffins","minAgeMonths":6,"timeMinutes":35,"ingredients":[{"id":"mashed_banana","qty":250,"unit":"ml"},{"id":"wheat_flour","qty":250,"unit":"ml","role":"flour"},{"id":"rolled_oats","qty":250,"unit":"ml"},{"id":"egg","qty":1,"unit":"unit","role":"binder"},{"id":"cow_milk","qty":125,"unit":"ml","role":"liquid"},{"id":"canola_oil","qty":60,"unit":"ml","role":"fat"},{"id":"baking_powder","qty":10,"unit":"ml"},{"id":"cinnamon","qty":2,"unit":"ml"}],"steps":["Preheat the oven to 180 °C and grease 12 muffin cups.","Mix the banana, egg, milk and oil.","Fold in the flour, oats, baking powder and cinnamon without overmixing.","Divide into the cups and bake for 20 to 22 minutes."]},{"id":"fluffy-pancakes","name":"Fluffy pancakes","category":"Breakfast","servings":"8 crêpes","minAgeMonths":6,"timeMinutes":20,"ingredients":[{"id":"wheat_flour","qty":250,"unit":"ml","role":"flour"},{"id":"cow_milk","qty":300,"unit":"ml","role":"liquid"},{"id":"egg","qty":2,"unit":"unit","role":"binder"},{"id":"canola_oil","qty":15,"unit":"ml","role":"fat"},{"id":"baking_powder","qty":5,"unit":"ml"}],"steps":["Whisk the eggs with the milk and oil.","Fold in the flour and baking powder until smooth.","Cook over medium heat, about 2 minutes per side.","Serve in finger-width strips for the youngest children."]},{"id":"lentil-and-carrot-patties","name":"Lentil and carrot patties","category":"Meal","servings":"10 patties","minAgeMonths":6,"timeMinutes":30,"ingredients":[{"id":"lentils","qty":250,"unit":"ml","role":"protein"},{"id":"carrot","qty":1,"unit":"unité râpée"},{"id":"egg","qty":1,"unit":"unit","role":"binder"},{"id":"breadcrumbs","qty":125,"unit":"ml","role":"binder"},{"id":"garlic","qty":1,"unit":"gousse"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"salt","qty":1,"unit":"ml"}],"steps":["Coarsely mash the lentils with a fork.","Mix with the grated carrot, egg, breadcrumbs and garlic.","Shape into flat, firmly packed patties.","Brown for 3 to 4 minutes per side in the oil."]},{"id":"sweet-potato-and-chicken-puree","name":"Sweet potato and chicken purée","category":"Meal","servings":"4 servings","minAgeMonths":6,"timeMinutes":25,"ingredients":[{"id":"sweet_potato","qty":1,"unit":"grosse"},{"id":"chicken","qty":100,"unit":"g","role":"protein"},{"id":"unsalted_broth","qty":125,"unit":"ml","role":"liquid"},{"id":"olive_oil","qty":5,"unit":"ml","role":"fat"}],"steps":["Cook the sweet potato and chicken in the broth until tender.","Purée with the cooking liquid and the oil.","Adjust the texture to the child's age: smooth, mashed or in pieces."]},{"id":"apple-cinnamon-oatmeal","name":"Apple cinnamon oatmeal","category":"Breakfast","servings":"2 servings","minAgeMonths":6,"timeMinutes":15,"ingredients":[{"id":"rolled_oats","qty":125,"unit":"ml"},{"id":"cow_milk","qty":250,"unit":"ml","role":"liquid"},{"id":"apple","qty":1,"unit":"unité râpée"},{"id":"cinnamon","qty":1,"unit":"ml"}],"steps":["Bring the milk to a simmer with the grated apple.","Add the oats and cook for 5 minutes, stirring.","Let cool slightly — the texture thickens as it cools."]},{"id":"date-energy-bites","name":"Date energy bites","category":"Snack","servings":"15 bites","minAgeMonths":18,"timeMinutes":15,"ingredients":[{"id":"dates","qty":250,"unit":"ml"},{"id":"peanut_butter","qty":125,"unit":"ml","role":"fat"},{"id":"rolled_oats","qty":250,"unit":"ml"},{"id":"chia_seeds","qty":30,"unit":"ml"},{"id":"vanilla","qty":5,"unit":"ml"}],"steps":["Blend the dates into a paste in a food processor.","Add the peanut butter, oats, chia and vanilla, then pulse.","Roll into small balls and refrigerate for 30 minutes."]},{"id":"pasta-in-rose-sauce-with-chicken","name":"Pasta in rosé sauce with chicken","category":"Meal","servings":"4 servings","minAgeMonths":9,"timeMinutes":30,"ingredients":[{"id":"wheat_pasta","qty":300,"unit":"g","role":"flour"},{"id":"chicken","qty":300,"unit":"g","role":"protein"},{"id":"crushed_tomatoes","qty":400,"unit":"ml"},{"id":"heavy_cream","qty":125,"unit":"ml","role":"dairy"},{"id":"onion","qty":1,"unit":"unit"},{"id":"garlic","qty":2,"unit":"gousses"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"salt","qty":1,"unit":"ml"}],"steps":["Soften the onion and garlic in the oil, then add the diced chicken.","Add the tomatoes and simmer for 15 minutes.","Stir in the cream off the heat.","Toss with the cooked pasta, cut short for young children."]},{"id":"baked-fish-nuggets","name":"Baked fish nuggets","category":"Meal","servings":"12 nuggets","minAgeMonths":9,"timeMinutes":35,"ingredients":[{"id":"white_fish","qty":300,"unit":"g","role":"protein"},{"id":"egg","qty":1,"unit":"unit","role":"binder"},{"id":"breadcrumbs","qty":180,"unit":"ml","role":"binder"},{"id":"onion","qty":0.5,"unit":"unit"},{"id":"canola_oil","qty":30,"unit":"ml","role":"fat"},{"id":"salt","qty":1,"unit":"ml"}],"steps":["Finely chop the raw fish and the onion.","Mix with the egg and half the breadcrumbs.","Shape into nuggets and roll them in the remaining breadcrumbs.","Bake at 200 °C for 15 minutes, turning halfway through."]},{"id":"silky-hummus","name":"Silky hummus","category":"Snack","servings":"500 ml","minAgeMonths":6,"timeMinutes":10,"ingredients":[{"id":"chickpeas","qty":540,"unit":"ml","role":"protein"},{"id":"tahini","qty":45,"unit":"ml","role":"fat"},{"id":"olive_oil","qty":45,"unit":"ml"},{"id":"lemon_juice","qty":30,"unit":"ml"},{"id":"garlic","qty":1,"unit":"gousse"},{"id":"water","qty":60,"unit":"ml","role":"liquid"}],"steps":["Rinse the chickpeas in warm water.","Blend all the ingredients until very smooth.","Loosen with water as needed — smoother for younger children."]},{"id":"banana-bread","name":"Banana bread","category":"Snack","servings":"1 loaf","minAgeMonths":9,"timeMinutes":70,"ingredients":[{"id":"mashed_banana","qty":375,"unit":"ml"},{"id":"wheat_flour","qty":375,"unit":"ml","role":"flour"},{"id":"egg","qty":2,"unit":"unit","role":"binder"},{"id":"butter","qty":80,"unit":"g","role":"fat"},{"id":"sugar","qty":60,"unit":"ml"},{"id":"baking_powder","qty":5,"unit":"ml"},{"id":"baking_soda","qty":2,"unit":"ml"},{"id":"vanilla","qty":5,"unit":"ml"}],"steps":["Preheat the oven to 180 °C.","Beat the melted butter, sugar, eggs and vanilla.","Fold in the bananas, then the dry ingredients.","Bake in a loaf pan for 55 to 60 minutes."]},{"id":"oatmeal-raisin-cookies","name":"Oatmeal raisin cookies","category":"Snack","servings":"20 cookies","minAgeMonths":12,"timeMinutes":30,"ingredients":[{"id":"rolled_oats","qty":375,"unit":"ml"},{"id":"wheat_flour","qty":250,"unit":"ml","role":"flour"},{"id":"butter","qty":125,"unit":"g","role":"fat"},{"id":"sugar","qty":125,"unit":"ml"},{"id":"egg","qty":1,"unit":"unit","role":"binder"},{"id":"raisins","qty":125,"unit":"ml"},{"id":"cinnamon","qty":2,"unit":"ml"},{"id":"baking_soda","qty":2,"unit":"ml"}],"steps":["Cream the butter and sugar, then add the egg.","Fold in the dry ingredients, then the raisins.","Drop flattened balls onto a baking sheet.","Bake at 180 °C for 10 to 12 minutes."]},{"id":"mini-vegetable-frittatas","name":"Mini vegetable frittatas","category":"Breakfast","servings":"8 mini frittatas","minAgeMonths":6,"timeMinutes":30,"ingredients":[{"id":"egg","qty":4,"unit":"unit","role":"protein"},{"id":"zucchini","qty":1,"unit":"unité râpée"},{"id":"spinach","qty":60,"unit":"ml hachés"},{"id":"cheddar","qty":80,"unit":"g","role":"dairy"},{"id":"cow_milk","qty":60,"unit":"ml","role":"liquid"},{"id":"olive_oil","qty":10,"unit":"ml","role":"fat"}],"steps":["Preheat the oven to 180 °C and oil 8 muffin cups.","Whisk the eggs with the milk.","Add the drained vegetables and the cheese.","Bake for 18 to 20 minutes, until the centre is set."]},{"id":"squash-and-coconut-soup","name":"Squash and coconut soup","category":"Meal","servings":"4 servings","minAgeMonths":6,"timeMinutes":35,"ingredients":[{"id":"butternut_squash","qty":1,"unit":"unit"},{"id":"coconut_milk","qty":250,"unit":"ml","role":"liquid"},{"id":"unsalted_broth","qty":500,"unit":"ml"},{"id":"onion","qty":1,"unit":"unit"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"}],"steps":["Soften the onion in the oil.","Add the cubed squash and the broth, then simmer for 20 minutes.","Blend with the coconut milk until velvety."]},{"id":"mac-and-cheese-with-hidden-squash","name":"Mac and cheese with hidden squash","category":"Meal","servings":"4 servings","minAgeMonths":9,"timeMinutes":30,"ingredients":[{"id":"wheat_pasta","qty":300,"unit":"g","role":"flour"},{"id":"cheddar","qty":250,"unit":"ml râpé","role":"dairy"},{"id":"cow_milk","qty":250,"unit":"ml","role":"liquid"},{"id":"butternut_squash","qty":250,"unit":"ml en purée"},{"id":"butter","qty":30,"unit":"g","role":"fat"},{"id":"wheat_flour","qty":30,"unit":"ml","role":"binder"},{"id":"salt","qty":1,"unit":"ml"}],"steps":["Cook the pasta and set aside.","Make a roux with the butter and flour, then pour in the milk.","Stir in the squash purée and the cheese off the heat.","Toss with the pasta."]},{"id":"turkey-and-apple-meatballs","name":"Turkey and apple meatballs","category":"Meal","servings":"20 meatballs","minAgeMonths":9,"timeMinutes":35,"ingredients":[{"id":"ground_turkey","qty":450,"unit":"g","role":"protein"},{"id":"apple","qty":1,"unit":"unité râpée"},{"id":"egg","qty":1,"unit":"unit","role":"binder"},{"id":"breadcrumbs","qty":125,"unit":"ml","role":"binder"},{"id":"dijon_mustard","qty":5,"unit":"ml","role":"seasoning"},{"id":"garlic","qty":1,"unit":"gousse"},{"id":"salt","qty":1,"unit":"ml"}],"steps":["Mix all the ingredients without overworking the meat.","Shape into meatballs the size of a ping-pong ball.","Bake at 200 °C for 18 to 20 minutes.","Mash or quarter them for younger children."]},{"id":"vanilla-rice-pudding","name":"Vanilla rice pudding","category":"Dessert","servings":"4 servings","minAgeMonths":6,"timeMinutes":40,"ingredients":[{"id":"rice","qty":180,"unit":"ml"},{"id":"cow_milk","qty":750,"unit":"ml","role":"liquid"},{"id":"maple_syrup","qty":30,"unit":"ml"},{"id":"vanilla","qty":5,"unit":"ml"},{"id":"cinnamon","qty":1,"unit":"ml"}],"steps":["Cook the rice in the milk over low heat for 30 minutes, stirring often.","Add the maple syrup and vanilla at the end of cooking.","Serve warm, dusted with cinnamon."]},{"id":"mango-banana-smoothie","name":"Mango banana smoothie","category":"Snack","servings":"2 verres","minAgeMonths":6,"timeMinutes":5,"ingredients":[{"id":"mango","qty":250,"unit":"ml en cubes"},{"id":"banana","qty":1,"unit":"unit"},{"id":"plain_yogurt","qty":175,"unit":"ml","role":"dairy"},{"id":"cow_milk","qty":125,"unit":"ml","role":"liquid"},{"id":"chia_seeds","qty":15,"unit":"ml"}],"steps":["Blend all the ingredients until smooth.","Serve with a spoon or in a sippy cup, depending on age."]},{"id":"chewy-granola-bars","name":"Chewy granola bars","category":"Snack","servings":"12 bars","minAgeMonths":12,"timeMinutes":40,"ingredients":[{"id":"rolled_oats","qty":500,"unit":"ml"},{"id":"peanut_butter","qty":125,"unit":"ml","role":"fat"},{"id":"honey","qty":80,"unit":"ml","role":"sweetener"},{"id":"raisins","qty":80,"unit":"ml"},{"id":"walnuts","qty":60,"unit":"ml","role":"topping"},{"id":"canola_oil","qty":30,"unit":"ml"},{"id":"cinnamon","qty":2,"unit":"ml"}],"steps":["Gently warm the peanut butter, honey and oil.","Pour over the oats, raisins and nuts, then mix well.","Press firmly into a parchment-lined pan.","Bake at 160 °C for 20 minutes, then cool completely before cutting."]},{"id":"vanilla-chia-pudding","name":"Vanilla chia pudding","category":"Dessert","servings":"4 servings","minAgeMonths":6,"timeMinutes":10,"ingredients":[{"id":"chia_seeds","qty":60,"unit":"ml","role":"binder"},{"id":"cow_milk","qty":500,"unit":"ml","role":"liquid"},{"id":"maple_syrup","qty":15,"unit":"ml"},{"id":"vanilla","qty":5,"unit":"ml"},{"id":"blueberries","qty":125,"unit":"ml"}],"steps":["Whisk the chia, milk, syrup and vanilla.","Refrigerate for 4 hours, whisking once after 30 minutes.","Top with blueberries just before serving."]},{"id":"yogurt-dip-with-vegetable-sticks","name":"Yogurt dip with vegetable sticks","category":"Snack","servings":"4 servings","minAgeMonths":6,"timeMinutes":10,"ingredients":[{"id":"greek_yogurt","qty":250,"unit":"ml","role":"dairy"},{"id":"cucumber","qty":0.5,"unit":"unité râpé"},{"id":"lemon_juice","qty":15,"unit":"ml"},{"id":"garlic","qty":0.5,"unit":"gousse"},{"id":"raw_carrot","qty":2,"unit":"unités"}],"steps":["Squeeze the grated cucumber dry in a clean cloth.","Stir into the yogurt with the lemon and garlic.","Serve with vegetables prepared to suit the child's age."]},{"id":"chicken-couscous","name":"Chicken couscous","category":"Meal","servings":"","minAgeMonths":9,"timeMinutes":null,"ingredients":[{"id":"couscous","qty":250,"unit":"ml"},{"id":"chicken","qty":2,"unit":"unité"},{"id":"onion","qty":1,"unit":"unité"},{"id":"garlic","qty":2,"unit":"gousses"},{"id":"unsalted_broth","qty":250,"unit":"ml","role":"liquid"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"carrot","qty":1,"unit":"unité"}],"steps":["Soften the onion and garlic in the oil.","Add the diced chicken and brown it.","Pour in the broth, add the carrot and simmer for 15 minutes.","Stir in the couscous, cover and let it swell for 5 minutes."],"source":{"source":"mealdb-demo","externalId":"52850","url":"https://exemple.test/chicken-couscous","license":"voir conditions themealdb","confidence":"exacte"}},{"id":"creamy-shrimp-and-pea-risotto","name":"Creamy shrimp and pea risotto","category":"Meal","servings":"4 portions","minAgeMonths":12,"timeMinutes":35,"ingredients":[{"id":"rice","qty":250,"unit":"ml"},{"id":"shrimp","qty":300,"unit":"g"},{"id":"green_peas","qty":250,"unit":"ml"},{"id":"onion","qty":1,"unit":"unité"},{"id":"garlic","qty":2,"unit":"gousses"},{"id":"unsalted_broth","qty":1000,"unit":"ml","role":"liquid"},{"id":"olive_oil","qty":45,"unit":"ml","role":"fat"},{"id":"parmesan","qty":125,"unit":"ml"}],"steps":["Soften the onion and garlic in the oil until translucent.","Add the rice and stir for 1 minute, then add the broth one ladle at a time, stirring.","In the last 5 minutes, add the peas and the shrimp.","Remove from the heat and stir in the parmesan."],"source":{"source":"partenaire-qc","externalId":"creamy-shrimp-and-pea-risotto","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"à revoir (correspondances partielles)"}},{"id":"soft-apricot-granola","name":"Soft apricot granola","category":"Breakfast","servings":"8 portions","minAgeMonths":12,"timeMinutes":30,"ingredients":[{"id":"rolled_oats","qty":500,"unit":"ml"},{"id":"dried_apricots","qty":125,"unit":"ml"},{"id":"maple_syrup","qty":80,"unit":"ml"},{"id":"canola_oil","qty":60,"unit":"ml"},{"id":"ground_flaxseed","qty":30,"unit":"ml","role":"binder"},{"id":"cinnamon","qty":5,"unit":"ml"}],"steps":["Mix the oats, flaxseed and cinnamon.","Pour in the maple syrup and oil, then coat well.","Spread on a baking sheet and bake at 150 °C for 20 minutes, stirring halfway.","Fold in the apricots once cooled."],"source":{"source":"partenaire-qc","externalId":"soft-apricot-granola","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"exacte"}},{"id":"mild-chicken-quesadillas","name":"Mild chicken quesadillas","category":"Meal","servings":"4 portions","minAgeMonths":12,"timeMinutes":20,"ingredients":[{"id":"flour_tortillas","qty":4,"unit":"unité"},{"id":"chicken","qty":250,"unit":"ml"},{"id":"cheddar","qty":250,"unit":"ml","role":"dairy"},{"id":"bell_pepper","qty":1,"unit":"unité"},{"id":"canola_oil","qty":15,"unit":"ml","role":"fat"}],"steps":["Spread the chicken, cheese and bell pepper over half of each tortilla.","Fold over and brown in a pan, 2 to 3 minutes per side.","Let cool slightly, then cut into narrow wedges."],"source":{"source":"partenaire-qc","externalId":"mild-chicken-quesadillas","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"exacte"}},{"id":"tomato-alphabet-soup","name":"Tomato alphabet soup","category":"Meal","servings":"6 portions","minAgeMonths":9,"timeMinutes":30,"ingredients":[{"id":"wheat_pasta","qty":250,"unit":"ml"},{"id":"crushed_tomatoes","qty":796,"unit":"ml"},{"id":"carrot","qty":1,"unit":"unité"},{"id":"onion","qty":1,"unit":"unité"},{"id":"unsalted_broth","qty":1000,"unit":"ml"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"basil","qty":5,"unit":"ml"}],"steps":["Soften the onion and carrot in the oil for 5 minutes.","Add the tomatoes, broth and basil, then bring to a boil.","Add the pasta and cook according to the package.","Mash a few vegetables with a fork to thicken."],"source":{"source":"partenaire-qc","externalId":"tomato-alphabet-soup","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"à revoir (correspondances partielles)"}},{"id":"crispy-tofu-with-sweet-maple-sauce","name":"Crispy tofu with sweet maple sauce","category":"Meal","servings":"4 portions","minAgeMonths":12,"timeMinutes":25,"ingredients":[{"id":"firm_tofu","qty":450,"unit":"g"},{"id":"cornstarch","qty":30,"unit":"ml","role":"binder"},{"id":"soy_sauce","qty":30,"unit":"ml"},{"id":"maple_syrup","qty":15,"unit":"ml"},{"id":"canola_oil","qty":15,"unit":"ml","role":"fat"},{"id":"garlic","qty":1,"unit":"gousse"},{"id":"ginger","qty":5,"unit":"ml"}],"steps":["Pat the tofu dry and cube it, then coat in cornstarch.","Brown the cubes in the oil on all sides.","Mix the soy sauce, syrup, garlic and ginger, pour over and let it coat for 1 minute."],"source":{"source":"partenaire-qc","externalId":"crispy-tofu-with-sweet-maple-sauce","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"exacte"}},{"id":"carrot-and-maple-muffins","name":"Carrot and maple muffins","category":"Snack","servings":"12 muffins","minAgeMonths":6,"timeMinutes":35,"ingredients":[{"id":"wheat_flour","qty":375,"unit":"ml"},{"id":"carrot","qty":250,"unit":"ml"},{"id":"egg","qty":2,"unit":"unité","role":"binder"},{"id":"applesauce","qty":125,"unit":"ml","role":"binder"},{"id":"canola_oil","qty":80,"unit":"ml","role":"fat"},{"id":"maple_syrup","qty":80,"unit":"ml"},{"id":"baking_powder","qty":10,"unit":"ml"},{"id":"cinnamon","qty":5,"unit":"ml"}],"steps":["Preheat the oven to 180 °C.","Mix the eggs, applesauce, oil and syrup.","Fold in the flour, baking powder and cinnamon, then the carrots.","Bake in muffin cups for 18 to 20 minutes."],"source":{"source":"partenaire-qc","externalId":"carrot-and-maple-muffins","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"exacte"}},{"id":"creamy-salmon-pasta","name":"Creamy salmon pasta","category":"Meal","servings":"4 portions","minAgeMonths":9,"timeMinutes":25,"ingredients":[{"id":"wheat_pasta","qty":224,"unit":"g"},{"id":"salmon","qty":2,"unit":"unité"},{"id":"heavy_cream","qty":250,"unit":"ml","role":"dairy"},{"id":"garlic","qty":2,"unit":"gousses"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"parmesan","qty":62.5,"unit":"ml"}],"steps":["Cook the pasta according to the package.","Sear the salmon in the oil, then flake it with a fork.","Warm the cream with the garlic, then toss with the pasta, salmon and parmesan.","Cut the pasta short for the youngest children."],"source":{"source":"spoonacular-demo","externalId":"101","url":"https://exemple.test/creamy-salmon-pasta","license":"voir conditions spoonacular","confidence":"exacte"}},{"id":"banana-oat-pancakes","name":"Banana oat pancakes","category":"Breakfast","servings":"8 portions","minAgeMonths":6,"timeMinutes":20,"ingredients":[{"id":"banana","qty":2,"unit":"unité"},{"id":"rolled_oats","qty":250,"unit":"ml"},{"id":"egg","qty":2,"unit":"unité","role":"binder"},{"id":"cow_milk","qty":125,"unit":"ml","role":"liquid"},{"id":"baking_powder","qty":5,"unit":"ml"},{"id":"cinnamon","qty":2.5,"unit":"ml"},{"id":"vanilla","qty":5,"unit":"ml"}],"steps":["Blend all the ingredients until smooth.","Cook small pancakes over medium heat, 2 minutes per side.","Serve in finger-width strips."],"source":{"source":"spoonacular-demo","externalId":"102","url":"https://exemple.test/banana-oat-pancakes","license":"voir conditions spoonacular","confidence":"à revoir (correspondances partielles)"}},{"id":"vegetable-fried-rice","name":"Vegetable fried rice","category":"Meal","servings":"4 portions","minAgeMonths":9,"timeMinutes":20,"ingredients":[{"id":"rice","qty":750,"unit":"ml"},{"id":"egg","qty":2,"unit":"unité","role":"protein"},{"id":"green_peas","qty":250,"unit":"ml"},{"id":"carrot","qty":1,"unit":"unité"},{"id":"soy_sauce","qty":30,"unit":"ml"},{"id":"canola_oil","qty":15,"unit":"ml","role":"fat"},{"id":"garlic","qty":1,"unit":"gousse"}],"steps":["Scramble the eggs in the oil, then set aside.","Stir-fry the carrot and peas for 3 minutes.","Add the rice and soy sauce, return the eggs and heat through."],"source":{"source":"spoonacular-demo","externalId":"103","url":"https://exemple.test/veggie-fried-rice","license":"voir conditions spoonacular","confidence":"exacte"}}]};
-var PUBLICATION = {"_doc":"Weekly batches. A subscriber sees the current week and the two before it. Free batches never rotate out. Recipes that leave the window come back through the Top rated tab (5 ratings or more) or through saved recipes kept on the device.","batches":[{"id":"2026-06","date":"2026-06-01","note":"The foundation: a full week of eating, whatever the profile.","access":"free","title":"The basics"},{"id":"2026-07","date":"2026-07-01","note":"For starting solids — purées, coarse mash, first finger foods.","access":"free","title":"First textures"},{"id":"2026-S31","note":"Seven recipes aimed at the least-served profiles.","access":"subscriber","weekly":true,"title":"Week of 2026-S31"},{"id":"2026-S32","note":"Seven recipes aimed at the least-served profiles.","access":"subscriber","weekly":true,"title":"Week of 2026-S32"},{"id":"2026-S33","note":"Seven recipes aimed at the least-served profiles.","access":"subscriber","weekly":true,"title":"Week of 2026-S33"},{"id":"2026-S34","note":"Seven recipes aimed at the least-served profiles.","access":"subscriber","weekly":true,"title":"Week of 2026-S34"}],"assignment":{"banana-oat-muffins":"2026-06","fluffy-pancakes":"2026-06","lentil-and-carrot-patties":"2026-06","sweet-potato-and-chicken-puree":"2026-06","apple-cinnamon-oatmeal":"2026-06","date-energy-bites":"2026-06","pasta-in-rose-sauce-with-chicken":"2026-06","baked-fish-nuggets":"2026-06","silky-hummus":"2026-07","banana-bread":"2026-07","oatmeal-raisin-cookies":"2026-07","mini-vegetable-frittatas":"2026-07","squash-and-coconut-soup":"2026-07","mac-and-cheese-with-hidden-squash":"2026-07","turkey-and-apple-meatballs":"2026-07","vanilla-rice-pudding":"2026-S31","mango-banana-smoothie":"2026-S31","chewy-granola-bars":"2026-S31","vanilla-chia-pudding":"2026-S31","yogurt-dip-with-vegetable-sticks":"2026-S31","chicken-couscous":"2026-S31","creamy-shrimp-and-pea-risotto":"2026-S31","soft-apricot-granola":"2026-S32","mild-chicken-quesadillas":"2026-S32","tomato-alphabet-soup":"2026-S32","crispy-tofu-with-sweet-maple-sauce":"2026-S32","carrot-and-maple-muffins":"2026-S32","creamy-salmon-pasta":"2026-S32","banana-oat-pancakes":"2026-S32","vegetable-fried-rice":"2026-S33","coconut-rice-pudding-with-mango":"2026-S33","apple-and-date-cinnamon-sauce":"2026-S33","lentil-squash-and-carrot-puree":"2026-S33","chicken-sweet-potato-and-green-peas":"2026-S33","roasted-sweet-potato-sticks":"2026-S33","soft-banana-oat-patties":"2026-S33","creamy-mango-oatmeal":"2026-S34","tender-rice-flour-crepes":"2026-S34"},"window":3};
+var DONNEES = {"ingredients":{"wheat_flour":{"name":"Wheat flour","nameFr":"Farine de blé","allergens":["wheat"],"roles":["flour","binder"]},"oat_flour":{"name":"Oat flour","nameFr":"Farine d'avoine","allergens":[],"roles":["flour"],"note":"Choose certified gluten-free oats if celiac disease is a concern"},"rice_flour":{"name":"Rice flour","nameFr":"Farine de riz","allergens":[],"roles":["flour","binder"]},"chickpea_flour":{"name":"Chickpea flour","nameFr":"Farine de pois chiches","allergens":[],"roles":["flour","protein"]},"gf_flour_blend":{"name":"Gluten-free baking blend","nameFr":"Mélange à pâtisserie sans gluten","allergens":[],"roles":["flour"],"note":"Check the blend — some contain soy"},"cornstarch":{"name":"Cornstarch","nameFr":"Fécule de maïs","allergens":[],"roles":["binder"],"staple":true},"rolled_oats":{"name":"Rolled oats","nameFr":"Flocons d'avoine","allergens":[],"roles":["flour"],"note":"Certified pure oats if celiac disease is a concern"},"breadcrumbs":{"name":"Breadcrumbs","nameFr":"Chapelure","allergens":["wheat"],"roles":["binder","flour"]},"gf_breadcrumbs":{"name":"Gluten-free breadcrumbs","nameFr":"Chapelure sans gluten","allergens":[],"roles":["binder"]},"wheat_pasta":{"name":"Wheat pasta","nameFr":"Pâtes de blé","allergens":["wheat"],"roles":["flour"]},"rice_pasta":{"name":"Rice pasta","nameFr":"Pâtes de riz","allergens":[],"roles":["flour"]},"rice":{"name":"Rice","nameFr":"Riz","allergens":[],"roles":["flour"]},"egg":{"name":"Egg","nameFr":"Œuf","allergens":["egg"],"roles":["binder","protein"],"unit":"unit"},"applesauce":{"name":"Unsweetened applesauce","nameFr":"Compote de pommes non sucrée","allergens":[],"roles":["binder","sweetener"]},"mashed_banana":{"name":"Mashed banana","nameFr":"Banane écrasée","allergens":[],"roles":["binder","sweetener"]},"ground_flaxseed":{"name":"Ground flaxseed","nameFr":"Graines de lin moulues","allergens":[],"roles":["binder"]},"chia_seeds":{"name":"Chia seeds","nameFr":"Graines de chia","allergens":[],"roles":["binder"]},"aquafaba":{"name":"Aquafaba (unsalted chickpea water)","nameFr":"Aquafaba (eau de pois chiches sans sel)","allergens":[],"roles":["binder"]},"cow_milk":{"name":"Cow's milk","nameFr":"Lait de vache","allergens":["milk"],"roles":["liquid","dairy"]},"butter":{"name":"Butter","nameFr":"Beurre","allergens":["milk"],"roles":["fat"]},"heavy_cream":{"name":"Heavy cream (35%)","nameFr":"Crème 35 %","allergens":["milk"],"roles":["dairy"]},"cheddar":{"name":"Cheddar","nameFr":"Cheddar","allergens":["milk"],"roles":["dairy","protein"]},"parmesan":{"name":"Parmesan","nameFr":"Parmesan","allergens":["milk"],"roles":["dairy"]},"plain_yogurt":{"name":"Plain yogurt","nameFr":"Yogourt nature","allergens":["milk"],"roles":["dairy"]},"greek_yogurt":{"name":"Plain Greek yogurt","nameFr":"Yogourt grec nature","allergens":["milk"],"roles":["dairy"]},"soy_beverage":{"name":"Fortified soy beverage","nameFr":"Boisson de soya enrichie","allergens":["soy"],"roles":["liquid","protein"]},"oat_beverage":{"name":"Fortified oat beverage","nameFr":"Boisson d'avoine enrichie","allergens":[],"roles":["liquid"],"note":"Fine for cooking from 6 months; not as a main drink before 2 years"},"coconut_milk":{"name":"Coconut milk","nameFr":"Lait de coco","allergens":[],"roles":["liquid","dairy"],"note":"Coconut is not classified as a tree nut in Canada; allergy is possible but rare"},"coconut_yogurt":{"name":"Coconut yogurt","nameFr":"Yogourt de coco","allergens":[],"roles":["dairy"]},"soy_yogurt":{"name":"Soy yogurt","nameFr":"Yogourt de soya","allergens":["soy"],"roles":["dairy"]},"dairy_free_margarine":{"name":"Dairy-free margarine","nameFr":"Margarine sans produits laitiers","allergens":[],"roles":["fat"],"note":"Check the label — some brands contain soy"},"olive_oil":{"name":"Olive oil","nameFr":"Huile d'olive","allergens":[],"roles":["fat"],"staple":true},"canola_oil":{"name":"Canola oil","nameFr":"Huile de canola","allergens":[],"roles":["fat"],"staple":true},"mashed_avocado":{"name":"Mashed avocado","nameFr":"Avocat écrasé","allergens":[],"roles":["fat"]},"nutritional_yeast":{"name":"Nutritional yeast","nameFr":"Levure alimentaire","allergens":[],"roles":["dairy"],"note":"Cheesy flavour; does not melt — bind it with a purée (squash, sweet potato)"},"peanut_butter":{"name":"Natural peanut butter","nameFr":"Beurre d'arachide naturel","allergens":["peanut"],"roles":["fat","protein"]},"sunflower_seed_butter":{"name":"Sunflower seed butter","nameFr":"Beurre de graines de tournesol","allergens":[],"roles":["fat","protein"]},"soy_butter":{"name":"Soy butter","nameFr":"Beurre de soya","allergens":["soy"],"roles":["fat","protein"]},"tahini":{"name":"Tahini (sesame paste)","nameFr":"Tahini (beurre de sésame)","allergens":["sesame"],"roles":["fat"]},"almond_butter":{"name":"Almond butter","nameFr":"Beurre d'amande","allergens":["tree_nut"],"roles":["fat","protein"]},"chicken":{"name":"Chicken","nameFr":"Poulet","allergens":[],"roles":["protein"]},"ground_turkey":{"name":"Ground turkey","nameFr":"Dinde hachée","allergens":[],"roles":["protein"]},"white_fish":{"name":"White fish (cod, haddock)","nameFr":"Poisson blanc (morue, aiglefin)","allergens":["fish"],"roles":["protein"]},"firm_tofu":{"name":"Firm tofu","nameFr":"Tofu ferme","allergens":["soy"],"roles":["protein"]},"lentils":{"name":"Cooked lentils","nameFr":"Lentilles cuites","allergens":[],"roles":["protein"]},"chickpeas":{"name":"Cooked chickpeas","nameFr":"Pois chiches cuits","allergens":[],"roles":["protein"]},"honey":{"name":"Honey","nameFr":"Miel","allergens":[],"roles":["sweetener"],"staple":true},"maple_syrup":{"name":"Maple syrup","nameFr":"Sirop d'érable","allergens":[],"roles":["sweetener"],"staple":true},"sugar":{"name":"Sugar","nameFr":"Sucre","allergens":[],"roles":["sweetener"],"staple":true},"dates":{"name":"Pitted dates","nameFr":"Dattes dénoyautées","allergens":[],"roles":["sweetener"]},"banana":{"name":"Banana","nameFr":"Banane","allergens":[],"roles":["fruit"]},"apple":{"name":"Apple","nameFr":"Pomme","allergens":[],"roles":["fruit"]},"mango":{"name":"Mango","nameFr":"Mangue","allergens":[],"roles":["fruit"]},"blueberries":{"name":"Blueberries","nameFr":"Bleuets","allergens":[],"roles":["fruit"]},"raisins":{"name":"Raisins","nameFr":"Raisins secs","allergens":[],"roles":["fruit"],"note":"Golden raisins are sulphited — choose brown raisins if sulphite-sensitive"},"lemon_juice":{"name":"Lemon juice","nameFr":"Jus de citron","allergens":[],"roles":["seasoning"]},"sweet_potato":{"name":"Sweet potato","nameFr":"Patate douce","allergens":[],"roles":["vegetable"]},"butternut_squash":{"name":"Butternut squash","nameFr":"Courge musquée","allergens":[],"roles":["vegetable"]},"carrot":{"name":"Carrot (cooked)","nameFr":"Carotte (cuite)","allergens":[],"roles":["vegetable"]},"raw_carrot":{"name":"Raw carrot","nameFr":"Carotte crue","allergens":[],"roles":["vegetable"]},"cucumber":{"name":"Cucumber","nameFr":"Concombre","allergens":[],"roles":["vegetable"]},"zucchini":{"name":"Zucchini","nameFr":"Courgette","allergens":[],"roles":["vegetable"]},"spinach":{"name":"Spinach","nameFr":"Épinards","allergens":[],"roles":["vegetable"]},"onion":{"name":"Onion","nameFr":"Oignon","allergens":[],"roles":["vegetable"]},"garlic":{"name":"Garlic","nameFr":"Ail","allergens":[],"roles":["seasoning"]},"crushed_tomatoes":{"name":"Crushed tomatoes","nameFr":"Tomates broyées","allergens":[],"roles":["vegetable"]},"dijon_mustard":{"name":"Dijon mustard","nameFr":"Moutarde de Dijon","allergens":["mustard"],"roles":["seasoning"],"staple":true},"salt":{"name":"Salt","nameFr":"Sel","allergens":[],"roles":["seasoning"],"staple":true},"cinnamon":{"name":"Cinnamon","nameFr":"Cannelle","allergens":[],"roles":["seasoning"],"staple":true},"vanilla":{"name":"Vanilla extract","nameFr":"Extrait de vanille","allergens":[],"roles":["seasoning"],"staple":true},"baking_powder":{"name":"Baking powder","nameFr":"Poudre à pâte","allergens":[],"roles":["leavening"],"staple":true},"baking_soda":{"name":"Baking soda","nameFr":"Bicarbonate de soude","allergens":[],"roles":["leavening"],"staple":true},"unsalted_broth":{"name":"Unsalted chicken broth","nameFr":"Bouillon de poulet sans sel","allergens":[],"roles":["liquid"]},"water":{"name":"Water","nameFr":"Eau","allergens":[],"roles":["liquid"]},"walnuts":{"name":"Walnuts","nameFr":"Noix de Grenoble","allergens":["tree_nut"],"roles":["topping"]},"shrimp":{"name":"Shrimp","nameFr":"Crevettes","allergens":["shellfish"],"roles":["protein"]},"salmon":{"name":"Salmon","nameFr":"Saumon","allergens":["fish"],"roles":["protein"]},"fish_sauce":{"name":"Fish sauce","nameFr":"Sauce de poisson","allergens":["fish"],"roles":["seasoning"],"staple":true},"soy_sauce":{"name":"Soy sauce","nameFr":"Sauce soya","allergens":["soy","wheat"],"roles":["seasoning"],"note":"Regular soy sauce contains wheat","staple":true},"tamari":{"name":"Tamari sauce","nameFr":"Sauce tamari","allergens":["soy"],"roles":["seasoning"],"note":"Soy without wheat — check for a gluten-free statement","staple":true},"coconut_aminos":{"name":"Coconut aminos","nameFr":"Aminos de coco","allergens":[],"roles":["seasoning"],"staple":true},"dried_apricots":{"name":"Dried apricots","nameFr":"Abricots séchés","allergens":["sulphites"],"roles":["fruit"],"note":"Bright orange dried apricots are sulphited; unsulphited brown ones exist"},"couscous":{"name":"Couscous","nameFr":"Couscous","allergens":["wheat"],"roles":["flour"]},"quinoa":{"name":"Quinoa","nameFr":"Quinoa","allergens":[],"roles":["flour"]},"flour_tortillas":{"name":"Flour tortillas","nameFr":"Tortillas de blé","allergens":["wheat"],"roles":["flour"]},"corn_tortillas":{"name":"Corn tortillas","nameFr":"Tortillas de maïs","allergens":[],"roles":["flour"]},"mozzarella":{"name":"Mozzarella","nameFr":"Mozzarella","allergens":["milk"],"roles":["dairy","protein"]},"green_peas":{"name":"Green peas","nameFr":"Petits pois","allergens":[],"roles":["vegetable"]},"bell_pepper":{"name":"Bell pepper","nameFr":"Poivron","allergens":[],"roles":["vegetable"]},"broccoli":{"name":"Broccoli","nameFr":"Brocoli","allergens":[],"roles":["vegetable"]},"basil":{"name":"Basil","nameFr":"Basilic","allergens":[],"roles":["seasoning"]},"ginger":{"name":"Ginger","nameFr":"Gingembre","allergens":[],"roles":["seasoning"]},"tofu":{"name":"Firm tofu","nameFr":"Tofu ferme","allergens":["soy"],"roles":["protein"]},"silken_tofu":{"name":"Silken tofu","nameFr":"Tofu soyeux","allergens":["soy"],"roles":["protein","binder"]},"ricotta":{"name":"Ricotta","nameFr":"Ricotta","allergens":["milk"],"roles":["dairy","protein"]},"cottage_cheese":{"name":"Cottage cheese","nameFr":"Fromage cottage","allergens":["milk"],"roles":["dairy","protein"]},"canned_tuna":{"name":"Canned light tuna","nameFr":"Thon pâle en conserve","allergens":["fish"],"roles":["protein"]},"white_beans":{"name":"Cooked white beans","nameFr":"Haricots blancs cuits","allergens":[],"roles":["protein"]},"black_beans":{"name":"Cooked black beans","nameFr":"Haricots noirs cuits","allergens":[],"roles":["protein"]},"kidney_beans":{"name":"Cooked kidney beans","nameFr":"Haricots rouges cuits","allergens":[],"roles":["protein"]},"edamame":{"name":"Shelled edamame","nameFr":"Edamames écossés","allergens":["soy"],"roles":["protein"]},"ground_beef":{"name":"Lean ground beef","nameFr":"Bœuf haché maigre","allergens":[],"roles":["protein"]},"ground_pork":{"name":"Lean ground pork","nameFr":"Porc haché maigre","allergens":[],"roles":["protein"]},"turkey_breast":{"name":"Turkey breast","nameFr":"Poitrine de dinde","allergens":[],"roles":["protein"]},"hemp_hearts":{"name":"Hemp hearts","nameFr":"Cœurs de chanvre","allergens":[],"roles":["topping","protein"]},"cauliflower":{"name":"Cauliflower","nameFr":"Chou-fleur","allergens":[],"roles":["vegetable"]},"green_beans":{"name":"Green beans","nameFr":"Haricots verts","allergens":[],"roles":["vegetable"]},"corn":{"name":"Corn kernels","nameFr":"Grains de maïs","allergens":[],"roles":["vegetable"]},"tomato":{"name":"Tomato","nameFr":"Tomate","allergens":[],"roles":["vegetable"]},"avocado":{"name":"Avocado","nameFr":"Avocat","allergens":[],"roles":["fruit","fat"]},"mushroom":{"name":"Mushrooms","nameFr":"Champignons","allergens":[],"roles":["vegetable"]},"kale":{"name":"Kale","nameFr":"Chou frisé","allergens":[],"roles":["vegetable"]},"leek":{"name":"Leek","nameFr":"Poireau","allergens":[],"roles":["vegetable"]},"celery":{"name":"Celery","nameFr":"Céleri","allergens":[],"roles":["vegetable"]},"cabbage":{"name":"Cabbage","nameFr":"Chou","allergens":[],"roles":["vegetable"]},"beet":{"name":"Beet","nameFr":"Betterave","allergens":[],"roles":["vegetable"]},"parsnip":{"name":"Parsnip","nameFr":"Panais","allergens":[],"roles":["vegetable"]},"turnip":{"name":"Turnip","nameFr":"Navet","allergens":[],"roles":["vegetable"]},"eggplant":{"name":"Eggplant","nameFr":"Aubergine","allergens":[],"roles":["vegetable"]},"red_pepper":{"name":"Red bell pepper","nameFr":"Poivron rouge","allergens":[],"roles":["vegetable"]},"pear":{"name":"Pear","nameFr":"Poire","allergens":[],"roles":["fruit"]},"peach":{"name":"Peach","nameFr":"Pêche","allergens":[],"roles":["fruit"]},"strawberries":{"name":"Strawberries","nameFr":"Fraises","allergens":[],"roles":["fruit"]},"raspberries":{"name":"Raspberries","nameFr":"Framboises","allergens":[],"roles":["fruit"]},"orange":{"name":"Orange","nameFr":"Orange","allergens":[],"roles":["fruit"]},"kiwi":{"name":"Kiwi","nameFr":"Kiwi","allergens":[],"roles":["fruit"]},"plum":{"name":"Plum","nameFr":"Prune","allergens":[],"roles":["fruit"]},"melon":{"name":"Melon","nameFr":"Melon","allergens":[],"roles":["fruit"]},"cherries":{"name":"Cherries","nameFr":"Cerises","allergens":[],"roles":["fruit"]},"pineapple":{"name":"Pineapple","nameFr":"Ananas","allergens":[],"roles":["fruit"]},"apricot":{"name":"Apricot","nameFr":"Abricot","allergens":[],"roles":["fruit"]},"brown_rice":{"name":"Brown rice","nameFr":"Riz brun","allergens":[],"roles":["flour"]},"potato":{"name":"Potato","nameFr":"Pomme de terre","allergens":[],"roles":["vegetable"]},"polenta":{"name":"Cornmeal (polenta)","nameFr":"Semoule de maïs (polenta)","allergens":[],"roles":["flour"]},"buckwheat":{"name":"Buckwheat groats","nameFr":"Sarrasin","allergens":[],"roles":["flour"]},"barley":{"name":"Pearl barley","nameFr":"Orge perlé","allergens":["wheat"],"roles":["flour"]},"tortilla":{"name":"Wheat tortilla","nameFr":"Tortilla de blé","allergens":["wheat"],"roles":["flour"]},"bread":{"name":"Whole wheat bread","nameFr":"Pain de blé entier","allergens":["wheat"],"roles":["flour"]},"pita":{"name":"Pita bread","nameFr":"Pain pita","allergens":["wheat"],"roles":["flour"]},"coconut_oil":{"name":"Coconut oil","nameFr":"Huile de coco","allergens":[],"roles":["fat"],"staple":true},"tomato_paste":{"name":"Tomato paste","nameFr":"Pâte de tomate","allergens":[],"roles":["seasoning"],"staple":true},"vegetable_broth":{"name":"Unsalted vegetable broth","nameFr":"Bouillon de légumes sans sel","allergens":[],"roles":["liquid"]},"oregano":{"name":"Dried oregano","nameFr":"Origan séché","allergens":[],"roles":["seasoning"],"staple":true},"cumin":{"name":"Ground cumin","nameFr":"Cumin moulu","allergens":[],"roles":["seasoning"],"staple":true},"paprika":{"name":"Sweet paprika","nameFr":"Paprika doux","allergens":[],"roles":["seasoning"],"staple":true},"turmeric":{"name":"Turmeric","nameFr":"Curcuma","allergens":[],"roles":["seasoning"],"staple":true},"ginger_ground":{"name":"Ground ginger","nameFr":"Gingembre moulu","allergens":[],"roles":["seasoning"],"staple":true},"nutmeg":{"name":"Nutmeg","nameFr":"Muscade","allergens":[],"roles":["seasoning"],"staple":true},"dill":{"name":"Fresh dill","nameFr":"Aneth frais","allergens":[],"roles":["seasoning"]},"basil_dried":{"name":"Dried basil","nameFr":"Basilic séché","allergens":[],"roles":["seasoning"],"staple":true},"lemon":{"name":"Lemon","nameFr":"Citron","allergens":[],"roles":["fruit","seasoning"]},"lime":{"name":"Lime","nameFr":"Lime","allergens":[],"roles":["fruit","seasoning"]},"white_vinegar":{"name":"White vinegar","nameFr":"Vinaigre blanc","allergens":[],"roles":["seasoning"],"staple":true},"sesame_seeds":{"name":"Sesame seeds","nameFr":"Graines de sésame","allergens":["sesame"],"roles":["topping"]},"pumpkin_seeds":{"name":"Pumpkin seeds","nameFr":"Graines de citrouille","allergens":[],"roles":["topping"]},"flax_ground":{"name":"Ground flaxseed","nameFr":"Graines de lin moulues","allergens":[],"roles":["binder","topping"]},"green_onion":{"name":"Green onion","nameFr":"Oignon vert","allergens":[],"roles":["vegetable","seasoning"]}},"substitutions":[{"role":"binder","target":"egg","options":[{"id":"applesauce","ratio":"60 ml per egg","note":"The best moist binder in baking","minAgeMonths":6},{"id":"ground_flaxseed","ratio":"15 ml flax + 45 ml water per egg, rested 5 min","minAgeMonths":6},{"id":"mashed_banana","ratio":"60 ml per egg","note":"Banana flavour is noticeable","minAgeMonths":6},{"id":"aquafaba","ratio":"45 ml per egg","minAgeMonths":12}]},{"role":"protein","target":"egg","options":[{"id":"chickpea_flour","ratio":"60 ml flour + 60 ml water per egg","note":"Omelette-like texture once cooked","minAgeMonths":6},{"id":"firm_tofu","ratio":"80 g crumbled per 2 eggs","minAgeMonths":6}]},{"role":"liquid","target":"cow_milk","options":[{"id":"soy_beverage","ratio":"1 for 1","note":"Closest to milk in protein content","minAgeMonths":6},{"id":"oat_beverage","ratio":"1 for 1","minAgeMonths":6},{"id":"coconut_milk","ratio":"1 for 1","note":"Coconut flavour is noticeable","minAgeMonths":6}]},{"role":"dairy","target":"heavy_cream","options":[{"id":"coconut_milk","ratio":"the creamy part of the can, 1 for 1","minAgeMonths":6},{"id":"oat_beverage","ratio":"1 for 1 — lighter sauce","minAgeMonths":6}]},{"role":"fat","target":"butter","options":[{"id":"dairy_free_margarine","ratio":"1 for 1","minAgeMonths":6},{"id":"canola_oil","ratio":"75% of the butter volume","minAgeMonths":6},{"id":"mashed_avocado","ratio":"1 for 1","note":"Gentle cooking only","minAgeMonths":6}]},{"role":"dairy","target":"plain_yogurt","options":[{"id":"soy_yogurt","ratio":"1 for 1","minAgeMonths":6},{"id":"coconut_yogurt","ratio":"1 for 1","minAgeMonths":6}]},{"role":"dairy","target":"greek_yogurt","options":[{"id":"soy_yogurt","ratio":"1 for 1, drained 30 min to thicken","minAgeMonths":6},{"id":"coconut_yogurt","ratio":"1 for 1","minAgeMonths":6}]},{"role":"dairy","target":"cheddar","options":[{"id":"nutritional_yeast","ratio":"30 ml per 250 ml of cheese, bound with squash purée","note":"Cheesy flavour, but it does not melt","minAgeMonths":6}]},{"role":"dairy","target":"parmesan","options":[{"id":"nutritional_yeast","ratio":"15 ml per 30 g","minAgeMonths":6}]},{"role":"flour","target":"wheat_flour","options":[{"id":"gf_flour_blend","ratio":"1 for 1","minAgeMonths":6},{"id":"oat_flour","ratio":"1 for 1 — denser texture","minAgeMonths":6}]},{"role":"binder","target":"wheat_flour","options":[{"id":"cornstarch","ratio":"half the amount of flour","minAgeMonths":6},{"id":"rice_flour","ratio":"1 for 1","minAgeMonths":6}]},{"role":"flour","target":"wheat_pasta","options":[{"id":"rice_pasta","ratio":"1 for 1","minAgeMonths":6}]},{"role":"binder","target":"breadcrumbs","options":[{"id":"gf_breadcrumbs","ratio":"1 for 1","minAgeMonths":6},{"id":"rolled_oats","ratio":"1 for 1, blended","minAgeMonths":6}]},{"role":"fat","target":"peanut_butter","options":[{"id":"sunflower_seed_butter","ratio":"1 for 1","minAgeMonths":6},{"id":"soy_butter","ratio":"1 for 1","minAgeMonths":6},{"id":"tahini","ratio":"1 for 1 — more bitter","minAgeMonths":6},{"id":"almond_butter","ratio":"1 for 1","minAgeMonths":6}]},{"role":"fat","target":"tahini","options":[{"id":"sunflower_seed_butter","ratio":"1 for 1","minAgeMonths":6},{"id":"olive_oil","ratio":"one third of the amount — different flavour","minAgeMonths":6}]},{"role":"protein","target":"white_fish","options":[{"id":"chicken","ratio":"1 for 1, chopped","minAgeMonths":6},{"id":"firm_tofu","ratio":"1 for 1, pressed dry","minAgeMonths":6},{"id":"lentils","ratio":"1 for 1, well drained","minAgeMonths":6}]},{"role":"seasoning","target":"dijon_mustard","options":[{"id":"_omit","ratio":"leave it out — the recipe works without it","minAgeMonths":6}]},{"role":"protein","target":"shrimp","options":[{"id":"chicken","ratio":"1 for 1, diced","minAgeMonths":6},{"id":"firm_tofu","ratio":"1 for 1, cubed","minAgeMonths":6},{"id":"white_fish","ratio":"1 for 1","minAgeMonths":6}]},{"role":"protein","target":"salmon","options":[{"id":"chicken","ratio":"1 for 1","minAgeMonths":6},{"id":"firm_tofu","ratio":"1 for 1","minAgeMonths":6},{"id":"lentils","ratio":"1 for 1, well drained","minAgeMonths":6}]},{"role":"seasoning","target":"soy_sauce","options":[{"id":"tamari","ratio":"1 for 1","minAgeMonths":6},{"id":"coconut_aminos","ratio":"1 for 1 — milder","minAgeMonths":6}]},{"role":"seasoning","target":"fish_sauce","options":[{"id":"_omit","ratio":"leave it out — the recipe works without it","minAgeMonths":6}]},{"role":"flour","target":"couscous","options":[{"id":"quinoa","ratio":"1 for 1, cooked","minAgeMonths":6},{"id":"rice","ratio":"1 for 1, cooked","minAgeMonths":6}]},{"role":"flour","target":"flour_tortillas","options":[{"id":"corn_tortillas","ratio":"1 for 1","minAgeMonths":6}]},{"role":"dairy","target":"mozzarella","options":[{"id":"nutritional_yeast","ratio":"30 ml per 250 ml of cheese, bound with a purée","note":"Cheesy flavour, but it does not melt","minAgeMonths":6}]},{"role":"fruit","target":"dried_apricots","options":[{"id":"raisins","ratio":"1 for 1","note":"Choose unsulphited brown raisins","minAgeMonths":6},{"id":"dates","ratio":"1 for 1, chopped","minAgeMonths":6}]},{"role":"protein","target":"firm_tofu","options":[{"id":"chicken","ratio":"1 for 1, cubed","minAgeMonths":6},{"id":"chickpeas","ratio":"1 for 1, well rinsed","minAgeMonths":6}]}],"base":{"allergens":[{"id":"milk","nameFr":"Lait","name":"Milk"},{"id":"egg","nameFr":"Œufs","name":"Eggs"},{"id":"peanut","nameFr":"Arachides","name":"Peanuts"},{"id":"tree_nut","nameFr":"Noix","name":"Tree nuts"},{"id":"wheat","nameFr":"Blé et triticale","name":"Wheat and triticale"},{"id":"soy","nameFr":"Soya","name":"Soy"},{"id":"sesame","nameFr":"Sésame","name":"Sesame"},{"id":"fish","nameFr":"Poisson","name":"Fish"},{"id":"shellfish","nameFr":"Crustacés et mollusques","name":"Crustaceans and molluscs"},{"id":"mustard","nameFr":"Moutarde","name":"Mustard"},{"id":"sulphites","nameFr":"Sulfites","name":"Sulphites"}],"stages":[{"min":6,"max":8,"texture":"Smooth purées, and large soft sticks the child can hold","note":"A stick should crush between two fingers. Nothing hard, round or slippery.","name":"6-8 months"},{"min":9,"max":11,"texture":"Coarsely mashed, small soft pieces, finger foods","note":"Pieces the size of a pea, soft enough to crush on the palate.","name":"9-11 months"},{"min":12,"max":23,"texture":"Soft pieces; most family dishes work","note":"Still cut grapes and cherry tomatoes lengthwise into quarters.","name":"1-2 years"},{"min":24,"max":47,"texture":"Normal cutting, with care","note":"Whole nuts, popcorn and hard candy stay out until 4 years.","name":"2-3 years"},{"min":48,"max":999,"texture":"Any texture","name":"4 years and up"}],"ageRules":[{"target":"honey","beforeMonths":12,"reason":"Infant botulism risk before 12 months","action":{"type":"swap","ratio":"1 for 1","to":"maple_syrup"}},{"target":"walnuts","beforeMonths":48,"reason":"Whole or chopped nuts: choking risk before 4 years","action":{"type":"prep","note":"Grind finely and stir into the mixture"}},{"target":"raisins","beforeMonths":12,"reason":"Dried fruit: sticky and firm before 12 months","action":{"type":"prep","note":"Soak in hot water until plump, then chop"}},{"target":"blueberries","beforeMonths":12,"reason":"Small round berries: choking risk before 12 months","action":{"type":"prep","note":"Crush each berry between your fingers"}},{"target":"raw_carrot","beforeMonths":12,"reason":"Hard raw vegetable: choking risk","action":{"type":"prep","note":"Steam until tender, or grate very finely"}},{"target":"raw_carrot","beforeMonths":48,"reason":"Hard raw sticks are not advised before 4 years","action":{"type":"prep","note":"Serve finely grated rather than in sticks"}},{"target":"salt","beforeMonths":12,"reason":"Sodium must be strictly limited before 12 months","action":{"type":"prep","note":"Leave out the salt; season the adult portion separately"}},{"target":"sugar","beforeMonths":24,"reason":"Added sugar should be limited before 2 years","action":{"type":"prep","note":"Halve it or leave it out — the recipe still works"}},{"target":"peanut_butter","beforeMonths":48,"reason":"Sticky texture: never serve by the spoonful or in quantity","action":{"type":"prep","note":"Always thin it or stir it in — never by the spoonful"}},{"target":"shrimp","beforeMonths":12,"reason":"Rubbery texture: choking risk before 12 months","action":{"type":"prep","note":"Chop very finely, cook thoroughly"}},{"target":"dried_apricots","beforeMonths":12,"reason":"Dried fruit: sticky and firm before 12 months","action":{"type":"prep","note":"Soak in hot water until plump, then chop"}},{"target":"cherries","beforeMonths":48,"reason":"Whole cherries are a choking hazard; pit and quarter before 4 years","action":{"type":"prep","note":"Pitted and quartered"}},{"target":"corn","beforeMonths":12,"reason":"Whole kernels are hard to manage before 12 months; mash or blend","action":{"type":"prep","note":"Mashed"}},{"target":"green_beans","beforeMonths":9,"reason":"Serve soft-cooked and cut lengthwise before 9 months","action":{"type":"prep","note":"Soft-cooked, split lengthwise"}},{"target":"hemp_hearts","beforeMonths":6,"reason":"Fine seeds: sprinkle into food rather than serve alone","action":{"type":"prep","note":"Stirred into a purée"}},{"target":"pumpkin_seeds","beforeMonths":48,"reason":"Whole seeds are a choking hazard before 4 years; grind them","action":{"type":"prep","note":"Ground"}},{"target":"sesame_seeds","beforeMonths":48,"reason":"Whole seeds are a choking hazard before 4 years; use tahini or grind them","action":{"type":"prep","note":"Ground"}}]},"recettes":[{"id":"banana-oat-muffins","name":"Banana oat muffins","category":"Snack","servings":"12 muffins","minAgeMonths":6,"timeMinutes":35,"ingredients":[{"id":"mashed_banana","qty":250,"unit":"ml"},{"id":"wheat_flour","qty":250,"unit":"ml","role":"flour"},{"id":"rolled_oats","qty":250,"unit":"ml"},{"id":"egg","qty":1,"unit":"unit","role":"binder"},{"id":"cow_milk","qty":125,"unit":"ml","role":"liquid"},{"id":"canola_oil","qty":60,"unit":"ml","role":"fat"},{"id":"baking_powder","qty":10,"unit":"ml"},{"id":"cinnamon","qty":2,"unit":"ml"}],"steps":["Preheat the oven to 190 °C (375 °F). Line a 12-cup muffin tin with paper liners.","In a large bowl, whisk the wheat flour, the rolled oats, the baking powder and the cinnamon.","In another bowl, mix the mashed banana, the egg, the cow's milk and the canola oil until smooth.","Pour the wet mixture over the dry and fold with a spatula just until no dry flour shows. Lumps are fine.","Divide between the 12 cups; they should be about three-quarters full.","Bake 18 to 22 minutes, until golden and a toothpick in the centre comes out clean.","Cool 5 minutes in the tin, then on a rack. Under 12 months, break into pea-sized pieces. Freezes up to 2 months."]},{"id":"fluffy-pancakes","name":"Fluffy pancakes","category":"Snack","servings":"8 pancakes · 4 portions","minAgeMonths":6,"timeMinutes":20,"ingredients":[{"id":"wheat_flour","qty":250,"unit":"ml","role":"flour"},{"id":"cow_milk","qty":300,"unit":"ml","role":"liquid"},{"id":"egg","qty":2,"unit":"unit","role":"binder"},{"id":"canola_oil","qty":15,"unit":"ml","role":"fat"},{"id":"baking_powder","qty":5,"unit":"ml"}],"steps":["In a large bowl, whisk the wheat flour with the baking powder.","In a jug, beat the eggs with the cow's milk.","Pour the milk mixture over the flour and whisk just until smooth; a few small lumps are fine. Rest 5 minutes.","Heat a non-stick pan over medium heat and brush it with a little of the canola oil, about 30 seconds, until it shimmers.","Pour 60 ml of batter per pancake. Cook 2 minutes, until bubbles form on top and the edges look set.","Flip and cook 1 to 2 minutes more, until golden underneath. Oil the pan again between batches.","Cut into strips for a baby, quarters for a toddler. Freeze between sheets of parchment, up to 1 month."]},{"id":"lentil-and-carrot-patties","name":"Lentil and carrot patties","category":"Meal","servings":"10 patties · 3 family portions","minAgeMonths":6,"timeMinutes":30,"ingredients":[{"id":"lentils","qty":250,"unit":"ml","role":"protein"},{"id":"carrot","qty":1,"unit":"unit","prep":"grated"},{"id":"egg","qty":1,"unit":"unit","role":"binder"},{"id":"breadcrumbs","qty":125,"unit":"ml","role":"binder"},{"id":"garlic","qty":1,"unit":"clove"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"salt","qty":1,"unit":"ml"}],"steps":["Drain the cooked lentils well and mash them roughly with a fork in a large bowl; leave some texture.","Grate the cooked carrot and mince the garlic. Add both to the lentils.","Add the egg, the breadcrumbs and the salt. Mix with a spoon until it holds together when pressed.","Shape into 10 patties about 6 cm across and 1 cm thick. Chill 10 minutes so they firm up.","Heat the olive oil in a large non-stick pan over medium heat, about 1 minute, until it shimmers.","Cook the patties 4 to 5 minutes per side, until golden and crisp at the edges. Do not crowd the pan.","Drain on paper towel. Under 12 months, break a patty into pea-sized pieces. Keeps 3 days in the fridge."]},{"id":"sweet-potato-and-chicken-puree","name":"Sweet potato and chicken purée","category":"Meal","servings":"4 baby portions","minAgeMonths":6,"timeMinutes":25,"ingredients":[{"id":"sweet_potato","qty":1,"unit":"unit","prep":"large"},{"id":"chicken","qty":100,"unit":"g","role":"protein"},{"id":"unsalted_broth","qty":125,"unit":"ml","role":"liquid"},{"id":"olive_oil","qty":5,"unit":"ml","role":"fat"}],"steps":["Peel the sweet potato and cut it into 2 cm cubes.","Cut the chicken into 1 cm pieces, trimming any fat.","Warm the olive oil in a small pot over medium heat, about 30 seconds, until it shimmers.","Add the chicken and cook 3 to 4 minutes, stirring, until no pink remains.","Add the sweet potato and the chicken broth. Cover and simmer 12 to 15 minutes, until the sweet potato mashes easily with a fork.","Blend smooth for 6 months, or mash with a fork from 9 months. Loosen with a spoon of broth if too thick.","Cool to lukewarm before serving. Keeps 2 days in the fridge, or freeze in an ice-cube tray."]},{"id":"apple-cinnamon-oatmeal","name":"Apple cinnamon oatmeal","category":"Snack","servings":"2 portions","minAgeMonths":6,"timeMinutes":15,"ingredients":[{"id":"rolled_oats","qty":125,"unit":"ml"},{"id":"cow_milk","qty":250,"unit":"ml","role":"liquid"},{"id":"apple","qty":1,"unit":"unit","prep":"grated"},{"id":"cinnamon","qty":1,"unit":"ml"}],"steps":["Peel, core and grate the apple on the large holes of a box grater.","Pour the cow's milk into a small pot with the rolled oats and the cinnamon. Stir once.","Bring to a simmer over medium heat, about 3 minutes, stirring, until small bubbles break the surface.","Add the grated apple and cook 5 to 6 minutes more, stirring often, until the oats are soft and the oatmeal is thick.","Take off the heat and let it stand 2 minutes; it thickens as it cools.","Serve lukewarm. Under 12 months, blend or thin with a spoon of milk. Keeps 2 days in the fridge."]},{"id":"date-energy-bites","name":"Date energy bites","category":"Snack","servings":"15 bites · 5 snack portions","minAgeMonths":18,"timeMinutes":15,"ingredients":[{"id":"dates","qty":250,"unit":"ml"},{"id":"peanut_butter","qty":125,"unit":"ml","role":"fat"},{"id":"rolled_oats","qty":250,"unit":"ml"},{"id":"chia_seeds","qty":30,"unit":"ml"},{"id":"vanilla","qty":5,"unit":"ml"}],"steps":["Check the pitted dates for stones and chop them roughly.","Put the dates, the natural peanut butter and the vanilla extract in a food processor. Pulse 30 seconds, until it forms a sticky paste.","Add the rolled oats and the chia seeds. Pulse 20 seconds more, until the mixture holds together when pressed.","Wet your hands and roll into 15 balls the size of a walnut.","Chill 30 minutes on a plate, until firm.","Store in a sealed container: 1 week in the fridge, 2 months in the freezer. Not for under 12 months; halve for toddlers."]},{"id":"pasta-in-rose-sauce-with-chicken","name":"Pasta in rosé sauce with chicken","category":"Meal","servings":"4 portions","minAgeMonths":9,"timeMinutes":30,"ingredients":[{"id":"wheat_pasta","qty":300,"unit":"g","role":"flour"},{"id":"chicken","qty":300,"unit":"g","role":"protein"},{"id":"crushed_tomatoes","qty":400,"unit":"ml"},{"id":"heavy_cream","qty":125,"unit":"ml","role":"dairy"},{"id":"onion","qty":1,"unit":"unit"},{"id":"garlic","qty":2,"unit":"clove"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"salt","qty":1,"unit":"ml"}],"steps":["Dice the onion, mince the garlic and cut the chicken into 1 cm pieces.","Bring a large pot of water to a boil, about 8 minutes, until it bubbles hard.","Cook the wheat pasta in the boiling water 1 minute less than the package says, until just tender. Drain, keeping 125 ml of the water.","While the pasta cooks, heat the olive oil in a large pan over medium heat, about 1 minute, until it shimmers.","Add the onion and cook 4 minutes, stirring, until soft and translucent. Add the garlic and cook 30 seconds, until fragrant.","Add the chicken and cook 5 to 6 minutes, stirring, until no pink remains.","Pour in the crushed tomatoes and the salt. Simmer 8 minutes, until the sauce thickens slightly.","Stir in the heavy cream and the drained pasta; add pasta water a spoon at a time until the sauce coats every piece.","Cool to lukewarm. Under 12 months, chop the pasta and chicken small. Keeps 3 days in the fridge."]},{"id":"baked-fish-nuggets","name":"Baked fish nuggets","category":"Meal","servings":"12 nuggets · 3 family portions","minAgeMonths":9,"timeMinutes":35,"ingredients":[{"id":"white_fish","qty":300,"unit":"g","role":"protein"},{"id":"egg","qty":1,"unit":"unit","role":"binder"},{"id":"breadcrumbs","qty":180,"unit":"ml","role":"binder"},{"id":"onion","qty":0.5,"unit":"unit"},{"id":"canola_oil","qty":30,"unit":"ml","role":"fat"},{"id":"salt","qty":1,"unit":"ml"}],"steps":["Preheat the oven to 220 °C (425 °F). Line a baking sheet with parchment and brush it with half the canola oil.","Pat the white fish dry with paper towel and cut it into 12 fingers about 2 cm wide. Check for bones with your fingertips.","Grate the onion finely into a shallow bowl, add the egg and the salt, and beat with a fork.","Spread the breadcrumbs on a plate.","Dip each finger in the egg, let it drip, then roll it in the breadcrumbs, pressing so they stick. Set on the sheet.","Drizzle the remaining canola oil over the nuggets.","Bake 12 to 15 minutes, until golden and the fish flakes easily with a fork.","Cool 5 minutes. Under 12 months, flake a nugget into small pieces; toddlers eat them whole. Best the same day."]},{"id":"silky-hummus","name":"Silky hummus","category":"Snack","servings":"500 ml · 8 snack portions","minAgeMonths":6,"timeMinutes":10,"ingredients":[{"id":"chickpeas","qty":540,"unit":"ml","role":"protein"},{"id":"tahini","qty":45,"unit":"ml","role":"fat"},{"id":"olive_oil","qty":45,"unit":"ml"},{"id":"lemon_juice","qty":30,"unit":"ml"},{"id":"garlic","qty":1,"unit":"clove"},{"id":"water","qty":60,"unit":"ml","role":"liquid"}],"steps":["Drain and rinse the cooked chickpeas.","Peel the garlic. Blend the tahini, the lemon juice and the garlic 30 seconds, until pale and creamy.","Add the chickpeas and half the water. Run 1 minute, scraping down the sides once.","With the motor running, pour in the olive oil and the remaining water. Blend 1 minute more, until smooth and silky.","Taste; add a spoon of water if it is thicker than you like.","Spread thin on toast fingers under 12 months, or serve with soft cooked vegetable sticks. Keeps 4 days in the fridge."]},{"id":"banana-bread","name":"Banana bread","category":"Snack","servings":"1 loaf · 10 portions","minAgeMonths":9,"timeMinutes":70,"ingredients":[{"id":"mashed_banana","qty":375,"unit":"ml"},{"id":"wheat_flour","qty":375,"unit":"ml","role":"flour"},{"id":"egg","qty":2,"unit":"unit","role":"binder"},{"id":"butter","qty":80,"unit":"g","role":"fat"},{"id":"sugar","qty":60,"unit":"ml"},{"id":"baking_powder","qty":5,"unit":"ml"},{"id":"baking_soda","qty":2,"unit":"ml"},{"id":"vanilla","qty":5,"unit":"ml"}],"steps":["Preheat the oven to 180 °C (350 °F). Grease a 23 × 13 cm loaf pan and line the bottom with parchment.","Melt the butter in a small pot over low heat, about 2 minutes, until liquid, then let it cool a little.","In a large bowl, whisk the mashed banana, the eggs, the sugar, the melted butter and the vanilla extract until smooth.","In another bowl, whisk the wheat flour, the baking powder and the baking soda.","Fold the dry mixture into the banana mixture with a spatula, just until no dry flour shows. Lumps are fine.","Pour into the pan and smooth the top.","Bake 55 to 60 minutes, until deep golden and a toothpick in the centre comes out clean.","Cool 10 minutes in the pan, then on a rack. Under 12 months, cut a slice into fingers. Keeps 3 days; freezes 2 months."]},{"id":"oatmeal-raisin-cookies","name":"Oatmeal raisin cookies","category":"Snack","servings":"20 cookies · 10 snack portions","minAgeMonths":12,"timeMinutes":30,"ingredients":[{"id":"rolled_oats","qty":375,"unit":"ml"},{"id":"wheat_flour","qty":250,"unit":"ml","role":"flour"},{"id":"butter","qty":125,"unit":"g","role":"fat"},{"id":"sugar","qty":125,"unit":"ml"},{"id":"egg","qty":1,"unit":"unit","role":"binder"},{"id":"raisins","qty":125,"unit":"ml"},{"id":"cinnamon","qty":2,"unit":"ml"},{"id":"baking_soda","qty":2,"unit":"ml"}],"steps":["Preheat the oven to 180 °C (350 °F). Line a baking sheet with parchment.","Soak the raisins in hot water 5 minutes, until plump, then drain and chop them roughly.","In a large bowl, beat the softened butter with the sugar 1 minute, until pale and creamy. Beat in the egg.","In another bowl, whisk the wheat flour, the rolled oats, the cinnamon and the baking soda.","Add the dry mixture to the butter mixture with the raisins. Stir just until no dry flour shows.","Drop tablespoons of dough onto the sheet, 5 cm apart, and flatten each one slightly with wet fingers.","Bake 11 to 13 minutes, until the edges are golden and the centres still look soft.","Cool 5 minutes on the sheet, then on a rack. Not for under 12 months; halve for toddlers. Keeps 4 days in a tin."]},{"id":"mini-vegetable-frittatas","name":"Mini vegetable frittatas","category":"Snack","servings":"8 mini frittatas · 4 portions","minAgeMonths":6,"timeMinutes":30,"ingredients":[{"id":"egg","qty":4,"unit":"unit","role":"protein"},{"id":"zucchini","qty":1,"unit":"unit","prep":"grated"},{"id":"spinach","qty":60,"unit":"ml","prep":"chopped"},{"id":"cheddar","qty":80,"unit":"g","role":"dairy"},{"id":"cow_milk","qty":60,"unit":"ml","role":"liquid"},{"id":"olive_oil","qty":10,"unit":"ml","role":"fat"}],"steps":["Preheat the oven to 180 °C (350 °F). Brush 8 cups of a muffin tin with the olive oil.","Grate the zucchini and squeeze it dry in a clean towel. Chop the spinach finely.","In a bowl, beat the eggs with the cow's milk until no streaks of white remain.","Stir in the zucchini, the spinach and the grated cheddar.","Divide between the 8 cups, filling each about three-quarters full.","Bake 16 to 18 minutes, until puffed, set in the centre and lightly golden at the edges.","Cool 5 minutes, then run a knife around each one. Under 12 months, cut into strips. Keeps 3 days; freezes 1 month."]},{"id":"squash-and-coconut-soup","name":"Squash and coconut soup","category":"Meal","servings":"4 portions","minAgeMonths":6,"timeMinutes":35,"ingredients":[{"id":"butternut_squash","qty":1,"unit":"unit"},{"id":"coconut_milk","qty":250,"unit":"ml","role":"liquid"},{"id":"unsalted_broth","qty":500,"unit":"ml"},{"id":"onion","qty":1,"unit":"unit"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"}],"steps":["Peel the butternut squash, scoop out the seeds and cut it into 2 cm cubes. Dice the onion.","Heat the olive oil in a large pot over medium heat, about 1 minute, until it shimmers.","Add the onion and cook 4 to 5 minutes, stirring, until soft and translucent.","Add the squash and the chicken broth. Cover and simmer 15 to 18 minutes, until the squash crushes easily against the pot.","Pour in the coconut milk and heat 2 minutes, until steaming, without boiling.","Blend smooth with an immersion blender, about 1 minute, until velvety.","Cool to lukewarm. From 12 months, add a few cooked pasta shapes. Keeps 3 days in the fridge; freezes 2 months."]},{"id":"mac-and-cheese-with-hidden-squash","name":"Mac and cheese with hidden squash","category":"Meal","servings":"4 portions","minAgeMonths":9,"timeMinutes":30,"ingredients":[{"id":"wheat_pasta","qty":300,"unit":"g","role":"flour"},{"id":"cheddar","qty":250,"unit":"ml","role":"dairy","prep":"grated"},{"id":"cow_milk","qty":250,"unit":"ml","role":"liquid"},{"id":"butternut_squash","qty":250,"unit":"ml","prep":"puréed"},{"id":"butter","qty":30,"unit":"g","role":"fat"},{"id":"wheat_flour","qty":30,"unit":"ml","role":"binder"},{"id":"salt","qty":1,"unit":"ml"}],"steps":["Peel the butternut squash and cut it into 2 cm cubes. Steam 10 to 12 minutes, until a fork slides in easily.","Bring a large pot of water to a boil, about 8 minutes, until it bubbles hard.","Cook the wheat pasta 1 minute less than the package says, until just tender. Drain.","Mash the steamed squash smooth with a fork, or blend it with a splash of the cow's milk.","Melt the butter in the empty pot over medium heat, about 1 minute, until it foams. Whisk in the wheat flour for 1 minute.","Pour in the cow's milk a little at a time, whisking. Cook 3 to 4 minutes, until the sauce coats a spoon.","Off the heat, stir in the grated cheddar, the mashed squash and the salt, about 1 minute, until the cheese melts.","Fold in the pasta. Under 12 months, chop the pasta small. Keeps 3 days in the fridge."]},{"id":"turkey-and-apple-meatballs","name":"Turkey and apple meatballs","category":"Meal","servings":"20 meatballs · 4 family portions","minAgeMonths":9,"timeMinutes":35,"ingredients":[{"id":"ground_turkey","qty":450,"unit":"g","role":"protein"},{"id":"apple","qty":1,"unit":"unit","prep":"grated"},{"id":"egg","qty":1,"unit":"unit","role":"binder"},{"id":"breadcrumbs","qty":125,"unit":"ml","role":"binder"},{"id":"dijon_mustard","qty":5,"unit":"ml","role":"seasoning"},{"id":"garlic","qty":1,"unit":"clove"},{"id":"salt","qty":1,"unit":"ml"}],"steps":["Preheat the oven to 200 °C (400 °F). Line a baking sheet with parchment.","Peel and grate the apple on the large holes of a box grater, then squeeze out the juice with your hands.","Mince the garlic. In a large bowl, beat the egg with the Dijon mustard and the salt.","Add the ground turkey, grated apple, garlic and breadcrumbs. Mix with your fingertips just until combined.","Wet your hands and roll into 20 balls the size of a ping-pong ball. Space them out on the sheet.","Bake 18 to 20 minutes, until browned on top and no pink remains in the centre (74 °C inside).","Rest 3 minutes. Under 12 months, mash one with a fork; for toddlers, quarter them. Freezes cooked, up to 2 months."]},{"id":"vanilla-rice-pudding","name":"Vanilla rice pudding","category":"Snack","servings":"4 servings","minAgeMonths":6,"timeMinutes":40,"ingredients":[{"id":"rice","qty":180,"unit":"ml"},{"id":"cow_milk","qty":750,"unit":"ml","role":"liquid"},{"id":"maple_syrup","qty":30,"unit":"ml"},{"id":"vanilla","qty":5,"unit":"ml"},{"id":"cinnamon","qty":1,"unit":"ml"}],"steps":["Cook the rice in the milk over low heat for 30 minutes, stirring often.","Add the maple syrup and vanilla at the end of cooking.","Serve warm, dusted with cinnamon."]},{"id":"mango-banana-smoothie","name":"Mango banana smoothie","category":"Snack","servings":"2 glasses","minAgeMonths":6,"timeMinutes":5,"ingredients":[{"id":"mango","qty":250,"unit":"ml","prep":"diced"},{"id":"banana","qty":1,"unit":"unit"},{"id":"plain_yogurt","qty":175,"unit":"ml","role":"dairy"},{"id":"cow_milk","qty":125,"unit":"ml","role":"liquid"},{"id":"chia_seeds","qty":15,"unit":"ml"}],"steps":["Blend all the ingredients until smooth.","Serve with a spoon or in a sippy cup, depending on age."]},{"id":"chewy-granola-bars","name":"Chewy granola bars","category":"Snack","servings":"12 bars","minAgeMonths":12,"timeMinutes":40,"ingredients":[{"id":"rolled_oats","qty":500,"unit":"ml"},{"id":"peanut_butter","qty":125,"unit":"ml","role":"fat"},{"id":"honey","qty":80,"unit":"ml","role":"sweetener"},{"id":"raisins","qty":80,"unit":"ml"},{"id":"walnuts","qty":60,"unit":"ml","role":"topping"},{"id":"canola_oil","qty":30,"unit":"ml"},{"id":"cinnamon","qty":2,"unit":"ml"}],"steps":["Gently warm the peanut butter, honey and oil.","Pour over the oats, raisins and nuts, then mix well.","Press firmly into a parchment-lined pan.","Bake at 160 °C for 20 minutes, then cool completely before cutting."]},{"id":"vanilla-chia-pudding","name":"Vanilla chia pudding","category":"Snack","servings":"4 servings","minAgeMonths":6,"timeMinutes":10,"ingredients":[{"id":"chia_seeds","qty":60,"unit":"ml","role":"binder"},{"id":"cow_milk","qty":500,"unit":"ml","role":"liquid"},{"id":"maple_syrup","qty":15,"unit":"ml"},{"id":"vanilla","qty":5,"unit":"ml"},{"id":"blueberries","qty":125,"unit":"ml"}],"steps":["Whisk the chia, milk, syrup and vanilla.","Refrigerate for 4 hours, whisking once after 30 minutes.","Top with blueberries just before serving."]},{"id":"yogurt-dip-with-vegetable-sticks","name":"Yogurt dip with vegetable sticks","category":"Snack","servings":"4 servings","minAgeMonths":6,"timeMinutes":10,"ingredients":[{"id":"greek_yogurt","qty":250,"unit":"ml","role":"dairy"},{"id":"cucumber","qty":0.5,"unit":"unit","prep":"grated"},{"id":"lemon_juice","qty":15,"unit":"ml"},{"id":"garlic","qty":0.5,"unit":"clove"},{"id":"raw_carrot","qty":2,"unit":"unit"}],"steps":["Squeeze the grated cucumber dry in a clean cloth.","Stir into the yogurt with the lemon and garlic.","Serve with vegetables prepared to suit the child's age."]},{"id":"salmon-and-sweet-potato-cakes","name":"Salmon and sweet potato cakes","category":"Meal","servings":"10 cakes · 3 family portions","minAgeMonths":8,"timeMinutes":35,"ingredients":[{"id":"salmon","qty":250,"unit":"g","role":"protein"},{"id":"sweet_potato","qty":1,"unit":"unit","role":"vegetable"},{"id":"green_onion","qty":2,"unit":"unit","role":"vegetable"},{"id":"dill","qty":15,"unit":"ml","role":"seasoning"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"lemon","qty":0.5,"unit":"unit","role":"seasoning"}],"steps":["Peel the sweet potato, cut it into 2 cm cubes and steam 12 minutes, until a fork slides in easily. Mash it in a large bowl.","Check the salmon for bones with your fingertips, then chop it finely with a knife until it looks like coarse mince.","Slice the green onion thinly and chop the dill. Zest the lemon half.","Add the salmon, green onion, dill and lemon zest to the sweet potato. Mix with a spoon until it holds together when pressed.","Shape into 10 flat cakes about 6 cm across. Chill 10 minutes, until firm.","Heat the olive oil in a large non-stick pan over medium heat, about 1 minute, until it shimmers.","Cook the cakes 4 minutes per side, until golden and the salmon inside is opaque all the way through.","Under 12 months, break a cake into small flakes; toddlers eat them whole. Keeps 2 days in the fridge; freezes 1 month."],"source":{"source":"written for Bouchees","license":"original content, written for Bouchees","cookedByAHuman":false}},{"id":"white-bean-and-tomato-stew","name":"White bean and tomato stew","category":"Meal","servings":"4 portions","minAgeMonths":8,"timeMinutes":30,"ingredients":[{"id":"white_beans","qty":500,"unit":"ml","role":"protein"},{"id":"crushed_tomatoes","qty":400,"unit":"ml","role":"vegetable"},{"id":"carrot","qty":1,"unit":"unit","role":"vegetable"},{"id":"onion","qty":1,"unit":"unit","role":"vegetable"},{"id":"garlic","qty":1,"unit":"clove","role":"seasoning"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"oregano","qty":2,"unit":"ml","role":"seasoning"},{"id":"vegetable_broth","qty":250,"unit":"ml","role":"liquid"}],"steps":["Dice the onion and the carrot small. Mince the garlic. Drain and rinse the white beans.","Heat the olive oil in a pot over medium heat, about 1 minute, until it shimmers.","Add the onion and carrot and cook 5 minutes, stirring, until the onion is soft and translucent.","Add the garlic and the dried oregano and cook 30 seconds, until fragrant.","Pour in the crushed tomatoes and the vegetable broth. Simmer 10 minutes, until the carrot is tender.","Add the beans and simmer 5 minutes more, until heated through and the stew thickens slightly.","Mash a ladle of beans against the pot to thicken it. Under 12 months, blend a portion smooth. Keeps 4 days; freezes 2 months."],"source":{"source":"written for Bouchees","license":"original content, written for Bouchees","cookedByAHuman":false}},{"id":"chicken-and-broccoli-rice","name":"Chicken and broccoli rice","category":"Meal","servings":"4 portions","minAgeMonths":9,"timeMinutes":35,"ingredients":[{"id":"chicken","qty":300,"unit":"g","role":"protein"},{"id":"brown_rice","qty":250,"unit":"ml","role":"flour"},{"id":"broccoli","qty":250,"unit":"ml","role":"vegetable"},{"id":"unsalted_broth","qty":500,"unit":"ml","role":"liquid"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"garlic","qty":1,"unit":"clove","role":"seasoning"}],"steps":["Rinse the brown rice in a sieve until the water runs clear. Cut the chicken into 1 cm pieces and mince the garlic.","Heat the olive oil in a pot over medium heat, about 1 minute, until it shimmers.","Add the chicken and cook 4 to 5 minutes, stirring, until no pink remains.","Add the garlic and the rice and stir 1 minute, until the grains look glossy.","Pour in the chicken broth. Cover and simmer 25 minutes, until the rice is tender and the broth is absorbed.","Cut the broccoli into small florets. Lay them on top of the rice, cover, and steam 5 minutes, until bright green and tender.","Stir everything together. Under 12 months, chop the broccoli and chicken small and moisten with a spoon of water. Keeps 3 days."],"source":{"source":"written for Bouchees","license":"original content, written for Bouchees","cookedByAHuman":false}},{"id":"lentil-shepherds-pie","name":"Lentil shepherd's pie","category":"Meal","servings":"6 portions","minAgeMonths":9,"timeMinutes":50,"ingredients":[{"id":"lentils","qty":500,"unit":"ml","role":"protein"},{"id":"potato","qty":4,"unit":"unit","role":"vegetable"},{"id":"carrot","qty":2,"unit":"unit","role":"vegetable"},{"id":"onion","qty":1,"unit":"unit","role":"vegetable"},{"id":"green_peas","qty":125,"unit":"ml","role":"vegetable"},{"id":"tomato_paste","qty":30,"unit":"ml","role":"seasoning"},{"id":"olive_oil","qty":30,"unit":"ml","role":"fat"},{"id":"vegetable_broth","qty":250,"unit":"ml","role":"liquid"}],"steps":["Preheat the oven to 200 °C (400 °F). Peel the potatoes, cut them into chunks and boil 15 minutes, until a fork slides in easily.","Dice the onion and the carrot small. Drain the cooked lentils.","Heat half the olive oil in a pan over medium heat, about 1 minute, until it shimmers. Cook the onion and carrot 6 minutes, until soft.","Stir in the tomato paste and cook 1 minute, until it darkens. Add the lentils, the green peas and the vegetable broth.","Simmer 8 minutes, until the sauce thickens. Spread in a 20 × 20 cm baking dish.","Drain the potatoes and mash them with the remaining olive oil until smooth. Spread over the lentils and rough up the top with a fork.","Bake 20 minutes, until the top is golden at the ridges and the edges bubble.","Rest 10 minutes. Under 12 months, mash a portion with a fork. Keeps 4 days in the fridge; freezes 2 months."],"source":{"source":"written for Bouchees","license":"original content, written for Bouchees","cookedByAHuman":false}},{"id":"tofu-and-vegetable-fried-rice","name":"Tofu and vegetable fried rice","category":"Meal","servings":"4 portions","minAgeMonths":9,"timeMinutes":25,"ingredients":[{"id":"tofu","qty":300,"unit":"g","role":"protein"},{"id":"rice","qty":500,"unit":"ml","role":"flour"},{"id":"carrot","qty":1,"unit":"unit","role":"vegetable"},{"id":"green_peas","qty":125,"unit":"ml","role":"vegetable"},{"id":"egg","qty":2,"unit":"unit","role":"binder"},{"id":"canola_oil","qty":30,"unit":"ml","role":"fat"},{"id":"coconut_aminos","qty":15,"unit":"ml","role":"seasoning"},{"id":"green_onion","qty":2,"unit":"unit","role":"vegetable"}],"steps":["Press the firm tofu between paper towels 10 minutes, then cut it into 1 cm cubes. Grate the carrot and slice the green onion.","Beat the eggs in a bowl. Use cooked rice that is cold from the fridge; it fries without turning gummy.","Heat half the canola oil in a large pan over medium-high heat, about 1 minute, until it shimmers.","Cook the tofu 6 to 8 minutes, turning, until golden on most sides. Set aside on a plate.","Add the remaining oil and the carrot and cook 2 minutes, until softened. Pour in the eggs and stir 1 minute, until just set.","Add the rice and the green peas and stir-fry 3 to 4 minutes, until the rice is hot and slightly crisp at the edges.","Return the tofu, add the coconut aminos and the green onion, and toss 30 seconds, until coated.","Under 12 months, chop the tofu smaller and skip the crisp edges. Keeps 2 days in the fridge."],"source":{"source":"written for Bouchees","license":"original content, written for Bouchees","cookedByAHuman":false}},{"id":"creamy-shrimp-and-pea-risotto","name":"Creamy shrimp and pea risotto","category":"Meal","servings":"4 portions","minAgeMonths":12,"timeMinutes":35,"ingredients":[{"id":"rice","qty":250,"unit":"ml"},{"id":"shrimp","qty":300,"unit":"g"},{"id":"green_peas","qty":250,"unit":"ml"},{"id":"onion","qty":1,"unit":"unit"},{"id":"garlic","qty":2,"unit":"clove"},{"id":"unsalted_broth","qty":1000,"unit":"ml","role":"liquid"},{"id":"olive_oil","qty":45,"unit":"ml","role":"fat"},{"id":"parmesan","qty":125,"unit":"ml"}],"steps":["Soften the onion and garlic in the oil until translucent.","Add the rice and stir for 1 minute, then add the broth one ladle at a time, stirring.","In the last 5 minutes, add the peas and the shrimp.","Remove from the heat and stir in the parmesan."],"source":{"source":"partenaire-qc","externalId":"creamy-shrimp-and-pea-risotto","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"to review (partial matches)"}},{"id":"soft-apricot-granola","name":"Soft apricot granola","category":"Snack","servings":"8 portions","minAgeMonths":12,"timeMinutes":30,"ingredients":[{"id":"rolled_oats","qty":500,"unit":"ml"},{"id":"dried_apricots","qty":125,"unit":"ml"},{"id":"maple_syrup","qty":80,"unit":"ml"},{"id":"canola_oil","qty":60,"unit":"ml"},{"id":"ground_flaxseed","qty":30,"unit":"ml","role":"binder"},{"id":"cinnamon","qty":5,"unit":"ml"}],"steps":["Mix the oats, flaxseed and cinnamon.","Pour in the maple syrup and oil, then coat well.","Spread on a baking sheet and bake at 150 °C for 20 minutes, stirring halfway.","Fold in the apricots once cooled."],"source":{"source":"partenaire-qc","externalId":"soft-apricot-granola","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"exact"}},{"id":"mild-chicken-quesadillas","name":"Mild chicken quesadillas","category":"Meal","servings":"4 portions","minAgeMonths":12,"timeMinutes":20,"ingredients":[{"id":"flour_tortillas","qty":4,"unit":"unit"},{"id":"chicken","qty":250,"unit":"ml"},{"id":"cheddar","qty":250,"unit":"ml","role":"dairy"},{"id":"bell_pepper","qty":1,"unit":"unit"},{"id":"canola_oil","qty":15,"unit":"ml","role":"fat"}],"steps":["Spread the chicken, cheese and bell pepper over half of each tortilla.","Fold over and brown in a pan, 2 to 3 minutes per side.","Let cool slightly, then cut into narrow wedges."],"source":{"source":"partenaire-qc","externalId":"mild-chicken-quesadillas","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"exact"}},{"id":"tomato-alphabet-soup","name":"Tomato alphabet soup","category":"Meal","servings":"6 portions","minAgeMonths":9,"timeMinutes":30,"ingredients":[{"id":"wheat_pasta","qty":250,"unit":"ml"},{"id":"crushed_tomatoes","qty":796,"unit":"ml"},{"id":"carrot","qty":1,"unit":"unit"},{"id":"onion","qty":1,"unit":"unit"},{"id":"unsalted_broth","qty":1000,"unit":"ml"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"basil","qty":5,"unit":"ml"}],"steps":["Soften the onion and carrot in the oil for 5 minutes.","Add the tomatoes, broth and basil, then bring to a boil.","Add the pasta and cook according to the package.","Mash a few vegetables with a fork to thicken."],"source":{"source":"partenaire-qc","externalId":"tomato-alphabet-soup","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"to review (partial matches)"}},{"id":"crispy-tofu-with-sweet-maple-sauce","name":"Crispy tofu with sweet maple sauce","category":"Meal","servings":"4 portions","minAgeMonths":12,"timeMinutes":25,"ingredients":[{"id":"firm_tofu","qty":450,"unit":"g"},{"id":"cornstarch","qty":30,"unit":"ml","role":"binder"},{"id":"soy_sauce","qty":30,"unit":"ml"},{"id":"maple_syrup","qty":15,"unit":"ml"},{"id":"canola_oil","qty":15,"unit":"ml","role":"fat"},{"id":"garlic","qty":1,"unit":"clove"},{"id":"ginger","qty":5,"unit":"ml"}],"steps":["Pat the tofu dry and cube it, then coat in cornstarch.","Brown the cubes in the oil on all sides.","Mix the soy sauce, syrup, garlic and ginger, pour over and let it coat for 1 minute."],"source":{"source":"partenaire-qc","externalId":"crispy-tofu-with-sweet-maple-sauce","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"exact"}},{"id":"carrot-and-maple-muffins","name":"Carrot and maple muffins","category":"Snack","servings":"12 muffins","minAgeMonths":6,"timeMinutes":35,"ingredients":[{"id":"wheat_flour","qty":375,"unit":"ml"},{"id":"carrot","qty":250,"unit":"ml"},{"id":"egg","qty":2,"unit":"unit","role":"binder"},{"id":"applesauce","qty":125,"unit":"ml","role":"binder"},{"id":"canola_oil","qty":80,"unit":"ml","role":"fat"},{"id":"maple_syrup","qty":80,"unit":"ml"},{"id":"baking_powder","qty":10,"unit":"ml"},{"id":"cinnamon","qty":5,"unit":"ml"}],"steps":["Preheat the oven to 180 °C.","Mix the eggs, applesauce, oil and syrup.","Fold in the flour, baking powder and cinnamon, then the carrots.","Bake in muffin cups for 18 to 20 minutes."],"source":{"source":"partenaire-qc","externalId":"carrot-and-maple-muffins","url":null,"license":"démonstration — contenu original de l'équipe, stockage permis","confidence":"exact"}},{"id":"chicken-couscous","name":"Chicken couscous","category":"Meal","servings":"","minAgeMonths":9,"timeMinutes":null,"ingredients":[{"id":"couscous","qty":250,"unit":"ml"},{"id":"chicken","qty":2,"unit":"unit"},{"id":"onion","qty":1,"unit":"unit"},{"id":"garlic","qty":2,"unit":"clove"},{"id":"unsalted_broth","qty":250,"unit":"ml","role":"liquid"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"carrot","qty":1,"unit":"unit"}],"steps":["Soften the onion and garlic in the oil.","Add the diced chicken and brown it.","Pour in the broth, add the carrot and simmer for 15 minutes.","Stir in the couscous, cover and let it swell for 5 minutes."],"source":{"source":"mealdb-demo","externalId":"52850","url":"https://exemple.test/chicken-couscous","license":"original — written by the team as a demonstration of the adapter; not third-party data","confidence":"exact"}},{"id":"creamy-salmon-pasta","name":"Creamy salmon pasta","category":"Meal","servings":"4 portions","minAgeMonths":9,"timeMinutes":25,"ingredients":[{"id":"wheat_pasta","qty":224,"unit":"g"},{"id":"salmon","qty":2,"unit":"unit"},{"id":"heavy_cream","qty":250,"unit":"ml","role":"dairy"},{"id":"garlic","qty":2,"unit":"clove"},{"id":"olive_oil","qty":15,"unit":"ml","role":"fat"},{"id":"parmesan","qty":62.5,"unit":"ml"}],"steps":["Cook the pasta according to the package.","Sear the salmon in the oil, then flake it with a fork.","Warm the cream with the garlic, then toss with the pasta, salmon and parmesan.","Cut the pasta short for the youngest children."],"source":{"source":"spoonacular-demo","externalId":"101","url":"https://exemple.test/creamy-salmon-pasta","license":"original — written by the team as a demonstration of the adapter; not third-party data","confidence":"exact"}},{"id":"banana-oat-pancakes","name":"Banana oat pancakes","category":"Snack","servings":"8 portions","minAgeMonths":6,"timeMinutes":20,"ingredients":[{"id":"banana","qty":2,"unit":"unit"},{"id":"rolled_oats","qty":250,"unit":"ml"},{"id":"egg","qty":2,"unit":"unit","role":"binder"},{"id":"cow_milk","qty":125,"unit":"ml","role":"liquid"},{"id":"baking_powder","qty":5,"unit":"ml"},{"id":"cinnamon","qty":2.5,"unit":"ml"},{"id":"vanilla","qty":5,"unit":"ml"}],"steps":["Blend all the ingredients until smooth.","Cook small pancakes over medium heat, 2 minutes per side.","Serve in finger-width strips."],"source":{"source":"spoonacular-demo","externalId":"102","url":"https://exemple.test/banana-oat-pancakes","license":"original — written by the team as a demonstration of the adapter; not third-party data","confidence":"to review (partial matches)"}},{"id":"vegetable-fried-rice","name":"Vegetable fried rice","category":"Meal","servings":"4 portions","minAgeMonths":9,"timeMinutes":20,"ingredients":[{"id":"rice","qty":750,"unit":"ml"},{"id":"egg","qty":2,"unit":"unit","role":"protein"},{"id":"green_peas","qty":250,"unit":"ml"},{"id":"carrot","qty":1,"unit":"unit"},{"id":"soy_sauce","qty":30,"unit":"ml"},{"id":"canola_oil","qty":15,"unit":"ml","role":"fat"},{"id":"garlic","qty":1,"unit":"clove"}],"steps":["Scramble the eggs in the oil, then set aside.","Stir-fry the carrot and peas for 3 minutes.","Add the rice and soy sauce, return the eggs and heat through."],"source":{"source":"spoonacular-demo","externalId":"103","url":"https://exemple.test/veggie-fried-rice","license":"original — written by the team as a demonstration of the adapter; not third-party data","confidence":"exact"}}]};
+var PUBLICATION = {"_doc":"One pool. Every recipe is a meal or a snack. `free` lists the recipes served to everyone: a device's first two weeks are drawn from them, later weeks from the whole pool, whose bodies the server hands only to subscribers. Target for the free list as the pool grows: 14 meals and 14 snacks. `perRun` is how many recipes one cycle run asks for.","free":["apple-and-date-cinnamon-sauce","apple-cinnamon-oatmeal","baked-fish-nuggets","banana-bread","banana-oat-blender-muffins","banana-oat-muffins","banana-oat-pancakes","carrot-and-maple-muffins","chicken-and-broccoli-rice","chicken-couscous","coconut-rice-pudding-with-mango","creamy-salmon-pasta","date-energy-bites","fluffy-pancakes","lentil-and-carrot-patties","lentil-squash-and-carrot-puree","lentil-sweet-potato-patties","lentil-sweet-potato-rice-bowl","mac-and-cheese-with-hidden-squash","mango-banana-smoothie","mini-vegetable-frittatas","oatmeal-raisin-cookies","pasta-in-rose-sauce-with-chicken","silky-hummus","squash-and-coconut-soup","sweet-potato-and-chicken-puree","turkey-and-apple-meatballs","white-bean-and-tomato-stew"],"rotationWeeks":16,"target":{"Meal":112,"Snack":112},"perRun":20};
 
 (function(){
 "use strict";
@@ -968,9 +1151,9 @@ function visuel(r, res){
     return '<img src="' + ech(r.image) + '" alt="" loading="lazy" '
       + 'style="width:100%;height:100%;object-fit:cover" '
       + 'onerror="this.parentNode.innerHTML=this.getAttribute(\'data-repli\')" '
-      + 'data-repli="' + ech(Illustration.plat(res, donnees.catalogue, r.categorie)) + '">';
+      + 'data-repli="' + ech(Illustration.dish(res, donnees.catalogue, r.categorie)) + '">';
   }
-  return Illustration.plat(res, donnees.catalogue, r.categorie);
+  return Illustration.dish(res, donnees.catalogue, r.categorie);
 }
 function sansAcc(t){ return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(); }
 function fqte(q){ return String(q).replace(".", ","); }
@@ -1199,7 +1382,7 @@ function rendreAccueil(){
       + '<div class="grille-all">' + liste.map(function(id){
           var a = DONNEES.base.allergenes.find(function(x){return x.id===id;});
           return '<button class="all-btn" aria-pressed="'+(b.allergenes.indexOf(id)!==-1)+'" data-all="'+id+'">'
-            + Illustration.glyphe(id) + '<span>'+ech(a.nom)+'</span></button>';
+            + Illustration.glyph(id) + '<span>'+ech(a.nom)+'</span></button>';
         }).join("") + '</div>'
       + (etat.autresOuverts ? '' : '<button class="lien-plus" id="aAutres">+ Voir les 5 autres allergènes</button>')
       + (b.allergenes.length ? '' : '<p class="aucune-all">Aucun pour l\u2019instant — c\u2019est correct, ça se change en tout temps.</p>')
@@ -1311,7 +1494,7 @@ function rendreFeuille(){
     + liste.map(function(id){
         var a = DONNEES.base.allergenes.find(function(x){return x.id===id;});
         return '<button class="all-btn" aria-pressed="'+(f.allergenes.indexOf(id)!==-1)+'" data-fall="'+id+'">'
-          + Illustration.glyphe(id) + '<span>'+ech(a.nom)+'</span></button>';
+          + Illustration.glyph(id) + '<span>'+ech(a.nom)+'</span></button>';
       }).join("") + '</div>'
     + (f.autres ? '' : '<button class="lien-plus" id="fAutres">+ Voir les 5 autres allergènes</button>') + '</div>'
     + '<div class="f-actions"><button class="btn btn-principal" id="fOk">Enregistrer</button>'
@@ -1361,7 +1544,7 @@ function reindexer(){
 reindexer();
 function calculer(prof){
   return recettes.filter(function(r){ return !estVerrouillee(r); }).map(function(r){
-    return { r:r, res:Engine.adapterRecette(r, {allergenes:prof.allergenes, ageMois:prof.ageMois}, donnees) };
+    return { r:r, res:Engine.adaptRecipe(r, {allergens:prof.allergenes, ageMonths:prof.ageMois}, donnees) };
   });
 }
 function passeFiltres(p){
@@ -1549,7 +1732,7 @@ function ouvrirFiche(id){
   var r = recettes.find(function(x){ return x.id===id; });
   if(!r) return;
   var prof = profilResolu();
-  var res = Engine.adapterRecette(r, {allergenes:prof.allergenes, ageMois:prof.ageMois}, donnees);
+  var res = Engine.adaptRecipe(r, {allergens:prof.allergenes, ageMonths:prof.ageMois}, donnees);
   etat.ficheOuverte = id;
 
   var vcls, vic, vtt, vss;

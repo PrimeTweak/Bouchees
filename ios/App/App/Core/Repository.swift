@@ -41,7 +41,7 @@ enum RepositoryError: LocalizedError {
         switch self {
         case .missingResource(let n): return String(localized: "Missing resource in the app: \(n)")
         case .network(let c): return String(localized: "The server answered \(c).")
-        case .subscriptionRequired: return "Ce lot demande un subscription."
+        case .subscriptionRequired: return String(localized: "This batch needs a subscription.")
         case .unreadableResponse: return String(localized: "The server's answer could not be read.")
         }
     }
@@ -52,14 +52,14 @@ enum RepositoryError: LocalizedError {
 enum Settings {
     /// The address of the deployed service.
     static var serverBase: URL {
-        if let s = ProcessInfo.processInfo.environment["BOUCHEES_SERVEUR"], let u = URL(string: s) {
+        if let s = ProcessInfo.processInfo.environment["BOUCHEES_SERVER"], let u = URL(string: s) {
             return u
         }
-        if let s = Bundle.main.object(forInfoDictionaryKey: "BoucheesServeur") as? String,
+        if let s = Bundle.main.object(forInfoDictionaryKey: "BoucheesServerURL") as? String,
            let u = URL(string: s) {
             return u
         }
-        return URL(string: "https://bouchees.onrender.com")!
+        return URL(string: "https://bouchees-production.up.railway.app")!
     }
 
     /// The legal pages, served by the server in the app's language: the
@@ -81,7 +81,7 @@ enum Settings {
     }
 }
 
-// MARK: - Persistance locale
+// MARK: - Local storage
 
 @MainActor
 final class LocalStore {
@@ -244,7 +244,7 @@ final class LocalStore {
     }
 }
 
-// MARK: - Serveur
+// MARK: - Server
 
 actor RemoteStore {
 
@@ -258,11 +258,11 @@ actor RemoteStore {
     }
 
     private func request(_ path: String, token: String?, items: [URLQueryItem] = []) -> URLRequest {
-        var composants = URLComponents(
+        var components = URLComponents(
             url: Settings.serverBase.appendingPathComponent(path),
             resolvingAgainstBaseURL: false)
-        if !items.isEmpty { composants?.queryItems = items }
-        var r = URLRequest(url: composants?.url ?? Settings.serverBase.appendingPathComponent(path))
+        if !items.isEmpty { components?.queryItems = items }
+        var r = URLRequest(url: components?.url ?? Settings.serverBase.appendingPathComponent(path))
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let j = token { r.setValue("Bearer \(j)", forHTTPHeaderField: "Authorization") }
         return r
@@ -303,14 +303,14 @@ actor RemoteStore {
     struct RatingResponse: Decodable { let ok: Bool?; let summary: RawSummary? }
     struct RawSummary: Decodable { let votes: Int; let average: Double? }
 
-    func rate(_ recetteId: String, note: Int?, ageMonths: Int, token: String) async throws -> RatingSummary {
+    func rate(_ recipeID: String, note: Int?, ageMonths: Int, token: String) async throws -> RatingSummary {
         var r = request("api/rating", token: token)
         r.httpMethod = "POST"
-        let charge: [String: Any] = ["recipe": recetteId, "note": note as Any, "ageMonths": ageMonths]
-        r.httpBody = try JSONSerialization.data(withJSONObject: charge)
-        let rep = try await execute(RatingResponse.self, r)
-        return RatingSummary(votes: rep.summary?.votes ?? 0,
-                           average: rep.summary?.average,
+        let body: [String: Any] = ["recipe": recipeID, "note": note as Any, "ageMonths": ageMonths]
+        r.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let answer = try await execute(RatingResponse.self, r)
+        return RatingSummary(votes: answer.summary?.votes ?? 0,
+                           average: answer.summary?.average,
                            myRating: note)
     }
 

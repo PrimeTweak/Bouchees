@@ -4,12 +4,12 @@
 # run, or for starting over after emptying images/thumbs/.
 cd "$(dirname "$0")"
 echo ""
-echo "  BOUCHEES — VIGNETTES"
-echo "  --------------------"
+echo "  BOUCHEES — THUMBNAILS"
+echo "  ---------------------"
 node tools/thumbs.js
 node tools/publish.js | head -3
 echo ""
-echo "  Termine. Dans GitHub Desktop : images/thumbs/ (nouveau) et dist/ modifie."
-echo "  Pousse les deux ensemble."
+echo "  Done. In GitHub Desktop: images/thumbs/ (new) and dist/ modified."
+echo "  Push both together."
 echo ""
-read -n 1 -p "  Appuie sur une touche pour fermer."
+read -n 1 -p "  Press any key to close."

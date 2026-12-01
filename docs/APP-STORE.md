@@ -1,19 +1,40 @@
 # Publishing Bouchées on the App Store
 
-Everything in the code is done (build 192). What remains lives on Render, in
-Draw Things and in App Store Connect, and nobody can do it in your place.
+Everything in the code is done. What remains lives on Railway, in Draw
+Things and in App Store Connect, and nobody can do it in your place.
 This file replaces the older `ios/APP-STORE-REVIEW.md`, which described a
 test account, a collected e-mail and a `ContenuLocal.swift` that no longer
 exist.
 
-## 1. Render — three environment variables
+## 1. Railway — the server
 
+Hobby plan, in the same workspace as Germily, region US East (Virginia).
+New Project → Deploy from GitHub repo → this repository. Leave the root
+directory empty: the server reads `engine/`, `dist/`, `data/` and `images/`.
+Keep one replica and attach a volume mounted at `/data`. Variables:
+
+    NODE_ENV                  production
+    DATA_DIR                  /data — accounts, ratings and the product cache
+    CLIENT_IP_HEADER          x-real-ip — the client's address, set by Railway
     BOUCHEES_CONTACT          your real e-mail address (the legal pages show it)
     BOUCHEES_PRIVACY_OFFICER  your name, e.g. "François Lévesque, founder"
     BOUCHEES_ADMIN_SECRET     the same phrase as in cle-api.txt
 
+Never set `ALLOW_INSECURE_LOGIN`. In production the server refuses to start
+without `DATA_DIR`. The web checkout alone reads `STRIPE_SECRET_KEY`,
+`STRIPE_PRICE`, `STRIPE_WEBHOOK_SECRET` and `BOUCHEES_ORIGIN`; the app uses
+none of them.
+
 Without BOUCHEES_CONTACT the pages show bonjour@bouchees.ca — make sure that
 address exists, or set the variable.
+
+Networking → Generate Domain must give `bouchees-production.up.railway.app`:
+the app, the cycle and the Open Food Facts user agent use that address, and
+a test checks that every file names the same one. Another address means
+changing `BoucheesServerURL` in `ios/project.yml` and following the test.
+
+The spending limit on the workspace Usage page covers Germily too: at the
+hard limit Railway stops both services. Photos are most of the traffic.
 
 ## 2. Draw Things — one question to settle BEFORE submitting
 
@@ -24,12 +45,12 @@ Open Draw Things and read the name of the selected model.
 
 ## 3. App Store Connect — the app
 
-  - Privacy Policy URL: https://bouchees.onrender.com/privacy
-  - Support URL: https://bouchees.onrender.com/terms (or your own site)
+  - Privacy Policy URL: https://bouchees-production.up.railway.app/privacy
+  - Support URL: https://bouchees-production.up.railway.app/terms (or your own site)
   - Description: end it with this line — Apple requires it for a
     subscription that uses the standard EULA:
       Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-    (or put https://bouchees.onrender.com/terms in the EULA field)
+    (or put https://bouchees-production.up.railway.app/terms in the EULA field)
   - App Privacy questionnaire: "Data Not Collected" for everything. The app
     has no account, no analytics, no identifier; purchases are Apple's. Do
     NOT tick "Health & Fitness": a parent's stated food preference is not a

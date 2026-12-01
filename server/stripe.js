@@ -73,8 +73,8 @@ function relevantEvent(evt) {
 /* Creates a checkout session. Needs the network and the secret key, so it
  * runs on the server only. */
 async function createSession(options) {
-  const key = process.env.STRIPE_CLE_SECRETE;
-  if (!key) throw new Error("STRIPE_CLE_SECRETE is not set");
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
   const body = new URLSearchParams({
     mode: "subscription",
     "line_items[0][price]": options.price,

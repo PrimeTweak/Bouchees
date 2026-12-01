@@ -104,7 +104,7 @@ copied somewhere else still says what it is.
 
 ## Rebuilding
 
-`PAQUET.command`.
+`PACK.command`.
 
 Not on a monthly cadence, which is what this document said first and got
 wrong. USDA's Branded database updates monthly, but its BULK EXPORT is cut

@@ -1,5 +1,5 @@
-// Stripe stays in place for the web; the two meet on the serveur, qui others
-// seul juge des droits. Access is NEVER granted on the client's word.
+// Stripe stays in place for the web; both meet on the server, the only judge
+// of access. Access is never granted on the client's word.
 
 import Foundation
 import StoreKit
@@ -46,51 +46,51 @@ final class Subscription {
     private(set) var serverToken: String?
     private(set) var email: String?
 
-    @ObservationIgnored private var ecoute: Task<Void, Never>?
-    @ObservationIgnored private let clefJeton = "bouchees.token"
-    @ObservationIgnored private let clefCourriel = "bouchees.email"
+    @ObservationIgnored private var listener: Task<Void, Never>?
+    @ObservationIgnored private let tokenKey = "bouchees.token"
+    @ObservationIgnored private let emailKey = "bouchees.email"
 
     /// Identifiers declared in App Store Connect.
-    static let identifiants = ["ca.bouchees.abo.mensuel", "ca.bouchees.abo.annuel"]
+    static let productIDs = ["ca.bouchees.abo.mensuel", "ca.bouchees.abo.annuel"]
 
     init() {
         /* The token moved to the keychain; one left in UserDefaults by an
          * earlier build is carried over once, then wiped from there. */
-        if let ancien = UserDefaults.standard.string(forKey: clefJeton) {
-            Keychain.write(ancien, for: clefJeton)
-            UserDefaults.standard.removeObject(forKey: clefJeton)
+        if let legacyToken = UserDefaults.standard.string(forKey: tokenKey) {
+            Keychain.write(legacyToken, for: tokenKey)
+            UserDefaults.standard.removeObject(forKey: tokenKey)
         }
-        serverToken = Keychain.read(clefJeton)
-        email = UserDefaults.standard.string(forKey: clefCourriel)
-        ecoute = Task { [weak self] in
+        serverToken = Keychain.read(tokenKey)
+        email = UserDefaults.standard.string(forKey: emailKey)
+        listener = Task { [weak self] in
             // Renewals and refunds arrive here, outside a purchase.
-            for await maj in PurchaseTransaction.updates {
-                await self?.traiter(maj)
+            for await update in PurchaseTransaction.updates {
+                await self?.handle(update)
             }
         }
     }
 
-    // MARK: - Compte
+    // MARK: - Account
 
-    func setToken(_ token: String, email adresse: String) {
+    func setToken(_ token: String, email address: String) {
         serverToken = token
-        email = adresse
-        Keychain.write(token, for: clefJeton)
-        UserDefaults.standard.set(adresse, forKey: clefCourriel)
+        email = address
+        Keychain.write(token, for: tokenKey)
+        UserDefaults.standard.set(address, forKey: emailKey)
     }
 
     func clearToken() {
         serverToken = nil
         email = nil
-        Keychain.delete(clefJeton)
-        UserDefaults.standard.removeObject(forKey: clefCourriel)
+        Keychain.delete(tokenKey)
+        UserDefaults.standard.removeObject(forKey: emailKey)
     }
 
     // MARK: - Catalogue
 
     func load() async {
         do {
-            products = try await Product.products(for: Self.identifiants)
+            products = try await Product.products(for: Self.productIDs)
                 .sorted { $0.price < $1.price }
         } catch {
             // Sideloaded with a resigned certificate, StoreKit does not answer.
@@ -100,7 +100,7 @@ final class Subscription {
         await refreshEntitlements()
     }
 
-    // MARK: - Achat
+    // MARK: - Purchase
 
     /// Returns the JWS representation signed by Apple, to be passed to the
     /// server for independent verification.
@@ -109,20 +109,20 @@ final class Subscription {
             let result = try await product.purchase()
             switch result {
             case .success(let verification):
-                let jws = await traiter(verification)
+                let jws = await handle(verification)
                 return jws
             case .userCancelled:
                 message = nil
                 return nil
             case .pending:
-                message = "Purchase awaiting approval. Access opens as soon as it’s confirmed."
+                message = String(localized: "Purchase awaiting approval. Access opens as soon as it’s confirmed.")
                 return nil
             @unknown default:
                 message = String(localized: "Unexpected purchase result.")
                 return nil
             }
         } catch {
-            message = "The purchase didn’t go through. Nothing was charged."
+            message = String(localized: "The purchase didn’t go through. Nothing was charged.")
             return nil
         }
     }
@@ -132,18 +132,19 @@ final class Subscription {
         do {
             try await AppStore.sync()
             await refreshEntitlements()
-            message = activeOnDevice ? "Subscription restored." : "No active subscription on this Apple account."
+            message = activeOnDevice ? String(localized: "Subscription restored.")
+                                     : String(localized: "No active subscription on this Apple account.")
         } catch {
-            message = "Restore failed. Try again in a moment."
+            message = String(localized: "Restore failed. Try again in a moment.")
         }
     }
 
     // MARK: - Verification
 
     @discardableResult
-    private func traiter(_ v: VerificationResult<PurchaseTransaction>) async -> String? {
+    private func handle(_ v: VerificationResult<PurchaseTransaction>) async -> String? {
         guard case .verified(let transaction) = v else {
-            message = "Transaction can’t be verified on this device."
+            message = String(localized: "Transaction can’t be verified on this device.")
             return nil
         }
         await transaction.finish()
@@ -153,9 +154,9 @@ final class Subscription {
 
     func refreshEntitlements() async {
         var isOn = false
-        for await droit in PurchaseTransaction.currentEntitlements {
-            guard case .verified(let t) = droit else { continue }
-            guard Self.identifiants.contains(t.productID) else { continue }
+        for await entitlement in PurchaseTransaction.currentEntitlements {
+            guard case .verified(let t) = entitlement else { continue }
+            guard Self.productIDs.contains(t.productID) else { continue }
             guard t.revocationDate == nil else { continue }
             if (t.expirationDate ?? .distantFuture) > Date() { isOn = true }
         }
@@ -166,9 +167,9 @@ final class Subscription {
 
     /// The current transaction, used to link the account at startup.
     func currentTransaction() async -> String? {
-        for await droit in PurchaseTransaction.currentEntitlements {
-            guard case .verified(let t) = droit, Self.identifiants.contains(t.productID) else { continue }
-            return droit.jwsRepresentation
+        for await entitlement in PurchaseTransaction.currentEntitlements {
+            guard case .verified(let t) = entitlement, Self.productIDs.contains(t.productID) else { continue }
+            return entitlement.jwsRepresentation
         }
         return nil
     }

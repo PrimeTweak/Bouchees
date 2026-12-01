@@ -6,11 +6,11 @@
 
 const fs = require("fs");
 const path = require("path");
-const racine = path.join(__dirname, "..");
-const read = (p) => JSON.parse(fs.readFileSync(path.join(racine, p), "utf8"));
+const root = path.join(__dirname, "..");
+const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 
-const Images = require(path.join(racine, "generation", "images.js"));
-const construire = Object.values(Images)
+const Images = require(path.join(root, "generation", "images.js"));
+const build = Object.values(Images)
   .find((v) => typeof v === "function" && v.length >= 2);
 
 const data = {
@@ -30,7 +30,7 @@ let corpus = read("data/recipes.json");
 });
 
 const problems = [];
-const LIMITE = 500;
+const LIMIT = 500;
 
 /* Pairs that must never appear together. Each one has been observed. */
 const CONTRADICTIONS = [
@@ -46,19 +46,19 @@ const CONTRADICTIONS = [
 ];
 
 corpus.forEach(function (recipe) {
-  const p = construire(recipe, data);
+  const p = build(recipe, data);
   const name = recipe.id;
-  const parts = p.positif.split(". ");
+  const parts = p.positive.split(". ");
 
   /* 1. Length. Both engines stop reading well before this. */
-  if (p.positif.length > LIMITE) {
-    problems.push(name + ": prompt is " + p.positif.length + " characters, " +
-      "over the " + LIMITE + " limit — the last clause is the style, and it " +
+  if (p.positive.length > LIMIT) {
+    problems.push(name + ": prompt is " + p.positive.length + " characters, " +
+      "over the " + LIMIT + " limit — the last clause is the style, and it " +
       "is what gets dropped");
   }
 
   /* 2. The dish is named, not only its ingredients. */
-  if (!/cooked and ready to eat/i.test(p.positif)) {
+  if (!/cooked and ready to eat/i.test(p.positive)) {
     problems.push(name + ": the prompt does not say the dish is cooked — " +
       "a prompt of ingredients alone draws raw ingredients");
   }
@@ -74,19 +74,19 @@ corpus.forEach(function (recipe) {
   /* 4. The framing states a distance. It is the fourth part, by
    * construction; finding it by keyword took "flatbread tri-ANGLE-s", the
    * dish itself, for the framing, and stopped a whole run of photos. */
-  const cadrage = parts[3] || "";
-  if (!/\b(close|30 cm|tight|very close)\b/i.test(cadrage)) {
+  const framing = parts[3] || "";
+  if (!/\b(close|30 cm|tight|very close)\b/i.test(framing)) {
     problems.push(name + ": the framing states no distance (\"" +
-      cadrage.slice(0, 46) + "\") — the model then shows everything the " +
+      framing.slice(0, 46) + "\") — the model then shows everything the " +
       "prompt names, and the prompt names a surface");
   }
 
   /* 4b. The framing also states WHERE the dish sits. The hero shows the
    * square under a title covering its lower third; a dish placed low is
    * swallowed by it, and eight photos were lost that way. */
-  if (!/\b(high in frame|upper two thirds|upper third)\b/i.test(cadrage)) {
+  if (!/\b(high in frame|upper two thirds|upper third)\b/i.test(framing)) {
     problems.push(name + ": the framing does not say where the dish sits (\"" +
-      cadrage.slice(0, 44) + "\") — the hero's title covers the lower third");
+      framing.slice(0, 44) + "\") — the hero's title covers the lower third");
   }
 
   /* 5. A surface is named. */
@@ -104,25 +104,25 @@ corpus.forEach(function (recipe) {
 
   /* 7. The negatives do not ban the background itself. */
   ["no wall", "no furniture", "no window frame", "no background"].forEach(function (n) {
-    if (p.negatif.indexOf(n) !== -1) {
+    if (p.negative.indexOf(n) !== -1) {
       problems.push(name + ": the negative contains \"" + n + "\" — banning " +
         "the background empties the frame; ban the WIDE SHOT instead");
     }
   });
 
   /* 8. THE ONE THAT MATTERS: the prompt contradicting itself. */
-  CONTRADICTIONS.forEach(function (paire) {
-    if (paire[0].test(p.positif) && paire[1].test(p.positif)) {
-      problems.push(name + ": " + paire[2]);
+  CONTRADICTIONS.forEach(function (pair) {
+    if (pair[0].test(p.positive) && pair[1].test(p.positive)) {
+      problems.push(name + ": " + pair[2]);
     }
   });
 });
 
 /* 9. Determinism. The same recipe must always give the same prompt. */
-const temoin = corpus[0];
-if (temoin) {
-  const a = construire(temoin, data).positif;
-  const b = construire(temoin, data).positif;
+const sample = corpus[0];
+if (sample) {
+  const a = build(sample, data).positive;
+  const b = build(sample, data).positive;
   if (a !== b) {
     problems.push("the prompt is not deterministic — a parent reopening a " +
       "recipe would see a different picture each time");
@@ -148,8 +148,8 @@ if (problems.length) {
   console.error("");
   /* The offending ids, for the cycle: it skips those recipes and still
    * photographs the rest, instead of stopping a hundred photos for one. */
-  const fautives = Array.from(new Set(problems.map(function (p) { return p.split(": ")[0]; })));
-  fs.writeFileSync(path.join(__dirname, "prompts-outside-convention.json"), JSON.stringify(fautives) + "\n");
+  const offending = Array.from(new Set(problems.map(function (p) { return p.split(": ")[0]; })));
+  fs.writeFileSync(path.join(__dirname, "prompts-outside-convention.json"), JSON.stringify(offending) + "\n");
   process.exit(1);
 }
 try { fs.unlinkSync(path.join(__dirname, "prompts-outside-convention.json")); } catch (e) { /* none */ }

@@ -1,15 +1,15 @@
 /* Substitution engine — the only place that decides anything: zero
  * dependencies, UMD, runs identically in Node, a browser and JavaScriptCore. */
-(function (racine, fabrique) {
-  if (typeof module !== "undefined" && module.exports) module.exports = fabrique();
-  else racine.Engine = fabrique();
+(function (root, factory) {
+  if (typeof module !== "undefined" && module.exports) module.exports = factory();
+  else root.Engine = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
   /* ---------- helpers ---------- */
 
-  function roleDe(usage, def) {
-    return usage.role || (def && def.roles && def.roles[0]) || "autre";
+  function roleOf(usage, def) {
+    return usage.role || (def && def.roles && def.roles[0]) || "other";
   }
 
   function intersection(a, b) {
@@ -18,7 +18,7 @@
 
   /* Allergen families present in a list of ingredient usages, derived from the
    * catalogue — never read off an external label. */
-  function allergenesDe(usages, catalogue) {
+  function allergensOf(usages, catalogue) {
     var seen = {};
     usages.forEach(function (u) {
       if (u.status === "omitted" || u.status === "blocked") return;
@@ -30,8 +30,8 @@
     return Object.keys(seen).sort();
   }
 
-  function analyserAllergenes(recipe, catalogue) {
-    return allergenesDe(recipe.ingredients, catalogue);
+  function analyseAllergens(recipe, catalogue) {
+    return allergensOf(recipe.ingredients, catalogue);
   }
 
   /* Brings the step text in line with the adapted ingredient list: a swapped
@@ -69,47 +69,47 @@
    * it, otherwise its head noun with any leading words of the name, so
    * "peanut butter" is matched whole. Plurals are allowed. */
   function mentionOf(name, text) {
-    var full = new RegExp("\\b" + echapper(name) + "s?\\b", "gi");
+    var full = new RegExp("\\b" + escapeRegExp(name) + "s?\\b", "gi");
     if (full.test(text)) { full.lastIndex = 0; return full; }
-    var head = nomCourt(name);
+    var head = headNoun(name);
     if (!head) return null;
-    return new RegExp("\\b(?:" + motsAvant(name, head) + "\\s+)?" + echapper(head) + "s?\\b", "gi");
+    return new RegExp("\\b(?:" + wordsBefore(name, head) + "\\s+)?" + escapeRegExp(head) + "s?\\b", "gi");
   }
 
   /* "Cow's milk" -> "milk". Skips words that are too generic to match safely. */
-  function nomCourt(name) {
-    var mots = String(name).toLowerCase().split(/[\s']+/).filter(Boolean);
-    var dernier = mots[mots.length - 1];
-    if (!dernier || dernier.length < 3) return null;
-    if (["oil", "water", "salt", "sugar", "powder"].indexOf(dernier) !== -1) return null;
-    return dernier;
+  function headNoun(name) {
+    var words = String(name).toLowerCase().split(/[\s']+/).filter(Boolean);
+    var last = words[words.length - 1];
+    if (!last || last.length < 3) return null;
+    if (["oil", "water", "salt", "sugar", "powder"].indexOf(last) !== -1) return null;
+    return last;
   }
 
   /* The words that sit before the head noun, as an alternation: for
    * "Peanut butter" and head "butter", this yields "peanut". */
-  function motsAvant(name, tete) {
-    var mots = String(name).toLowerCase().split(/[\s']+/).filter(Boolean);
-    var before = mots.slice(0, mots.lastIndexOf(tete)).filter(function (m) {
+  function wordsBefore(name, head) {
+    var words = String(name).toLowerCase().split(/[\s']+/).filter(Boolean);
+    var before = words.slice(0, words.lastIndexOf(head)).filter(function (m) {
       return m.length > 2;
     });
-    return before.length ? before.map(echapper).join("|") : "";
+    return before.length ? before.map(escapeRegExp).join("|") : "";
   }
 
-  function echapper(t) {
+  function escapeRegExp(t) {
     return String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
-    /* Everything a parent buys for one batch, already adapted: no milk on the
+  /* Everything a parent buys for one batch, already adapted: no milk on the
    * list, fortified soy beverage instead, with the swap noted so they know
    * why when they are standing in front of the shelf. */
-  function listeEpicerie(recipes, options, data) {
+  function shoppingList(recipes, options, data) {
     var catalogue = data.catalogue;
     var lines = {};
 
     recipes.forEach(function (recipe) {
-      var adaptee = adapterRecette(recipe, options, data);
+      var adapted = adaptRecipe(recipe, options, data);
 
-      adaptee.ingredients.forEach(function (ing) {
+      adapted.ingredients.forEach(function (ing) {
         if (ing.status === "omitted") return;
 
         var name = ing.toName || ing.name;
@@ -119,7 +119,7 @@
           var def = catalogue && catalogue[ing.to || ing.id];
           lines[key] = {
             name: name,
-            aisle: rayonPour(ing, catalogue),
+            aisle: aisleFor(ing, catalogue),
             /* A pantry staple: salt, oil, baking powder. Listed apart, and not
              * counted as something to buy. */
             staple: !!(def && def.staple),
@@ -129,9 +129,9 @@
           };
         }
 
-        var ligne = lines[key];
-        if (ligne.recipes.indexOf(recipe.name) === -1) {
-          ligne.recipes.push(recipe.name);
+        var line = lines[key];
+        if (line.recipes.indexOf(recipe.name) === -1) {
+          line.recipes.push(recipe.name);
         }
 
         /* qty arrives as a bare number from the published batches and as
@@ -140,13 +140,13 @@
         var value = typeof ing.qty === "number" ? ing.qty
                    : (ing.qty && ing.qty.value) || 0;
         if (value) {
-          var unite = ing.unit || "";
-          var existante = null;
-          for (var i = 0; i < ligne.quantities.length; i++) {
-            if (ligne.quantities[i].unit === unite) { existante = ligne.quantities[i]; break; }
+          var unit = ing.unit || "";
+          var existing = null;
+          for (var i = 0; i < line.quantities.length; i++) {
+            if (line.quantities[i].unit === unit) { existing = line.quantities[i]; break; }
           }
-          if (existante) existante.value += value;
-          else ligne.quantities.push({ value: value, unit: unite });
+          if (existing) existing.value += value;
+          else line.quantities.push({ value: value, unit: unit });
         }
       });
     });
@@ -156,7 +156,7 @@
 
     return output.sort(function (a, b) {
       if (a.aisle !== b.aisle) {
-        return ORDRE_RAYONS.indexOf(a.aisle) - ORDRE_RAYONS.indexOf(b.aisle);
+        return AISLE_ORDER.indexOf(a.aisle) - AISLE_ORDER.indexOf(b.aisle);
       }
       return a.name.localeCompare(b.name);
     });
@@ -165,9 +165,9 @@
   /* A parent walks a store by section, so a list ordered any other way costs
    * them laps. The aisle comes from the ingredient's own role in the
    * catalogue — no new data to maintain. */
-  var ORDRE_RAYONS = ["produce", "protein", "refrigerated", "pantry", "frozen", "other"];
+  var AISLE_ORDER = ["produce", "protein", "refrigerated", "pantry", "frozen", "other"];
 
-  var ROLE_VERS_RAYON = {
+  var AISLE_BY_ROLE = {
     vegetable: "produce", fruit: "produce",
     protein: "protein",
     dairy: "refrigerated", liquid: "refrigerated",
@@ -175,71 +175,106 @@
     seasoning: "pantry", fat: "pantry", leavening: "pantry", topping: "pantry"
   };
 
-  function rayonPour(ing, catalogue) {
+  function aisleFor(ing, catalogue) {
     var id = ing.to || ing.id;
     var def = catalogue && catalogue[id];
     var roles = (def && def.roles) || [];
     for (var i = 0; i < roles.length; i++) {
-      if (ROLE_VERS_RAYON[roles[i]]) return ROLE_VERS_RAYON[roles[i]];
+      if (AISLE_BY_ROLE[roles[i]]) return AISLE_BY_ROLE[roles[i]];
     }
     return "other";
   }
 
   /* Texture stage that applies to a given age. */
-  function stadePour(ageMois, base) {
+  function stageFor(ageMonths, base) {
     for (var i = 0; i < base.stages.length; i++) {
       var s = base.stages[i];
-      if (ageMois >= s.min && ageMois <= s.max) return s;
+      if (ageMonths >= s.min && ageMonths <= s.max) return s;
     }
     return base.stages[base.stages.length - 1];
   }
 
   /* First age rule that applies to an ingredient at a given age. Rules are
    * ordered youngest bracket first in base.ageRules; the first match wins. */
-  function interditPour(id, ageMois, base) {
+  function ageRuleFor(id, ageMonths, base) {
     for (var i = 0; i < base.ageRules.length; i++) {
       var r = base.ageRules[i];
-      if (r.target === id && ageMois < r.beforeMonths) return r;
+      if (r.target === id && ageMonths < r.beforeMonths) return r;
     }
     return null;
   }
 
   /* Substitution rule for (ingredient, role). */
-  function reglePour(id, role, tableSubst) {
-    for (var i = 0; i < tableSubst.length; i++) {
-      var r = tableSubst[i];
+  function ruleFor(id, role, substitutions) {
+    for (var i = 0; i < substitutions.length; i++) {
+      var r = substitutions[i];
       if (r.target === id && r.role === role) return r;
     }
     return null;
   }
 
-    /* Deterministic pick of a substitute: the first option in the table that
+  /* Deterministic pick of a substitute: the first option in the table that
    * (1) introduces no avoided allergen, (2) meets its own minimum age, (3) is
    * not itself blocked at that age with no way out. */
-  function choisirSubstitut(regle, allergenesEvites, ageMois, catalogue, base) {
-    if (!regle) return null;
-    for (var i = 0; i < regle.options.length; i++) {
-      var o = regle.options[i];
-      if (o.minAgeMonths > ageMois) continue;
+  function chooseSubstitute(rule, avoidedAllergens, ageMonths, catalogue, base) {
+    if (!rule) return null;
+    for (var i = 0; i < rule.options.length; i++) {
+      var o = rule.options[i];
+      if (o.minAgeMonths > ageMonths) continue;
       if (o.id === "_omit") return o;
       var def = catalogue[o.id];
       if (!def) continue;
-      if (intersection(def.allergens, allergenesEvites).length > 0) continue;
-      var interdit = interditPour(o.id, ageMois, base);
-      if (interdit && interdit.action.type === "block") continue;
+      if (intersection(def.allergens, avoidedAllergens).length > 0) continue;
+      var ageRule = ageRuleFor(o.id, ageMonths, base);
+      if (ageRule && ageRule.action.type === "block") continue;
       return o;
     }
     return null;
   }
 
+  /* The substitute's own quantity, read from its ratio: a count becomes a
+   * measure ("60 ml per egg"), a rate scales ("15 ml per 30 g"), a share
+   * applies ("half the amount"). The first amount is the substitute's. */
+  function measure(item) {
+    var qty = typeof item.qty === "number" ? item.qty : (item.qty && item.qty.value);
+    if (!(qty > 0)) return;
+    var ratio = String(item.ratio || "");
+    var perItem = /^(\d+(?:\.\d+)?) (ml|g)\b.*? per (?:(\d+) )?(?!(?:ml|g)\b)[a-z]+(?:,.*)?$/i.exec(ratio);
+    if (item.unit === "unit" && perItem) {
+      return setQuantity(item, qty * Number(perItem[1]) / Number(perItem[3] || 1), perItem[2]);
+    }
+    var rate = /^(\d+(?:\.\d+)?) (ml|g) per (\d+(?:\.\d+)?) (ml|g)\b/i.exec(ratio);
+    if (rate && item.unit === rate[4]) {
+      return setQuantity(item, qty * Number(rate[1]) / Number(rate[3]), rate[2]);
+    }
+    if (rate) {
+      /* Grams against millilitres: no honest number, so the ratio carries
+       * the recipe's own amount and the parent measures. */
+      item.ratio = ratio + " \u2014 the recipe uses " + qty + " " + item.unit + " of " + item.name.toLowerCase();
+      item.qty = "";
+      item.unit = "";
+      return;
+    }
+    var percent = /^(\d+)% of\b/i.exec(ratio);
+    var share = percent ? Number(percent[1]) / 100
+              : /^half\b/i.test(ratio) ? 1 / 2
+              : /^one third\b/i.test(ratio) ? 1 / 3 : null;
+    if (share) setQuantity(item, qty * share, item.unit);
+  }
+
+  function setQuantity(item, value, unit) {
+    item.qty = Math.max(1, Math.round(value));
+    item.unit = unit;
+  }
+
   /* ---------- main function ---------- */
 
-    /* adapterRecette(recipe, { allergens: [...], ageMois: n }, data)
-   * data = { catalogue, substitutions, base } Returns a complete object:
-   * ingredients carrying the origin of every decision, graded alerts, */
-  function adapterRecette(recipe, options, data) {
-    var evites = (options.allergens || []).slice().sort();
-    var ageMois = options.ageMois;
+  /* adaptRecipe(recipe, { allergens: [...], ageMonths: n }, data), with
+   * data = { catalogue, substitutions, base }: every ingredient with the
+   * origin of its decision, graded alerts, the texture and the steps. */
+  function adaptRecipe(recipe, options, data) {
+    var avoided = (options.allergens || []).slice().sort();
+    var ageMonths = options.ageMonths;
     var catalogue = data.catalogue;
     var base = data.base;
 
@@ -250,11 +285,11 @@
       swapCount: 0,
       ingredients: [],
       alerts: [],
-      texture: stadePour(ageMois, base),
+      texture: stageFor(ageMonths, base),
       steps: recipe.steps
     };
 
-    if (ageMois < recipe.minAgeMonths) {
+    if (ageMonths < recipe.minAgeMonths) {
       result.alerts.push({
         level: "caution",
         message: "This recipe is written for " + recipe.minAgeMonths + " months and up — texture and shape need rethinking below that age."
@@ -264,22 +299,22 @@
     /* An ingredient the catalogue does not know carries unknown allergens, so
      * the recipe cannot be called safe. The validator refuses these upstream;
      * this is the second line, for a corrupt file or a future import. */
-    var inconnus = (recipe.ingredients || []).filter(function (u) {
+    var unknown = (recipe.ingredients || []).filter(function (u) {
       return !catalogue[u.to || u.id];
     });
-    if (inconnus.length) {
+    if (unknown.length) {
       result.status = "not_adaptable";
       result.alerts.push({
         level: "blocking",
         message: "This recipe uses an ingredient the safety tables do not know: " +
-                 inconnus.map(function (u) { return u.to || u.id; }).join(", ") + "."
+                 unknown.map(function (u) { return u.to || u.id; }).join(", ") + "."
       });
       return result;
     }
 
     recipe.ingredients.forEach(function (usage) {
       var def = catalogue[usage.id];
-      var role = roleDe(usage, def);
+      var role = roleOf(usage, def);
       var item = {
         id: usage.id,
         name: def ? def.name : usage.id,
@@ -291,31 +326,31 @@
       if (def && def.note) item.ingredientNote = def.note;
 
       /* 1 — allergen conflict on the original ingredient */
-      var conflit = def ? intersection(def.allergens, evites) : [];
-      if (conflit.length > 0) {
-        var regle = reglePour(usage.id, role, data.substitutions);
-        var choix = choisirSubstitut(regle, evites, ageMois, catalogue, base);
-        if (!choix) {
+      var conflict = def ? intersection(def.allergens, avoided) : [];
+      if (conflict.length > 0) {
+        var rule = ruleFor(usage.id, role, data.substitutions);
+        var choice = chooseSubstitute(rule, avoided, ageMonths, catalogue, base);
+        if (!choice) {
           item.status = "blocked";
-          item.reason = "Contains: " + conflit.join(", ");
+          item.reason = "Contains: " + conflict.join(", ");
           result.status = "not_adaptable";
           result.alerts.push({
             level: "blocking",
-            message: "No safe substitute for " + item.name + " (" + conflit.join(", ") + ") at this age."
+            message: "No safe substitute for " + item.name + " (" + conflict.join(", ") + ") at this age."
           });
-        } else if (choix.id === "_omit") {
+        } else if (choice.id === "_omit") {
           item.status = "omitted";
-          item.reason = "Contains: " + conflit.join(", ");
-          item.ratio = choix.ratio;
+          item.reason = "Contains: " + conflict.join(", ");
+          item.ratio = choice.ratio;
           result.swapCount++;
         } else {
-          var defSub = catalogue[choix.id];
+          var defSub = catalogue[choice.id];
           item.status = "swapped";
-          item.to = choix.id;
+          item.to = choice.id;
           item.toName = defSub.name;
-          item.ratio = choix.ratio;
-          item.reason = "Contains: " + conflit.join(", ");
-          if (choix.note) item.substituteNote = choix.note;
+          item.ratio = choice.ratio;
+          item.reason = "Contains: " + conflict.join(", ");
+          if (choice.note) item.substituteNote = choice.note;
           if (defSub.note) item.ingredientNote = defSub.note;
           result.swapCount++;
         }
@@ -323,46 +358,47 @@
 
       /* 2 — age rules on the FINAL ingredient (original or substitute) */
       if (item.status !== "blocked") {
-        var idFinal = item.to || item.id;
-        var interdit = (item.status === "omitted") ? null : interditPour(idFinal, ageMois, base);
-        if (interdit) {
-          if (interdit.action.type === "swap") {
-            var defSwap = catalogue[interdit.action.to];
-            var conflitSwap = intersection(defSwap.allergens, evites);
-            if (conflitSwap.length > 0) {
+        var finalId = item.to || item.id;
+        var ageRule = (item.status === "omitted") ? null : ageRuleFor(finalId, ageMonths, base);
+        if (ageRule) {
+          if (ageRule.action.type === "swap") {
+            var defSwap = catalogue[ageRule.action.to];
+            var swapConflict = intersection(defSwap.allergens, avoided);
+            if (swapConflict.length > 0) {
               item.status = "blocked";
               result.status = "not_adaptable";
               result.alerts.push({
                 level: "blocking",
-                message: item.name + " should be avoided before " + interdit.beforeMonths +
-                  " months, and its replacement (" + defSwap.name + ") contains: " + conflitSwap.join(", ") + "."
+                message: item.name + " should be avoided before " + ageRule.beforeMonths +
+                  " months, and its replacement (" + defSwap.name + ") contains: " + swapConflict.join(", ") + "."
               });
             } else {
               item.status = "swapped";
-              item.to = interdit.action.to;
+              item.to = ageRule.action.to;
               item.toName = defSwap.name;
-              item.ratio = interdit.action.ratio;
-              item.reason = interdit.reason;
+              item.ratio = ageRule.action.ratio;
+              item.reason = ageRule.reason;
               result.swapCount++;
-              result.alerts.push({ level: "info", message: item.name + " -> " + defSwap.name + ": " + interdit.reason + "." });
+              result.alerts.push({ level: "info", message: item.name + " -> " + defSwap.name + ": " + ageRule.reason + "." });
             }
-          } else if (interdit.action.type === "prep") {
-            item.prep = interdit.action.note;
+          } else if (ageRule.action.type === "prep") {
+            item.prep = ageRule.action.note;
             result.alerts.push({
               level: "safety",
-              message: item.name + " — " + interdit.reason + ". " + interdit.action.note + "."
+              message: item.name + " — " + ageRule.reason + ". " + ageRule.action.note + "."
             });
           } else {
             item.status = "blocked";
             result.status = "not_adaptable";
             result.alerts.push({
               level: "blocking",
-              message: item.name + " should be avoided before " + interdit.beforeMonths + " months: " + interdit.reason + "."
+              message: item.name + " should be avoided before " + ageRule.beforeMonths + " months: " + ageRule.reason + "."
             });
           }
         }
       }
 
+      if (item.status === "swapped") measure(item);
       result.ingredients.push(item);
     });
 
@@ -372,7 +408,7 @@
 
     /* Checkable invariant: the allergens derived from the result never
      * intersect the avoided list, except when status is not_adaptable. */
-    result.remainingAllergens = allergenesDe(result.ingredients, catalogue);
+    result.remainingAllergens = allergensOf(result.ingredients, catalogue);
     /* The steps as written stay available beside the adapted ones. */
     result.stepsOriginal = recipe.steps;
     result.steps = rewriteSteps(recipe.steps, result.ingredients);
@@ -381,12 +417,12 @@
   }
 
   return {
-    analyserAllergenes: analyserAllergenes,
-    adapterRecette: adapterRecette,
-    listeEpicerie: listeEpicerie,
-    stadePour: stadePour,
-    interditPour: interditPour,
-    choisirSubstitut: choisirSubstitut,
-    allergenesDe: allergenesDe
+    analyseAllergens: analyseAllergens,
+    adaptRecipe: adaptRecipe,
+    shoppingList: shoppingList,
+    stageFor: stageFor,
+    ageRuleFor: ageRuleFor,
+    chooseSubstitute: chooseSubstitute,
+    allergensOf: allergensOf
   };
 });

@@ -1,38 +1,38 @@
-/* Let us be exact about which part: this finds recipes that cannot work as
- * written — impossible liquid to flour ratios, an ingredient listed but never
- * used, oven baking with no temperature, a cooking time that does not. */
+/* Finds recipes that cannot work as written: an impossible liquid to flour
+ * ratio, an ingredient listed but never used, oven baking with no
+ * temperature, a cooking time the steps contradict. */
 "use strict";
 
 /* Reference volumes in ml, so everything lands on a comparable scale. */
-function enMl(u, catalogue) {
+function toMl(u, catalogue) {
   const q = Number(u.qty);
   if (!Number.isFinite(q) || q <= 0) return 0;
   if (u.unit === "ml") return q;
   if (u.unit === "g") return q;                       /* deliberate approximation */
-  const un = String(u.unit || "").toLowerCase();
-  if (/gousse/.test(un)) return q * 5;
-  if (/tranche/.test(un)) return q * 30;
-  if (/bo[îi]te|conserve/.test(un)) return q * 400;
-  if (/gros|grosse/.test(un)) return q * 400;
-  if (/filet/.test(un)) return q * 150;
+  const unit = String(u.unit || "").toLowerCase();
+  if (/gousse/.test(unit)) return q * 5;
+  if (/tranche/.test(unit)) return q * 30;
+  if (/bo[îi]te|conserve/.test(unit)) return q * 400;
+  if (/gros|grosse/.test(unit)) return q * 400;
+  if (/filet/.test(unit)) return q * 150;
   /* An unknown unit with a small quantity ("1 large") is a countable food,
    * not a volume; returning the raw number would read as 1 ml. */
   if (q <= 10) return q * 100;
   return q;
 }
 
-function rolesDe(u, catalogue) {
+function rolesOf(u, catalogue) {
   const d = catalogue[u.id];
   return u.role ? [u.role] : (d ? d.roles : []);
 }
-function totalPourRole(recipe, catalogue, roles) {
+function totalForRoles(recipe, catalogue, roles) {
   return recipe.ingredients.reduce(function (s, u) {
-    const r = rolesDe(u, catalogue);
-    return r.some(function (x) { return roles.indexOf(x) !== -1; }) ? s + enMl(u, catalogue) : s;
+    const r = rolesOf(u, catalogue);
+    return r.some(function (x) { return roles.indexOf(x) !== -1; }) ? s + toMl(u, catalogue) : s;
   }, 0);
 }
 
-/* Word boundaries are mandatory : “fourchette” contains “four”. A checker
+/* Word boundaries are mandatory: “fourchette” contains “four”. A checker
  * that cries wolf gets ignored, so it has to be exact. */
 /* Recipe steps are English now, but partner feeds and older content may still
  * be French. Both vocabularies are kept: a checker that only understands one
@@ -46,8 +46,8 @@ const REST_WORDS = ["refrigerat~", "chill~", "rest~", "set~", "overnight", "in t
 const COOK_WORDS = ["cook~", "sear~", "brown~", "sauté~", "saute~", "fry~", "steam~", "grill~", "stir-fry",
                     "cuire", "cuis~", "saisir", "dorer", "rissol~", "sauter", "poêl~", "poel~", "vapeur"];
 
-function contient(txt, mots) {
-  return mots.some(function (m) {
+function contains(txt, words) {
+  return words.some(function (m) {
     const raw = m.replace(/~$/, "");
     const reason = m.endsWith("~")
       ? "(^|[^a-zà-ÿ])" + raw
@@ -56,7 +56,7 @@ function contient(txt, mots) {
   });
 }
 
-function texteEtapes(r) {
+function stepsText(r) {
   return (r.steps || []).join(" ").toLowerCase();
 }
 function normalise(t) {
@@ -64,10 +64,10 @@ function normalise(t) {
     .replace(/['\u2019]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function verifier(recipe, data) {
+function verify(recipe, data) {
   const catalogue = data.catalogue;
-  const erreurs = [], avertissements = [];
-  const txt = texteEtapes(recipe);
+  const errors = [], warnings = [];
+  const txt = stepsText(recipe);
   const txtNorm = normalise(txt);
 
   /* 1. Every ingredient has to appear somewhere in the steps. An ingredient
@@ -75,22 +75,21 @@ function verifier(recipe, data) {
    *    and it only shows up while cooking, never before. */
   /* "the dry ingredients", "the rest": a legitimate catch-all. When it is
    * present, each ingredient no longer has to be named individually. */
-  const collectif = /(les |tous les |le reste des )?(ingr[ée]dients|secs|humides)\b|le reste\b|tout le reste/.test(txt);
-  const jamaisNommes = [];
-  if (!collectif) {
+  const collective = /(les |tous les |le reste des )?(ingr[ée]dients|secs|humides)\b|le reste\b|tout le reste/.test(txt);
+  const neverNamed = [];
+  if (!collective) {
     recipe.ingredients.forEach(function (u) {
       const d = catalogue[u.id];
       if (!d) return;
       const name = normalise(d.name.replace(/\(.*?\)/g, " "));
-      const mots = name.split(/[\s,]+/).filter(function (w) { return w.length > 3; });
+      const words = name.split(/[\s,]+/).filter(function (w) { return w.length > 3; });
       /* Short names (egg, garlic, salt, rice) have no long word: match the
        * whole name with boundaries, plural tolerated. */
       /* A cook writes "add the vegetables", not "add the zucchini, the
        * spinach and the cheddar". A family term covers its role. */
-      /* Roles now carry English identifiers, and the family terms cover both
-       * de famille couvrent les deux langues : un flux partenaire francophone
-       * languages: a French partner feed must still be understood. */
-      const familles = {
+      /* The family terms cover both languages: a French partner feed must
+       * still be understood. */
+      const families = {
         vegetable: ["vegetable", "veggie", "legume"],
         fruit: ["fruit"],
         dairy: ["cheese", "dairy", "fromage", "laitier"],
@@ -104,47 +103,47 @@ function verifier(recipe, data) {
         topping: ["topping", "garnitur"],
         leavening: ["leaven", "levant"]
       };
-      const roles = rolesDe(u, catalogue);
-      const couvertParFamille = roles.some(function (r) {
-        return (familles[r] || []).some(function (f) {
+      const roles = rolesOf(u, catalogue);
+      const coveredByFamily = roles.some(function (r) {
+        return (families[r] || []).some(function (f) {
           return new RegExp("(^|[^a-z])" + f + "[a-z]{0,3}([^a-z]|$)").test(txtNorm);
         });
       });
-      if (couvertParFamille) return;
-      const cibles = mots.length ? mots : [name];
-      const nomme = cibles.some(function (w) {
+      if (coveredByFamily) return;
+      const targets = words.length ? words : [name];
+      const named = targets.some(function (w) {
         /* Stem plus tolerated suffix. The suffix was calibrated on French
          * (chapelure = chapel + ure); English compounds are longer
          * (breadcrumbs = breadc + rumbs) and were slipping past. */
-        const racineMot = w.length > 6 ? w.slice(0, 6) : w;
-        return new RegExp("(^|[^a-z])" + racineMot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[a-z]{0,8}([^a-z]|$)")
+        const stem = w.length > 6 ? w.slice(0, 6) : w;
+        return new RegExp("(^|[^a-z])" + stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[a-z]{0,8}([^a-z]|$)")
           .test(txtNorm);
       });
-      if (!nomme) jamaisNommes.push(d.name);
+      if (!named) neverNamed.push(d.name);
     });
   }
-  if (jamaisNommes.length > 2)
-    erreurs.push("ingredients listed but never used in the steps : " + jamaisNommes.join(", "));
-  else if (jamaisNommes.length)
-    avertissements.push("ingredient unclear in the steps : " + jamaisNommes.join(", "));
+  if (neverNamed.length > 2)
+    errors.push("ingredients listed but never used in the steps: " + neverNamed.join(", "));
+  else if (neverNamed.length)
+    warnings.push("ingredient unclear in the steps: " + neverNamed.join(", "));
 
   /* 2. Liquid to absorbent ratio. A batter with three times more liquid than
    *    flour does not hold — you can see that without turning on the oven. */
-  const liquide = totalPourRole(recipe, catalogue, ["liquid", "dairy"]);
-  const absorbant = totalPourRole(recipe, catalogue, ["flour", "binder"]);
-  const cuisson = contient(txt, OVEN_WORDS);
-  if (liquide > 0 && absorbant > 0 && cuisson) {
-    const ratio = liquide / absorbant;
-    if (ratio > 2.5) erreurs.push("far too much liquid for the flour (" + ratio.toFixed(1) +
-      "×) — la pâte ne tiendra pas");
-    else if (ratio > 1.8) avertissements.push("pâte très liquide (" + ratio.toFixed(1) + "×) — à revoir");
+  const liquid = totalForRoles(recipe, catalogue, ["liquid", "dairy"]);
+  const absorbent = totalForRoles(recipe, catalogue, ["flour", "binder"]);
+  const baked = contains(txt, OVEN_WORDS);
+  if (liquid > 0 && absorbent > 0 && baked) {
+    const ratio = liquid / absorbent;
+    if (ratio > 2.5) errors.push("far too much liquid for the flour (" + ratio.toFixed(1) +
+      "×) — the batter will not hold");
+    else if (ratio > 1.8) warnings.push("very runny batter (" + ratio.toFixed(1) + "×) — to review");
   }
-  if (cuisson && absorbant === 0 && liquide > 200)
-    avertissements.push("oven cooking with a lot of liquid and nothing to absorb it");
+  if (baked && absorbent === 0 && liquid > 200)
+    warnings.push("oven cooking with a lot of liquid and nothing to absorb it");
 
   /* 3. An oven with no temperature makes a recipe unusable. */
-  if (cuisson && !/\d{2,3}\s*°|\d{3}\s*(f|degr)/i.test(txt))
-    erreurs.push("cuisson au four sans température indiquée");
+  if (baked && !/\d{2,3}\s*°|\d{3}\s*(f|degr)/i.test(txt))
+    errors.push("oven cooking with no temperature given");
 
   /* 4. The stated time has to hold up against what the steps describe. */
   const minutes = [];
@@ -153,18 +152,18 @@ function verifier(recipe, data) {
   const re = /(\d{1,3})\s*(?:à|-)?\s*(\d{1,3})?\s*minutes?/g;
   let m;
   while ((m = re.exec(txt))) minutes.push(Number(m[2] || m[1]));
-  const heures = /(\d{1,2})\s*heures?/.exec(txt);
-  const sommeEtapes = minutes.reduce(function (a, b) { return a + b; }, 0) + (heures ? Number(heures[1]) * 60 : 0);
-  const repos = contient(txt, REST_WORDS);
-  if (recipe.timeMinutes && sommeEtapes > recipe.timeMinutes + 10 && !repos)
-    erreurs.push("les étapes totalisent au moins " + sommeEtapes + " minutes mais tempsMin annonce " +
+  const hours = /(\d{1,2})\s*heures?/.exec(txt);
+  const stepMinutes = minutes.reduce(function (a, b) { return a + b; }, 0) + (hours ? Number(hours[1]) * 60 : 0);
+  const rests = contains(txt, REST_WORDS);
+  if (recipe.timeMinutes && stepMinutes > recipe.timeMinutes + 10 && !rests)
+    errors.push("the steps add up to at least " + stepMinutes + " minutes but timeMinutes says " +
       recipe.timeMinutes);
-  if (recipe.timeMinutes && recipe.timeMinutes > 20 && sommeEtapes === 0 &&
-      (cuisson || contient(txt, SIMMER_WORDS)))
-    avertissements.push("cooking described with no duration in the steps");
+  if (recipe.timeMinutes && recipe.timeMinutes > 20 && stepMinutes === 0 &&
+      (baked || contains(txt, SIMMER_WORDS)))
+    warnings.push("cooking described with no duration in the steps");
 
   /* 5. Total volume has to be plausible for the number of servings. */
-  const total = recipe.ingredients.reduce(function (s, u) { return s + enMl(u, catalogue); }, 0);
+  const total = recipe.ingredients.reduce(function (s, u) { return s + toMl(u, catalogue); }, 0);
   /* "500 ml" is not 500 servings: a number counts only when a serving
    * word follows it, never a volume unit. */
   /* Yield words, both languages. A partner feed may say "10 galettes" where
@@ -174,37 +173,37 @@ function verifier(recipe, data) {
   const nPortions = mp ? Number(mp[1]) : null;
   /* A meatball is not a serving: piece yields have their own scale, or the
    * check cries wolf on every recipe. */
-  const enPieces = mp ? !/portions?|parts?/i.test(mp[2]) : false;
+  const inPieces = mp ? !/portions?|parts?/i.test(mp[2]) : false;
   if (nPortions && total > 0) {
-    const parUnite = total / nPortions;
-    const min = enPieces ? 15 : 90;
-    const max = enPieces ? 300 : 800;
-    const mot = enPieces ? "pièce" : "portion";
-    if (parUnite < min) erreurs.push("volume total très faible pour " + nPortions + " " + mot + "s (" +
-      Math.round(parUnite) + " ml/" + mot + ")");
-    else if (parUnite > max) avertissements.push("volume élevé : " + Math.round(parUnite) + " ml/" + mot);
+    const perUnit = total / nPortions;
+    const min = inPieces ? 15 : 90;
+    const max = inPieces ? 300 : 800;
+    const unitWord = inPieces ? "piece" : "portion";
+    if (perUnit < min) errors.push("total volume very low for " + nPortions + " " + unitWord + "s (" +
+      Math.round(perUnit) + " ml/" + unitWord + ")");
+    else if (perUnit > max) warnings.push("high volume: " + Math.round(perUnit) + " ml/" + unitWord);
   }
 
   /* 6. A raw protein has to be cooked somewhere. */
-  const crus = recipe.ingredients.filter(function (u) {
-    return rolesDe(u, catalogue).indexOf("protein") !== -1 &&
+  const rawProteins = recipe.ingredients.filter(function (u) {
+    return rolesOf(u, catalogue).indexOf("protein") !== -1 &&
       ["chicken", "ground_turkey", "white_fish", "salmon", "shrimp"].indexOf(u.id) !== -1;
   });
   /* Bilingual on purpose: partner feeds still arrive in French. */
   const COOKING = /cook|bak|roast|broil|sear|brown|saut|fry|steam|grill|simmer|boil|poach|stir-fry|heat|warm|oven|cui[ts]?|cuire|cuisson|dor[ei]|saisi|mijot|enfourn|au four|po[êe]l|r[ôo]tir|vapeur|revenir|revenu|rissol|chauff|bouill|fr[ée]mi|[ée]bullition|braiser|sauter/;
-  if (crus.length && !COOKING.test(txtNorm))
-    erreurs.push("raw protein with no cooking step");
+  if (rawProteins.length && !COOKING.test(txtNorm))
+    errors.push("raw protein with no cooking step");
 
   /* 7. A few steps, and not sentence fragments. */
   if ((recipe.steps || []).length < 3)
-    avertissements.push("moins de 3 étapes — souvent trop peu pour être suivi");
+    warnings.push("fewer than 3 steps — usually too few to follow");
   (recipe.steps || []).forEach(function (e, i) {
-    if (!/[.!?]$/.test(String(e).trim())) avertissements.push("étape " + (i + 1) + " sans ponctuation finale");
+    if (!/[.!?]$/.test(String(e).trim())) warnings.push("step " + (i + 1) + " has no final punctuation");
   });
 
-  return { ok: erreurs.length === 0, erreurs: erreurs, avertissements: avertissements,
-           mesures: { liquide: liquide, absorbant: absorbant, totalMl: total, minutesEtapes: sommeEtapes } };
+  return { ok: errors.length === 0, errors: errors, warnings: warnings,
+           measures: { liquid: liquid, absorbent: absorbent, totalMl: total, stepMinutes: stepMinutes } };
 }
 
-module.exports = { verifier: verifier, enMl: enMl, contient: contient,
+module.exports = { verify: verify, toMl: toMl, contains: contains,
                    OVEN_WORDS: OVEN_WORDS, REST_WORDS: REST_WORDS };

@@ -40,20 +40,20 @@ struct CookingContextHeader: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
                         .scaledFont(compact ? Type.caption : Type.secondary, weight: .semibold)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Tone.text)
                     /* The age and the allergies are the point of this pill —
                      * but only where it owns the line. Beside a title they
                      * would wrap it to two rows. */
                     if !compact {
                         Text(subtitle)
                             .scaledFont(Type.label)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Tone.text2)
                             .lineLimit(1)
                     }
                 }
                 Image(systemName: "chevron.down")
                     .scaledFont(Type.label, weight: .semibold)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Tone.text3)
             }
             .padding(.horizontal, ownGlass ? 13 : 4)
             .padding(.vertical, ownGlass ? 8 : 2)
@@ -98,25 +98,26 @@ struct ProfileAvatar: View {
             if familyMode {
                 Image(systemName: "person.2.fill")
                     .scaledFont(size * 0.38, weight: .semibold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Tone.canvas)
             } else {
                 Text(String(profile.firstName.prefix(1)).uppercased())
                     .scaledFont(size * 0.40, weight: .bold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Tone.onFill)
             }
         }
         .frame(width: size, height: size)
         .shadow(color: shadowTone.opacity(0.4), radius: size * 0.14, y: size * 0.09)
     }
 
+    /* "Everyone" in ink, inverted with the appearance, rather than a blue
+     * the palette does not hold. */
     private var gradient: LinearGradient {
-        LinearGradient(colors: familyMode
-                       ? [Color(red: 0.50, green: 0.64, blue: 0.88),
-                          Color(red: 0.23, green: 0.37, blue: 0.66)]
-                       : [Tone.brand, Tone.brandDeep],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
+        familyMode
+            ? LinearGradient(colors: [Tone.text2, Tone.text],
+                             startPoint: .topLeading, endPoint: .bottomTrailing)
+            : Tone.brandGradient
     }
-    private var shadowTone: Color { familyMode ? .blue : Tone.brandDeep }
+    private var shadowTone: Color { familyMode ? Tone.text : Tone.brandFill }
 }
 
 // MARK: - Child picker
@@ -159,9 +160,9 @@ struct SearchSheet: View {
     /// recipes rather than chips there is enough to fill it — so it opens high
     /// and scrolls.
     private var sheetHeight: CGFloat {
-        let entetes = CGFloat(groups.count) * 34
-        let lignes = CGFloat(groups.reduce(0) { $0 + $1.dishes.count }) * 58
-        return min(96 + entetes + lignes, 560)
+        let headings = CGFloat(groups.count) * 34
+        let rows = CGFloat(groups.reduce(0) { $0 + $1.dishes.count }) * 58
+        return min(96 + headings + rows, 560)
     }
 
     var body: some View {
@@ -240,18 +241,18 @@ struct SearchSheet: View {
     /// wants to SEE dishes.
     @ViewBuilder
     private var zeroState: some View {
-        ForEach(groups, id: \.heading) { groupe in
+        ForEach(groups, id: \.heading) { group in
             HStack(alignment: .firstTextBaseline) {
-                Text(groupe.heading).eyebrow()
+                Text(group.heading).eyebrow()
                 Spacer(minLength: 0)
-                Text("\(groupe.dishes.count)")
+                Text("\(group.dishes.count)")
                     .scaledFont(Type.micro)
                     .foregroundStyle(Tone.text3)
             }
             .padding(.horizontal, Layout.gutter)
             .padding(.top, 18)
 
-            ForEach(groupe.dishes, id: \.recipe.id) { pair in
+            ForEach(group.dishes, id: \.recipe.id) { pair in
                 Button {
                     dismiss()
                     navigate(.recipe(pair.recipe.id))
@@ -365,15 +366,17 @@ struct ChildTopBar: View {
                     } label: {
                         HStack(spacing: 5) {
                             Circle().fill(Tone.swap).frame(width: 6, height: 6)
-                            Text(app.isOffline ? "Offline" : "Notice")
+                            /* Ink, not amber: amber on its own wash is 4.1:1.
+                             * The dot carries the colour. */
+                            Text(app.isOffline ? "Offline" : "Tap to read")
                                 .scaledFont(Type.label, weight: .semibold)
-                                .foregroundStyle(Tone.swap)
+                                .foregroundStyle(Tone.text)
                         }
                         .padding(.horizontal, 10)
                         .frame(height: 30)
                         .background(Tone.swap.opacity(0.12), in: Capsule())
                         .overlay { Capsule().strokeBorder(Tone.swap.opacity(0.3), lineWidth: 0.5) }
-                        .contentShape(.rect)
+                        .tapArea(30)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(message))
@@ -382,8 +385,8 @@ struct ChildTopBar: View {
             }
             if expanded, let message = app.syncMessage {
                 Text(message)
-                    .scaledFont(Type.label)
-                    .foregroundStyle(Tone.swap)
+                    .scaledFont(Type.note)
+                    .foregroundStyle(Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -522,11 +525,11 @@ private struct WeekTile: View {
                     .foregroundStyle(selected ? Tone.canvas.opacity(0.5) : Tone.text3)
                     .lineLimit(1)
             } else {
-                /* What the tab offers, not what it forbids: two days are
-                 * open to read there, and the card below names the rest. */
+                /* What the tab offers, not what it forbids: the recipes open
+                 * to read there, out of the week's. */
                 HStack(spacing: 3) {
                     Image(systemName: "eye").scaledFont(Type.micro)
-                    Text(String(format: String(localized: "2 of %lld"), slot.count))
+                    Text(String(format: String(localized: "%lld of %lld"), slot.readable, slot.count))
                         .scaledFont(Type.micro, weight: .semibold)
                 }
                 .foregroundStyle(selected ? Tone.canvas.opacity(0.62) : Tone.text3)

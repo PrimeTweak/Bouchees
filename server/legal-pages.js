@@ -1,18 +1,18 @@
-/* If the behaviour changes, these pages change the same day — a policy that
- * lies is pire que pas de politique. Legal pages — served by the server */
+/* Legal pages served by the server. When the app's behaviour changes, these
+ * pages change the same day: a policy that lies is worse than none. */
 "use strict";
 
-/* The contact address is configuration, not text: the placeholder shipped
- * for weeks. BOUCHEES_CONTACT on Render, or the fallback below. */
+/* The contact address is configuration, not text: BOUCHEES_CONTACT on the
+ * server, or the fallback below. */
 const CONTACT = process.env.BOUCHEES_CONTACT || "bonjour@bouchees.ca";
 const OFFICER = process.env.BOUCHEES_PRIVACY_OFFICER || "le fondateur de Bouchées";
 
-const TEMPLATE = (titre, body, lang) => `<!DOCTYPE html>
+const TEMPLATE = (title, body, lang) => `<!DOCTYPE html>
 <html lang="${lang || "en"}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${titre} — Bouchées</title>
+<title>${title} — Bouchées</title>
 <style>
   :root { color-scheme: light dark; }
   body {
@@ -23,8 +23,8 @@ const TEMPLATE = (titre, body, lang) => `<!DOCTYPE html>
   @media (prefers-color-scheme: dark) { body { color: #EDEFE8; background: #14180F; } }
   h1 { font-size: 1.9rem; letter-spacing: -0.02em; margin-bottom: .25rem; }
   h2 { font-size: 1.15rem; margin-top: 2.2rem; }
-  .maj { color: #7A3557; font-weight: 600; font-size: .9rem; }
-  .encadre {
+  .updated { color: #7A3557; font-weight: 600; font-size: .9rem; }
+  .notice {
     background: rgba(122,53,87,.09); border-radius: 14px;
     padding: 1rem 1.15rem; margin: 1.5rem 0;
   }
@@ -43,13 +43,14 @@ ${body}
 </body>
 </html>`;
 
-const MAJ = "August 2026";
+const UPDATED_EN = "August 2026";
+const UPDATED_FR = "août 2026";
 
 const TERMS_EN = TEMPLATE("Terms of Use", `
 <h1>Terms of Use</h1>
-<p class="maj">Last updated: ${MAJ}</p>
+<p class="updated">Last updated: ${UPDATED_EN}</p>
 
-<div class="encadre">
+<div class="notice">
   <strong>Bouchées is not medical advice.</strong> Ingredient swaps and age
   guidance come from deterministic tables built as a starting point. They are
   not a diagnosis, a treatment, or a substitute for a professional. If your
@@ -118,9 +119,9 @@ limits liability that cannot be limited by law.</p>
 
 const PRIVACY_EN = TEMPLATE("Privacy Policy", `
 <h1>Privacy Policy</h1>
-<p class="maj">Last updated: ${MAJ}</p>
+<p class="updated">Last updated: ${UPDATED_EN}</p>
 
-<div class="encadre">
+<div class="notice">
   <strong>Your children's profiles never leave your device.</strong> First name,
   age and avoided allergens are stored in the app's own container on your phone.
   No server route receives them. This is not a promise about intent — it is how
@@ -199,9 +200,9 @@ will be announced in the app.</p>
 
 const TERMS_FR = TEMPLATE("Conditions d'utilisation", `
 <h1>Conditions d'utilisation</h1>
-<p class="maj">Dernière mise à jour : ${MAJ}</p>
+<p class="updated">Dernière mise à jour : ${UPDATED_FR}</p>
 
-<div class="avis">
+<div class="notice">
   <strong>Bouchées n'est pas un avis médical.</strong> Les substitutions d'ingrédients et
   les repères par âge proviennent de tables déterministes conçues comme point de
   départ. Ce n'est ni un diagnostic, ni un traitement, ni un substitut à un
@@ -274,9 +275,9 @@ l'être en vertu de la loi.</p>
 
 const PRIVACY_FR = TEMPLATE("Politique de confidentialité", `
 <h1>Politique de confidentialité</h1>
-<p class="maj">Dernière mise à jour : ${MAJ}</p>
+<p class="updated">Dernière mise à jour : ${UPDATED_FR}</p>
 
-<div class="avis">
+<div class="notice">
   <strong>Les profils de vos enfants ne quittent jamais votre appareil.</strong> Le
   prénom, l'âge et les allergènes évités sont conservés dans le conteneur de
   l'application, sur votre téléphone. Aucune route du serveur ne les reçoit. Ce

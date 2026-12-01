@@ -23,14 +23,14 @@ function matrix(recipe, data) {
   const out = {};
   FAMILIES.forEach(function (f) {
     try {
-      const r = Engine.adapterRecette(recipe, { allergens: [f], ageMois: recipe.minAgeMonths || 6 }, data);
+      const r = Engine.adaptRecipe(recipe, { allergens: [f], ageMonths: recipe.minAgeMonths || 6 }, data);
       out[f] = r.status;
     } catch (e) { out[f] = "not_adaptable"; }
   });
   return out;
 }
 
-function publier(options) {
+function publish(options) {
   options = options || {};
   const pub = options.publishing || read("data/publishing.json");
   let corpus = options.corpus;
@@ -39,16 +39,16 @@ function publier(options) {
     try { corpus = corpus.concat(read("data/imported/imported-recipes.json")); } catch (e) {}
     try { corpus = corpus.concat(read("data/generated/generated-recipes.json")); } catch (e) {}
   }
-  let manifesteImages = options.images || {};
-  if (!options.images) { try { manifesteImages = read("generation/images/manifest.json"); } catch (e) {} }
+  let imageManifest = options.images || {};
+  if (!options.images) { try { imageManifest = read("generation/images/manifest.json"); } catch (e) {} }
 
-  const securite = {
+  const safety = {
     ingredients: read("data/ingredients.json"),
     substitutions: read("data/substitutions.json"),
     base: read("data/base.json"),
     lexicon: read("data/label-lexicon.json")
   };
-  const data = { catalogue: securite.ingredients, substitutions: securite.substitutions, base: securite.base };
+  const data = { catalogue: safety.ingredients, substitutions: safety.substitutions, base: safety.base };
 
   const free = new Set(pub.free || []);
   const catalogue = [];
@@ -57,24 +57,24 @@ function publier(options) {
 
   corpus.forEach(function (r) {
     if (r.category !== "Meal" && r.category !== "Snack") unknownCategory.push(r.id);
-    const copie = JSON.parse(JSON.stringify(r));
-    const img = manifesteImages[r.id];
+    const copy = JSON.parse(JSON.stringify(r));
+    const img = imageManifest[r.id];
     /* A photo is published only when reviewed AND present on disk. */
-    if (img && img.revisePar && img.fichier && fs.existsSync(path.join(root, img.fichier))) {
-      copie.image = img.fichier;
+    if (img && img.reviewedBy && img.file && fs.existsSync(path.join(root, img.file))) {
+      copy.image = img.file;
       /* Made here, so a photo pushed from anywhere ships with its thumbnail;
        * a client without one downloaded 2 MB per 66-point square. */
-      Thumbs.thumbnail(root, img.fichier);
-      const vignette = img.fichier.replace(/^images\//, "images/thumbs/");
-      if (fs.existsSync(path.join(root, vignette))) copie.thumb = vignette;
+      Thumbs.thumbnail(root, img.file);
+      const thumb = img.file.replace(/^images\//, "images/thumbs/");
+      if (fs.existsSync(path.join(root, thumb))) copy.thumb = thumb;
     }
     const card = {};
-    PUBLIC.forEach(function (k) { if (copie[k] !== undefined) card[k] = copie[k]; });
+    PUBLIC.forEach(function (k) { if (copy[k] !== undefined) card[k] = copy[k]; });
     card.free = free.has(r.id);
-    card.allergens = Engine.allergenesDe(r.ingredients, data.catalogue);
+    card.allergens = Engine.allergensOf(r.ingredients, data.catalogue);
     card.adaptability = matrix(r, data);
     catalogue.push(card);
-    bodies[r.id] = { id: r.id, ingredients: copie.ingredients, steps: copie.steps };
+    bodies[r.id] = { id: r.id, ingredients: copy.ingredients, steps: copy.steps };
   });
 
   const counts = { Meal: 0, Snack: 0 };
@@ -83,14 +83,14 @@ function publier(options) {
   return {
     manifest: {
       version: new Date().toISOString().slice(0, 10),
-      safetyChecksum: checksum(securite),
+      safetyChecksum: checksum(safety),
       catalogueChecksum: checksum(catalogue),
       rotationWeeks: pub.rotationWeeks || 16,
       counts: counts,
       target: pub.target || { Meal: 112, Snack: 112 },
       free: Array.from(free)
     },
-    securite: securite,
+    safety: safety,
     catalogue: catalogue,
     bodies: bodies,
     unknownCategory: unknownCategory
@@ -98,7 +98,7 @@ function publier(options) {
 }
 
 if (require.main === module) {
-  const r = publier();
+  const r = publish();
   const dist = path.join(root, "dist");
   fs.rmSync(path.join(dist, "batches"), { recursive: true, force: true });
   fs.mkdirSync(path.join(dist, "recipes"), { recursive: true });
@@ -109,7 +109,7 @@ if (require.main === module) {
     if (/\.json$/.test(f) && !r.bodies[id]) fs.unlinkSync(path.join(dist, "recipes", f));
   });
   fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify(r.manifest, null, 2) + "\n");
-  fs.writeFileSync(path.join(dist, "safety.json"), JSON.stringify(r.securite) + "\n");
+  fs.writeFileSync(path.join(dist, "safety.json"), JSON.stringify(r.safety) + "\n");
   fs.writeFileSync(path.join(dist, "catalogue.json"), JSON.stringify(r.catalogue) + "\n");
   Object.keys(r.bodies).forEach(function (id) {
     fs.writeFileSync(path.join(dist, "recipes", id + ".json"), JSON.stringify(r.bodies[id]) + "\n");
@@ -122,4 +122,4 @@ if (require.main === module) {
   if (r.unknownCategory.length) console.log("  WARNING — neither Meal nor Snack: " + r.unknownCategory.join(", "));
 }
 
-module.exports = { publier: publier, FAMILIES: FAMILIES };
+module.exports = { publish: publish, FAMILIES: FAMILIES };

@@ -25,7 +25,8 @@ struct ProfileEditor: View {
                         TextField("First name", text: $profile.name)
                             .textInputAutocapitalization(.words)
                             .autocorrectionDisabled()
-                            .font(.title3.weight(.semibold))
+                            .scaledFont(Type.title, weight: .semibold)
+                            .foregroundStyle(Tone.text)
                             .padding(14)
                             .background(Tone.surface,
                                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -56,7 +57,8 @@ struct ProfileEditor: View {
                         .padding(.top, 8)
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, Layout.gutter)
+                .padding(.vertical, 20)
             }
             .background(Tone.canvas.ignoresSafeArea())
             .alert("Remove this profile?", isPresented: $confirmRemove) {
@@ -86,11 +88,11 @@ struct ProfileEditor: View {
 }
 
 struct FieldLabel: View {
-    let texte: String
-    init(_ texte: String) { self.texte = texte }
+    let text: String
+    init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(texte)
+        Text(text)
             .eyebrow()
     }
 }
@@ -126,6 +128,7 @@ struct SettingsScreen: View {
                             .scaledFont(Type.heading, weight: .semibold)
                             .foregroundStyle(Tone.text)
                             .frame(width: 36, height: 36)
+                            .tapArea(36)
                     }
                     .buttonStyle(.plain)
                     .glass(Circle())
@@ -209,7 +212,7 @@ struct SettingsScreen: View {
             .card()
 
             Text("Auto follows your iPhone, including the switch at sunset.")
-                .scaledFont(Type.label)
+                .scaledFont(Type.note)
                 .foregroundStyle(Tone.text3)
                 .padding(.horizontal, 5)
                 .padding(.top, 9)
@@ -228,13 +231,16 @@ struct SettingsScreen: View {
                 .buttonStyle(.plain)
                 .padding(.bottom, 8)
             }
-            Button { editing = .defaut } label: {
+            /* A new profile, and a new id, on every tap: a shared one made the
+             * second child added replace the first. */
+            Button { editing = ChildProfile(name: "", ageMonths: 9, allergens: []) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "plus").scaledFont(Type.secondary, weight: .semibold)
                     Text("Add a child").scaledFont(Type.secondary, weight: .semibold)
                 }
                 .foregroundStyle(Tone.brand)
                 .padding(.vertical, 4)
+                .tapArea(26, .vertical)
             }
             .buttonStyle(.plain)
         }
@@ -264,7 +270,7 @@ struct SettingsScreen: View {
                     HStack(spacing: 4) {
                         Chip(text: String(format: String(localized: "%lld MONTHS"), t.youngestMonths), tone: Tone.text, tint: Tone.text.opacity(0.08))
                         ForEach(t.allergens, id: \.self) { a in
-                            Chip(text: String(localized: "NO ") + app.allergenName(a).uppercased(), tone: Tone.swap, tint: Tone.swap.opacity(0.12))
+                            Chip(text: String(localized: "NO ") + app.allergenName(a).uppercased(), tone: Tone.swapInk, tint: Tone.swap.opacity(0.12))
                         }
                     }
                     .lineLimit(1)
@@ -367,35 +373,42 @@ struct PaywallScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(app.subscribed ? "Your subscription is active" : "Weeks ahead")
-                            .scaledFont(Type.display, weight: .heavy, design: .rounded)
-                        Text(app.subscribed
-                             ? "Every week is open. The next one arrives Monday."
-                             : "Fourteen new recipes every Monday, adapted to your children.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Subscription").eyebrow(Tone.brand)
+                    Text(app.subscribed ? "Your subscription is active" : "Weeks ahead")
+                        .scaledFont(Type.display)
+                        .foregroundStyle(Tone.text)
+                    Text(app.subscribed
+                         ? "Every week is open. The next one arrives Monday."
+                         : "Fourteen new recipes every Monday, adapted to your children.")
+                        .scaledFont(Type.body)
+                        .foregroundStyle(Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                /* Clear of the close button. */
+                .padding(.trailing, 44)
 
-                    comparison
+                comparison
 
-                    if !app.subscribed {
-                        if app.subscription.products.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Subscriptions aren’t available here.")
-                                    .font(.subheadline.weight(.semibold))
-                                Text("That’s expected on a build installed outside the App Store: in-app purchase requires a profile signed by Apple.")
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(15)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Tone.swap.opacity(0.12),
-                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        } else {
+                if !app.subscribed {
+                    if app.subscription.products.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Subscriptions aren’t available here.")
+                                .scaledFont(Type.secondary, weight: .semibold)
+                                .foregroundStyle(Tone.text)
+                            Text("That’s expected on a build installed outside the App Store: in-app purchase requires a profile signed by Apple.")
+                                .scaledFont(Type.caption)
+                                .foregroundStyle(Tone.text2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(15)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Tone.swap.opacity(0.08),
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    } else {
+                        VStack(spacing: 10) {
                             ForEach(app.subscription.products, id: \.id) { product in
                                 ProductButton(product: product) {
                                     if let jws = await app.subscription.purchase(product) {
@@ -405,42 +418,65 @@ struct PaywallScreen: View {
                             }
                         }
                     }
-
-                    Button("Restore purchases") {
-                        Task { await app.subscription.restore() }
-                    }
-                    .font(.footnote)
-                    .tint(Tone.brand)
-
-                    if let m = app.subscription.message {
-                        Text(m).font(.footnote).foregroundStyle(Tone.swap)
-                    }
-
-                    Text("""
-                    The subscription renews automatically unless cancelled at least 24 hours before the period ends. \
-                    Payment is charged to your Apple account on confirmation. Manage or cancel it in your Apple account settings.
-                    """)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-
-                    HStack(spacing: 18) {
-                        Link("Terms", destination: Settings.terms)
-                        Link("Privacy", destination: Settings.privacy)
-                    }
-                    .font(.caption)
                 }
-                .padding(20)
-            }
-            .background(Tone.canvas.ignoresSafeArea())
-            .navigationTitle("Subscription")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Close") { dismiss() }
+
+                Button { Task { await app.subscription.restore() } } label: {
+                    Text("Restore purchases")
+                        .scaledFont(Type.secondary, weight: .semibold)
+                        .foregroundStyle(Tone.brand)
+                        .tapArea(18, .vertical)
                 }
+                .buttonStyle(.plain)
+
+                if let m = app.subscription.message {
+                    Text(m)
+                        .scaledFont(Type.secondary)
+                        .foregroundStyle(Tone.swap)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Text("""
+                The subscription renews automatically unless cancelled at least 24 hours before the period ends. \
+                Payment is charged to your Apple account on confirmation. Manage or cancel it in your Apple account settings.
+                """)
+                    .scaledFont(Type.caption)
+                    .foregroundStyle(Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 8) {
+                    Link(destination: Settings.terms) { legalLink("Terms") }
+                    Link(destination: Settings.privacy) { legalLink("Privacy") }
+                }
+                .scaledFont(Type.caption, weight: .semibold)
+                .foregroundStyle(Tone.text2)
+                .padding(.leading, -6)
             }
+            .padding(.horizontal, Layout.gutter)
+            .padding(.top, 26)
+            .padding(.bottom, 30)
+        }
+        .background(Tone.canvas.ignoresSafeArea())
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .scaledFont(Type.secondary, weight: .semibold)
+                    .foregroundStyle(Tone.text)
+                    .frame(width: 36, height: 36)
+                    .tapArea(36)
+            }
+            .buttonStyle(.plain)
+            .glass(Circle())
+            .padding(.trailing, Layout.gutter - 4)
+            .padding(.top, 18)
+            .accessibilityLabel(Text("Close"))
         }
         .task { await app.subscription.load() }
+    }
+
+    private func legalLink(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .padding(.horizontal, 6)
+            .tapArea(16, .vertical)
     }
 
     /// Two columns: what is free, what the subscription adds.
@@ -472,9 +508,11 @@ struct ComparisonBlock: View {
     let accent: Color
     let lines: [String]
 
+    /* The title in ink: a verdict green on its own wash is 4.1:1. The accent
+     * stays on the ticks and the border. */
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).eyebrow(accent)
+            Text(title).eyebrow(Tone.text)
             Text(figure)
                 .scaledFont(Type.title, weight: .bold)
                 .foregroundStyle(Tone.text)
@@ -490,7 +528,7 @@ struct ComparisonBlock: View {
                             .foregroundStyle(accent)
                             .padding(.top, 3)
                         Text(l)
-                            .scaledFont(Type.label)
+                            .scaledFont(Type.caption)
                             .foregroundStyle(Tone.text)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -521,23 +559,31 @@ struct ProductButton: View {
                 isWorking = false
             }
         } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(product.displayName).font(.headline)
-                    Text(product.description).font(.footnote).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(product.displayName)
+                        .scaledFont(Type.body, weight: .semibold)
+                        .foregroundStyle(Tone.text)
+                    Text(product.description)
+                        .scaledFont(Type.caption)
+                        .foregroundStyle(Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
+                Spacer(minLength: 8)
                 if isWorking {
                     ProgressView()
                 } else {
-                    Text(product.displayPrice).font(.headline)
+                    Text(product.displayPrice)
+                        .scaledFont(Type.heading, weight: .bold)
+                        .foregroundStyle(Tone.brand)
                 }
             }
             .padding(15)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+            .contentShape(.rect)
         }
-        .buttonStyle(.bordered)
-        .tint(Tone.brand)
+        .buttonStyle(.plain)
         .disabled(isWorking)
     }
 }
@@ -582,6 +628,7 @@ private struct Segment: View {
                             .shadow(color: .black.opacity(0.3), radius: 5, y: 2)
                     }
                 }
+                .tapArea(30, .vertical)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
@@ -597,15 +644,16 @@ private struct ChildCard: View {
     let figures: AppState.ChildFigures
     let summary: String
 
-    /* Brand, amber, green, in order of adding: told apart at a glance. */
-    private var avatar: Color { [Tone.brand, Tone.swap, Tone.yes][index % 3] }
+    /* Brand, amber, green, in order of adding: told apart at a glance. Fills,
+     * so the white initial holds 5:1 in both appearances. */
+    private var avatar: Color { [Tone.brandFill, Tone.swapFill, Tone.yesFill][index % 3] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 10) {
                 Text(String(profile.firstName.prefix(1)).uppercased())
                     .scaledFont(Type.body, weight: .bold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Tone.onFill)
                     .frame(width: 36, height: 36)
                     .background(avatar, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {

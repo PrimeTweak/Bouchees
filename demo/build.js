@@ -1,20 +1,23 @@
+/* Builds the test bench: node demo/build.js. The engine and the data are
+ * injected into the template as they are, producing a standalone
+ * demo/index.html. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const racine = path.join(__dirname, "..");
-const lire = (p) => fs.readFileSync(path.join(racine, p), "utf8");
+const root = path.join(__dirname, "..");
+const readText = (p) => fs.readFileSync(path.join(root, p), "utf8");
 
-const donnees = {
-  ingredients: JSON.parse(lire("data/ingredients.json")),
-  substitutions: JSON.parse(lire("data/substitutions.json")),
-  base: JSON.parse(lire("data/base.json")),
-  recettes: JSON.parse(lire("data/recipes.json"))
+const pageData = {
+  ingredients: JSON.parse(readText("data/ingredients.json")),
+  substitutions: JSON.parse(readText("data/substitutions.json")),
+  base: JSON.parse(readText("data/base.json")),
+  recettes: JSON.parse(readText("data/recipes.json"))
 };
 
-let html = lire("demo/template.html");
-html = html.replace("/*__MOTEUR__*/", lire("engine/engine.js"));
-html = html.replace("/*__DONNEES__*/", "var DONNEES = " + JSON.stringify(donnees) + ";");
+let html = readText("demo/template.html");
+html = html.replace("/*__MOTEUR__*/", readText("engine/engine.js"));
+html = html.replace("/*__DONNEES__*/", "var DONNEES = " + JSON.stringify(pageData) + ";");
 
-const sortie = path.join(racine, "demo", "index.html");
-fs.writeFileSync(sortie, html);
-console.log("Écrit : " + sortie + " (" + Math.round(html.length / 1024) + " ko)");
+const output = path.join(root, "demo", "index.html");
+fs.writeFileSync(output, html);
+console.log("Written: " + output + " (" + Math.round(html.length / 1024) + " KB)");

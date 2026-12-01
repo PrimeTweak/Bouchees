@@ -1,29 +1,29 @@
-/* The rest of the pipeline does not know which one is running: it receives
- * JSON and hands it to the validator, which rejects anything outside the
- * catalogue. Text engines — writing the recipes */
+/* Text engines write the recipes. The rest of the pipeline does not know
+ * which one runs: it receives JSON and hands it to the validator, which
+ * rejects anything outside the catalogue. */
 "use strict";
 
 /* A chatty model wraps its JSON in prose. The array is pulled back out. */
-function extraireJSON(texte) {
-  const t = String(texte).replace(/```json|```/g, "").trim();
-  const debut = t.indexOf("[");
+function extractJSON(text) {
+  const t = String(text).replace(/```json|```/g, "").trim();
+  const start = t.indexOf("[");
   const finish = t.lastIndexOf("]");
-  if (debut === -1 || finish === -1 || finish < debut) {
+  if (start === -1 || finish === -1 || finish < start) {
     const o1 = t.indexOf("{"), o2 = t.lastIndexOf("}");
     if (o1 !== -1 && o2 > o1) {
-      const un = JSON.parse(t.slice(o1, o2 + 1));
-      return Array.isArray(un) ? un : [un];
+      const single = JSON.parse(t.slice(o1, o2 + 1));
+      return Array.isArray(single) ? single : [single];
     }
     throw new Error("no JSON found in the model answer");
   }
-  return JSON.parse(t.slice(debut, finish + 1));
+  return JSON.parse(t.slice(start, finish + 1));
 }
 
 const anthropic = {
   name: "anthropic",
-  disponible: function () { return !!process.env.ANTHROPIC_API_KEY; },
-  rediger: async function (prompt) {
-    const rep = await fetch("https://api.anthropic.com/v1/messages", {
+  available: function () { return !!process.env.ANTHROPIC_API_KEY; },
+  draft: async function (prompt) {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "x-api-key": process.env.ANTHROPIC_API_KEY,
@@ -31,41 +31,41 @@ const anthropic = {
         "content-type": "application/json"
       },
       body: JSON.stringify({
-        model: process.env.MODELE_TEXTE || "claude-sonnet-4-6",
+        model: process.env.TEXT_MODEL || "claude-sonnet-4-6",
         max_tokens: 4000,
         messages: [{ role: "user", content: prompt }]
       })
     });
-    const d = await rep.json();
-    if (!rep.ok) throw new Error(d.error && d.error.message || "réponse " + rep.status);
-    return extraireJSON(d.content.map(function (b) { return b.text || ""; }).join("\n"));
+    const d = await response.json();
+    if (!response.ok) throw new Error(d.error && d.error.message || "response " + response.status);
+    return extractJSON(d.content.map(function (b) { return b.text || ""; }).join("\n"));
   }
 };
 
 const openai = {
   name: "openai",
-  disponible: function () { return !!process.env.OPENAI_API_KEY; },
-  rediger: async function (prompt) {
-    const rep = await fetch("https://api.openai.com/v1/chat/completions", {
+  available: function () { return !!process.env.OPENAI_API_KEY; },
+  draft: async function (prompt) {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: process.env.MODELE_TEXTE || "gpt-4o",
+        model: process.env.TEXT_MODEL || "gpt-4o",
         messages: [{ role: "user", content: prompt }]
       })
     });
-    const d = await rep.json();
-    if (!rep.ok) throw new Error(d.error && d.error.message || "réponse " + rep.status);
-    return extraireJSON(d.choices[0].message.content);
+    const d = await response.json();
+    if (!response.ok) throw new Error(d.error && d.error.message || "response " + response.status);
+    return extractJSON(d.choices[0].message.content);
   }
 };
 
 /* Simulated: composes a valid recipe from the allowed catalogue read out of
  * the prompt. Lets the whole cycle run with no network. */
-const simule = {
-  name: "simule",
-  disponible: function () { return true; },
-  rediger: async function (prompt) {
+const simulated = {
+  name: "simulated",
+  available: function () { return true; },
+  draft: async function (prompt) {
     const ids = [];
     const re = /^\s{2}([a-z0-9_]+)\s+—\s+/gm;
     let m;
@@ -77,27 +77,27 @@ const simule = {
     const minAgeMonths = mAge ? parseInt(mAge[1], 10) : 12;
     const n = mN ? parseInt(mN[1], 10) : 1;
 
-    const par = function (role) { return ids.filter(function (id) { return SIMULE_ROLES[id] === role; }); };
+    const withRole = function (role) { return ids.filter(function (id) { return SIMULATED_ROLES[id] === role; }); };
     const out = [];
     for (let i = 0; i < n; i++) {
-      const base = par("fruit")[i % Math.max(par("fruit").length, 1)] || ids[0];
-      const liant = par("binder")[i % Math.max(par("binder").length, 1)] || ids[1];
-      const assais = par("seasoning")[i % Math.max(par("seasoning").length, 1)] || ids[2];
+      const base = withRole("fruit")[i % Math.max(withRole("fruit").length, 1)] || ids[0];
+      const binder = withRole("binder")[i % Math.max(withRole("binder").length, 1)] || ids[1];
+      const seasoning = withRole("seasoning")[i % Math.max(withRole("seasoning").length, 1)] || ids[2];
       out.push({
-        id: "simule-" + category.toLowerCase() + "-" + (i + 1),
-        name: "Recette simulée " + (i + 1),
+        id: "simulated-" + category.toLowerCase() + "-" + (i + 1),
+        name: "Simulated recipe " + (i + 1),
         category: category,
         servings: "4 portions",
         minAgeMonths: minAgeMonths,
         timeMinutes: 15,
         ingredients: [
           { id: base, qty: 250, unit: "ml" },
-          { id: liant, qty: 125, unit: "ml", role: "binder" },
-          { id: assais, qty: 2, unit: "ml" }
+          { id: binder, qty: 125, unit: "ml", role: "binder" },
+          { id: seasoning, qty: 2, unit: "ml" }
         ],
         steps: [
           "Mash the first ingredient with a fork.",
-          "Incorporer les autres ingrédients et mélanger.",
+          "Stir in the other ingredients.",
           "Serve warm, at the texture that suits the age."
         ]
       });
@@ -108,20 +108,20 @@ const simule = {
 
 /* Minimal role table for the simulated mode — the real catalogue stays the
  * source of truth everywhere else. */
-const SIMULE_ROLES = {
-  compote_pommes: "binder", puree_banane: "binder", lin_moulu: "binder", graines_chia: "binder",
-  banane: "fruit", pomme: "fruit", mangue: "fruit", bleuets: "fruit",
-  cannelle: "seasoning", vanille: "seasoning", jus_citron: "seasoning"
+const SIMULATED_ROLES = {
+  applesauce: "binder", mashed_banana: "binder", ground_flaxseed: "binder", chia_seeds: "binder",
+  banana: "fruit", apple: "fruit", mango: "fruit", blueberries: "fruit",
+  cinnamon: "seasoning", vanilla: "seasoning", lemon_juice: "seasoning"
 };
 
-const MOTEURS = { anthropic: anthropic, openai: openai, simule: simule };
+const ENGINES = { anthropic: anthropic, openai: openai, simulated: simulated };
 
-function choisir(name) {
-  const target = name || process.env.MOTEUR_TEXTE || "";
-  if (target && MOTEURS[target]) return MOTEURS[target];
-  if (anthropic.disponible()) return anthropic;
-  if (openai.disponible()) return openai;
-  return simule;
+function choose(name) {
+  const target = name || process.env.TEXT_ENGINE || "";
+  if (target && ENGINES[target]) return ENGINES[target];
+  if (anthropic.available()) return anthropic;
+  if (openai.available()) return openai;
+  return simulated;
 }
 
-module.exports = { choisir: choisir, MOTEURS: MOTEURS, extraireJSON: extraireJSON };
+module.exports = { choose: choose, ENGINES: ENGINES, extractJSON: extractJSON };

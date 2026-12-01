@@ -2,7 +2,7 @@
  * JSON text, so JavaScriptCore only ever passes strings. */
 "use strict";
 
-var PONT = (function () {
+var BRIDGE = (function () {
 
   var data = null;   /* { catalogue, substitutions, base, lexicon } */
 
@@ -36,7 +36,7 @@ var PONT = (function () {
     if (typeof p.ageMonths !== "number" || !isFinite(p.ageMonths)) {
       throw new Error("bridge: profile without ageMonths");
     }
-    return { allergens: p.allergens || [], ageMois: p.ageMonths };
+    return { allergens: p.allergens || [], ageMonths: p.ageMonths };
   }
 
   /* Splits a label into what the product contains and what it only warns
@@ -157,8 +157,9 @@ var PONT = (function () {
     }
 
     /* One pass over a segment: fills `collected` with the avoided families
-     * it names and returns the fragments nothing recognised. */
-    function sweep(part, collected) {
+     * it names and `flagged` with the fragments that named them, and returns
+     * the fragments nothing recognised. */
+    function sweep(part, collected, flagged) {
       var unknown = [];
       fragments(part).forEach(function (fragment) {
         var n = flatten(fragment);
@@ -167,7 +168,10 @@ var PONT = (function () {
         var families = familiesIn(n);
         if (families.length) {
           families.forEach(function (f) {
-            if (avoided.indexOf(f) !== -1) collected[f] = true;
+            if (avoided.indexOf(f) !== -1) {
+              collected[f] = true;
+              if (flagged.indexOf(fragment) === -1) flagged.push(fragment);
+            }
           });
           return;
         }
@@ -186,16 +190,19 @@ var PONT = (function () {
         }
         if (!id) { if (n.length > 2) unknown.push(fragment); return; }
         d.catalogue[id].allergens.forEach(function (a) {
-          if (avoided.indexOf(a) !== -1) collected[a] = true;
+          if (avoided.indexOf(a) !== -1) {
+            collected[a] = true;
+            if (flagged.indexOf(fragment) === -1) flagged.push(fragment);
+          }
         });
       });
       return unknown;
     }
 
-    var found = {}, mayContain = {};
-    var unknown = sweep(segments.ingredients, found);
+    var found = {}, mayContain = {}, flagged = [];
+    var unknown = sweep(segments.ingredients, found, flagged);
     /* A warning is prose, not a list: its unread words are not counted. */
-    sweep(segments.traces, mayContain);
+    sweep(segments.traces, mayContain, []);
 
     var declared = Object.keys(found).map(allergenName);
     /* An allergen already in the product is not repeated as a warning. */
@@ -207,7 +214,7 @@ var PONT = (function () {
     if (fragments(segments.ingredients).length === 0 && !declared.length) {
       return JSON.stringify({
         status: "unreadable",
-        allergensFound: [], mayContain: [], unknownIngredients: [],
+        allergensFound: [], flaggedIngredients: [], mayContain: [], unknownIngredients: [],
         message: "No ingredient list could be read. Read the label on the package."
       });
     }
@@ -234,6 +241,7 @@ var PONT = (function () {
     return JSON.stringify({
       status: status,
       allergensFound: declared,
+      flaggedIngredients: flagged.slice(0, 9),
       mayContain: warned,
       unknownIngredients: unknown.slice(0, 6),
       message: message
@@ -255,7 +263,7 @@ var PONT = (function () {
     /* Adapts one recipe to a profile. */
     adapt: function (jsonRecipe, jsonProfile) {
       var d = required();
-      var res = Engine.adapterRecette(JSON.parse(jsonRecipe), engineProfile(jsonProfile),
+      var res = Engine.adaptRecipe(JSON.parse(jsonRecipe), engineProfile(jsonProfile),
         { catalogue: d.catalogue, substitutions: d.substitutions, base: d.base });
       return JSON.stringify(res);
     },
@@ -266,20 +274,20 @@ var PONT = (function () {
       var profile = engineProfile(jsonProfile);
       var tables = { catalogue: d.catalogue, substitutions: d.substitutions, base: d.base };
       var out = JSON.parse(jsonRecipes).map(function (r) {
-        return Engine.adapterRecette(r, profile, tables);
+        return Engine.adaptRecipe(r, profile, tables);
       });
       return JSON.stringify(out);
     },
 
     /* The week's shopping list, aggregated here so Swift only displays it. */
     shoppingList: function (jsonRecipes, jsonProfile) {
-      return JSON.stringify(Engine.listeEpicerie(
+      return JSON.stringify(Engine.shoppingList(
         JSON.parse(jsonRecipes), engineProfile(jsonProfile), required()));
     },
 
     /* Texture stage for a given age. */
     stage: function (ageMonths) {
-      return JSON.stringify(Engine.stadePour(ageMonths, required().base));
+      return JSON.stringify(Engine.stageFor(ageMonths, required().base));
     },
 
     /* Declared as a function, not an alias: check-decoding.js reads this

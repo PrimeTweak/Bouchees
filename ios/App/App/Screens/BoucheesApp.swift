@@ -59,7 +59,7 @@ struct RootView: View {
             } else if app.needsOnboarding {
                 OnboardingFlow()
             } else {
-                onglets
+                tabs
             }
         }
         .animation(.soft(0.25), value: app.needsOnboarding)
@@ -77,28 +77,28 @@ struct RootView: View {
     /// later" until five people had rated something — expensive in trust for a
     /// screen that is empty at launch.
     @ViewBuilder
-    private var onglets: some View {
+    private var tabs: some View {
         if #available(iOS 26, *) {
-            ongletsModernes
+            modernTabs
         } else {
-            ongletsClassiques
+            classicTabs
         }
     }
 
     @available(iOS 26, *)
-    private var ongletsModernes: some View {
+    private var modernTabs: some View {
         TabView(selection: $tab) {
             Tab("Recipes", systemImage: "fork.knife", value: 0) {
-                OngletPile { RecipesScreen(tab: $tab) }
+                TabStack { RecipesScreen(tab: $tab) }
             }
             Tab("Shopping", systemImage: "cart", value: 1) {
-                OngletPile { ShoppingScreen() }
+                TabStack { ShoppingScreen() }
             }
             Tab("Scan", systemImage: "barcode.viewfinder", value: 2) {
-                OngletPile { ScannerScreen(tab: $tab) }
+                TabStack { ScannerScreen(tab: $tab) }
             }
             Tab("Family", systemImage: "person.2", value: 3) {
-                OngletPile { SettingsScreen() }
+                TabStack { SettingsScreen() }
             }
             /* The search role gives the separated island for free, and iOS
              * owns its transition into a field. */
@@ -106,28 +106,28 @@ struct RootView: View {
                 /* Its own path: `navigate` is injected on the TabView, above
                  * every stack, so a route appended from the search tab landed
                  * in the Recipes stack — which is not on screen. */
-                OngletPile { SearchScreen() }
+                TabStack { SearchScreen() }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
     }
 
     /// iOS 17 and 18. `tabItem` rather than `Tab`, which is iOS 18.
-    private var ongletsClassiques: some View {
+    private var classicTabs: some View {
         TabView(selection: $tab) {
-            OngletPile { RecipesScreen(tab: $tab) }
+            TabStack { RecipesScreen(tab: $tab) }
                 .tabItem { Label("Recipes", systemImage: "fork.knife") }
                 .tag(0)
-            OngletPile { ShoppingScreen() }
+            TabStack { ShoppingScreen() }
                 .tabItem { Label("Shopping", systemImage: "cart") }
                 .tag(1)
-            OngletPile { ScannerScreen(tab: $tab) }
+            TabStack { ScannerScreen(tab: $tab) }
                 .tabItem { Label("Scan", systemImage: "barcode.viewfinder") }
                 .tag(2)
-            OngletPile { SettingsScreen() }
+            TabStack { SettingsScreen() }
                 .tabItem { Label("Family", systemImage: "person.2") }
                 .tag(3)
-            OngletPile { SearchScreen() }
+            TabStack { SearchScreen() }
                 .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 .tag(4)
         }
@@ -136,8 +136,8 @@ struct RootView: View {
 
 /// A tab that can push, with the stack it pushes into: each tab owns its path
 /// and overrides `navigate` inside itself, so a push goes where the finger is.
-private struct OngletPile<Contenu: View>: View {
-    @ViewBuilder var contenu: () -> Contenu
+private struct TabStack<Content: View>: View {
+    @ViewBuilder var content: () -> Content
 
     /// This tab's own stack: a single path at the root sent a search result
     /// into the Recipes stack: nothing appeared, and the recipe was waiting in
@@ -151,12 +151,12 @@ private struct OngletPile<Contenu: View>: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            contenu().destinations()
+            content().destinations()
         }
         .environment(\.navigate, NavigateAction { route in path.append(route) })
-        .environment(\.presentSheet, PresentSheetAction(show: { quoi in sheet = quoi }))
-        .sheet(item: $sheet) { quoi in
-            switch quoi {
+        .environment(\.presentSheet, PresentSheetAction(show: { shown in sheet = shown }))
+        .sheet(item: $sheet) { shown in
+            switch shown {
             case .childPicker: ChildPickerSheet()
             case .search: SearchSheet()
             }
@@ -183,6 +183,14 @@ private struct RouteDestination: View {
             if let pair = app.pairFor(for: id) {
                 RecipeDetailScreen(recipe: pair.recipe, result: pair.result,
                                    firstName: app.activeProfile.firstName)
+            } else {
+                /* A saved or linked recipe can leave the catalogue between
+                 * two batches. Said, rather than a blank page. */
+                EmptyState(symbol: "fork.knife",
+                           title: "This recipe has moved on",
+                           message: "It is no longer in this week's recipes. The ones planned for this week are on the Recipes tab.")
+                    .frame(maxHeight: .infinity)
+                    .background(Tone.canvas.ignoresSafeArea())
             }
         case .saved: SavedScreen()
         case .topRated: TopRatedScreen()
@@ -210,19 +218,22 @@ struct FatalErrorScreen: View {
                 .scaledFont(Type.display)
                 .foregroundStyle(Tone.no)
             Text("Bouchées can’t start")
-                .font(.title2.weight(.bold))
+                .scaledFont(Type.title)
+                .foregroundStyle(Tone.text)
                 .multilineTextAlignment(.center)
             Text("The safety tables couldn’t be loaded, so the app can’t make a call on any recipe. Reinstalling usually fixes this.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .scaledFont(Type.body)
+                .foregroundStyle(Tone.text2)
                 .multilineTextAlignment(.center)
             Text(message)
-                .font(.caption.monospaced())
-                .foregroundStyle(.tertiary)
+                .scaledFont(Type.caption, design: .monospaced)
+                .foregroundStyle(Tone.text3)
                 .multilineTextAlignment(.center)
                 .padding(.top, 6)
         }
         .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Tone.canvas.ignoresSafeArea())
     }
 }
 
@@ -230,12 +241,12 @@ struct FatalErrorScreen: View {
 
 // MARK: - Age picker
 
-/// Stages first, fine tuning after. Stepping to six years one month at a time
-/// demanderait soixante-six tapes.
+/// Stages first, fine tuning after: stepping to six years one month at a time
+/// would take sixty-six taps.
 struct AgePicker: View {
     @Binding var ageMonths: Int
 
-    private static let stages: [(min: Int, name: String, texte: String)] = [
+    private static let stages: [(min: Int, name: String, text: String)] = [
         (6, "6–8 months", "Smooth purées and large melt-in-the-mouth sticks"),
         (9, "9–11 months", "Coarsely mashed and small soft pieces"),
         (12, "1–2 years", "Tender pieces; most family dishes work"),
@@ -244,10 +255,10 @@ struct AgePicker: View {
     ]
 
     /// The stage this age falls in, for the line under the counter.
-    private var stage: (name: String, texte: String) {
+    private var stage: (name: String, text: String) {
         let i = Self.stages.lastIndex { ageMonths >= $0.min } ?? 0
         let s = Self.stages[i]
-        return (name: s.name, texte: s.texte)
+        return (name: s.name, text: s.text)
     }
 
     /* One control for one value: the counter sets the months, the stage is
@@ -261,6 +272,7 @@ struct AgePicker: View {
                         .foregroundStyle(Tone.brand)
                         .frame(width: 40, height: 40)
                         .background(Tone.brand.opacity(0.10), in: Circle())
+                        .tapArea(40)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("One month younger")
@@ -282,6 +294,7 @@ struct AgePicker: View {
                         .foregroundStyle(Tone.brand)
                         .frame(width: 40, height: 40)
                         .background(Tone.brand.opacity(0.10), in: Circle())
+                        .tapArea(40)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("One month older")
@@ -292,7 +305,7 @@ struct AgePicker: View {
 
             (Text(LocalizedStringKey(stage.name)).foregroundStyle(Tone.text).fontWeight(.semibold)
              + Text(" · ").foregroundStyle(Tone.text3)
-             + Text(LocalizedStringKey(stage.texte)).foregroundStyle(Tone.text2))
+             + Text(LocalizedStringKey(stage.text)).foregroundStyle(Tone.text2))
                 .scaledFont(Type.caption)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 10)
@@ -301,7 +314,7 @@ struct AgePicker: View {
         .background(Tone.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1.5)
+                .strokeBorder(Tone.text.opacity(0.1), lineWidth: 1.5)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Age: \(ageMonths) months, \(stage.name)")

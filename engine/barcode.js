@@ -10,48 +10,48 @@ function expandUPCE(code) {
 
   /* Accept 6, 7 or 8 digits: bare payload, with number system, or with both
    * number system and check digit. */
-  var systeme = "0";
+  var numberSystem = "0";
   var body;
   if (c.length === 6) {
     body = c;
   } else if (c.length === 7) {
-    systeme = c[0];
+    numberSystem = c[0];
     body = c.slice(1);
   } else if (c.length === 8) {
-    systeme = c[0];
+    numberSystem = c[0];
     body = c.slice(1, 7);
   } else {
     return null;
   }
-  if (systeme !== "0" && systeme !== "1") return null;
+  if (numberSystem !== "0" && numberSystem !== "1") return null;
 
   var d = body.split("");
-  var dernier = d[5];
-  var milieu;
+  var last = d[5];
+  var middle;
 
-  if (dernier === "0" || dernier === "1" || dernier === "2") {
-    milieu = d[0] + d[1] + dernier + "0000" + d[2] + d[3] + d[4];
-  } else if (dernier === "3") {
-    milieu = d[0] + d[1] + d[2] + "00000" + d[3] + d[4];
-  } else if (dernier === "4") {
-    milieu = d[0] + d[1] + d[2] + d[3] + "00000" + d[4];
+  if (last === "0" || last === "1" || last === "2") {
+    middle = d[0] + d[1] + last + "0000" + d[2] + d[3] + d[4];
+  } else if (last === "3") {
+    middle = d[0] + d[1] + d[2] + "00000" + d[3] + d[4];
+  } else if (last === "4") {
+    middle = d[0] + d[1] + d[2] + d[3] + "00000" + d[4];
   } else {
-    milieu = d[0] + d[1] + d[2] + d[3] + d[4] + "0000" + dernier;
+    middle = d[0] + d[1] + d[2] + d[3] + d[4] + "0000" + last;
   }
 
-  var onze = systeme + milieu;
-  return onze + checkDigit(onze);
+  var eleven = numberSystem + middle;
+  return eleven + checkDigit(eleven);
 }
 
 /* The standard modulo-10 check digit, for any length. */
-function checkDigit(partiel) {
-  var somme = 0;
-  var chiffres = String(partiel).split("").reverse();
-  for (var i = 0; i < chiffres.length; i++) {
-    var n = parseInt(chiffres[i], 10);
-    somme += (i % 2 === 0) ? n * 3 : n;
+function checkDigit(partial) {
+  var sum = 0;
+  var digitsReversed = String(partial).split("").reverse();
+  for (var i = 0; i < digitsReversed.length; i++) {
+    var n = parseInt(digitsReversed[i], 10);
+    sum += (i % 2 === 0) ? n * 3 : n;
   }
-  return String((10 - (somme % 10)) % 10);
+  return String((10 - (sum % 10)) % 10);
 }
 
 /* Every form of a code worth trying, most likely first, no duplicates. Open
@@ -79,8 +79,8 @@ function forms(raw) {
 
   /* ITF-14 wraps an EAN-13: drop the packaging indicator and the check. */
   if (c.length === 14) {
-    var interieur = c.slice(1, 13);
-    out.push(interieur + checkDigit(interieur));
+    var inner = c.slice(1, 13);
+    out.push(inner + checkDigit(inner));
     out.push(c.slice(1));
   }
 
@@ -98,18 +98,18 @@ function digits(payload) {
   if (/^\][A-Za-z][0-9]/.test(p)) p = p.slice(3);
 
   /* GS1 Digital Link, in any of its spellings. */
-  const lien = p.match(/\/01\/(\d{14})(?:[\/?#]|$)/);
-  if (lien) return lien[1];
+  const link = p.match(/\/01\/(\d{14})(?:[\/?#]|$)/);
+  if (link) return link[1];
 
   /* GS1 element string. FNC1 arrives as \u001d; the (01) form is what a
    * human types. The GTIN is the fourteen digits after AI 01. */
-  const sansSep = p.replace(/\u001d/g, "").replace(/[()]/g, "");
-  const element = sansSep.match(/^01(\d{14})/);
+  const bare = p.replace(/\u001d/g, "").replace(/[()]/g, "");
+  const element = bare.match(/^01(\d{14})/);
   if (element && !/^\d{8}$|^\d{12,14}$/.test(p)) return element[1];
 
   /* Anything else: a plain barcode, possibly with spaces or dashes. */
-  const nus = p.replace(/[^0-9]/g, "");
-  if (nus.length >= 6 && nus.length <= 14) return nus;
+  const plain = p.replace(/[^0-9]/g, "");
+  if (plain.length >= 6 && plain.length <= 14) return plain;
 
   /* Digits alone that are too long to be a barcode: the payload carried
    * something else — a URL without a GTIN, a serial. Not a lookup. */

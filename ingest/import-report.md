@@ -1,33 +1,33 @@
-# Rapport d'import — 2026-08-24
+# Import report — 2026-12-01
 
-Importées : **10** · En quarantine : **3**
+Imported: **10** · Quarantined: **3**
 
 ## Imported
 
-| Recette | Source | Âge min. | Confiance |
+| Recipe | Source | Min. age | Confidence |
 |---|---|---|---|
-| Chicken couscous | mealdb-demo | 9 mois | exacte |
-| Creamy shrimp and pea risotto | partenaire-qc | 12 mois | à revoir (correspondances partielles) |
-| Soft apricot granola | partenaire-qc | 12 mois | exacte |
-| Mild chicken quesadillas | partenaire-qc | 12 mois | exacte |
-| Tomato alphabet soup | partenaire-qc | 9 mois | à revoir (correspondances partielles) |
-| Crispy tofu with sweet maple sauce | partenaire-qc | 12 mois | exacte |
-| Carrot and maple muffins | partenaire-qc | 6 mois | exacte |
-| Creamy salmon pasta | spoonacular-demo | 9 mois | exacte |
-| Banana oat pancakes | spoonacular-demo | 6 mois | à revoir (correspondances partielles) |
-| Vegetable fried rice | spoonacular-demo | 9 mois | exacte |
+| Chicken couscous | mealdb-demo | 9 months | exact |
+| Creamy shrimp and pea risotto | partenaire-qc | 12 months | to review (partial matches) |
+| Soft apricot granola | partenaire-qc | 12 months | exact |
+| Mild chicken quesadillas | partenaire-qc | 12 months | exact |
+| Tomato alphabet soup | partenaire-qc | 9 months | to review (partial matches) |
+| Crispy tofu with sweet maple sauce | partenaire-qc | 12 months | exact |
+| Carrot and maple muffins | partenaire-qc | 6 months | exact |
+| Creamy salmon pasta | spoonacular-demo | 9 months | exact |
+| Banana oat pancakes | spoonacular-demo | 6 months | to review (partial matches) |
+| Vegetable fried rice | spoonacular-demo | 9 months | exact |
 
 ## Quarantine — for a human to handle
 
-- **Thai Green Curry** (`mealdb-demo:52831`) — lines non reconnues
+- **Thai Green Curry** (`mealdb-demo:52831`) — lines not recognised
     - 2 tbsp Green Curry Paste
     - 1 Aubergine
     - 1 tbsp Galangal
-- **Birthday Cake Pops** (`mealdb-demo:52928`) — lines non reconnues
+- **Birthday Cake Pops** (`mealdb-demo:52928`) — lines not recognised
     - 200 g Candy Melts
     - 300 g Sponge Cake
-- **Apple Cinnamon Baked Oatmeal** (`spoonacular-demo:104`) — curation manquante
-    - Tous les ingrédients sont reconnus, mais aucune entrée de curation (âge minimal, rôles, étapes FR).
+- **Apple Cinnamon Baked Oatmeal** (`spoonacular-demo:104`) — curation missing
+    - Every ingredient is recognised, but there is no curation entry (minimum age, roles, steps).
 
-Règle : une ligne inconnue = recette entière en quarantine. L'IA peut proposer
-de nouveaux alias de lexique ou une entrée de curation; un humain les valide.
+Rule: one unknown line puts the whole recipe in quarantine. The AI may suggest
+new lexicon aliases or a curation entry; a human validates them.

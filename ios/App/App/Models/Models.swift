@@ -32,17 +32,14 @@ struct Quantity: Codable, Hashable, Sendable {
         if let v = value { try c.encode(v) } else { try c.encode("") }
     }
 
-    /// Decimal comma when the locale calls for it.
+    /// One decimal at most, with the separator of the phone's locale.
     var display: String {
         guard let v = value else { return "" }
-        if v == v.rounded() && abs(v) < 1_000_000 {
-            return String(Int(v))
-        }
-        return String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
+        return v.formatted(.number.grouping(.never).precision(.fractionLength(0...1)))
     }
 }
 
-// MARK: - Statuts
+// MARK: - Statuses
 
 /* They are the one place where a rename on one side alone shows no error: an
  * unknown case falls back to `unknown`, every recipe lands outside every
@@ -215,10 +212,10 @@ struct Recipe: Codable, Hashable, Identifiable, Sendable {
     }
 
     var subtitle: String {
-        var bouts = [category]
-        if let t = timeMinutes { bouts.append("\(t) min") }
-        if let p = servings, !p.isEmpty { bouts.append(p) }
-        return bouts.joined(separator: " · ")
+        var parts = [category]
+        if let t = timeMinutes { parts.append("\(t) min") }
+        if let p = servings, !p.isEmpty { parts.append(p) }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -244,11 +241,11 @@ struct AdaptedIngredient: Codable, Hashable, Identifiable, Sendable {
     var listID: String { id + "-" + role }
     var note: String? { substituteNote ?? ingredientNote }
 
+    /// "120 ml", or "2" for a counted ingredient: the name beside it says what.
     var displayQuantity: String {
         let q = qty.display
-        var u = unit
-        if u == "unit", let v = qty.value, v > 1 { u = String(localized: "units") }
-        return q.isEmpty ? u : "\(q) \(u)"
+        guard unit != "unit" else { return q }
+        return q.isEmpty ? unit : "\(q) \(unit)"
     }
 }
 
@@ -272,21 +269,7 @@ struct AdaptedRecipe: Codable, Sendable {
     let stepsOriginal: [String]?
     let remainingAllergens: [String]
 
-    var blockingAlert: Alert? { alerts.first { $0.level == .blocking } }
     var nonBlockingAlerts: [Alert] { alerts.filter { $0.level != .blocking } }
-    var ageGuidanceCount: Int { alerts.filter { $0.level == .safety }.count }
-    var hasChanges: Bool { ingredients.contains { $0.status != .kept } }
-
-    /// The first swap, for the preview on a card.
-    var firstSwap: (de: String, to: String)? {
-        if let s = ingredients.first(where: { $0.status == .swapped }), let v = s.toName {
-            return (s.name, v)
-        }
-        if let o = ingredients.first(where: { $0.status == .omitted }) {
-            return (o.name, "we leave it out")
-        }
-        return nil
-    }
 }
 
 // MARK: - Verdict on a scanned product
@@ -295,7 +278,7 @@ struct ProductVerdict: Codable, Sendable {
     /* This declared sur / a_eviter / incertain, so EVERY scanned product fell
      * through to the fallback and came back "uncertain" — the scanner has
      * been silently broken since the conversion, and nothing could see. */
-    enum Statut: String, Codable, Sendable {
+    enum Status: String, Codable, Sendable {
         /* `caution` is a declared factory warning: the ingredient list itself
          * came back clean, and the label says the product may have met the
          * allergen elsewhere. */
@@ -306,11 +289,13 @@ struct ProductVerdict: Codable, Sendable {
         init(from decoder: Decoder) throws {
             let rawText = try decoder.singleValueContainer().decode(String.self)
             /* An unknown state falls to `uncertain`, never to `safe`. */
-            self = Statut(rawValue: rawText) ?? .uncertain
+            self = Status(rawValue: rawText) ?? .uncertain
         }
     }
-    let status: Statut
+    let status: Status
     let allergensFound: [String]
+    /// The label fragments that named an avoided allergen, as printed.
+    let flaggedIngredients: [String]?
     /* Allergens the label warns about without declaring. Always present, even
      * when the status is driven by something else, so a screen can show the
      * warning beside an `avoid` or an `uncertain`. */
@@ -322,7 +307,7 @@ struct ProductVerdict: Codable, Sendable {
 struct GroceryProduct: Codable, Sendable {
     let code: String
     let name: String?
-    let marque: String?
+    let brand: String?
     let ingredientsText: String?
     let attribution: String?
 }
@@ -341,17 +326,17 @@ struct ChildProfile: Codable, Hashable, Identifiable, Sendable {
         name.split(separator: " ").first.map(String.init) ?? name
     }
 
-    static let defaut = ChildProfile(name: String(localized: "My child"), ageMonths: 9, allergens: [])
+    static let fallback = ChildProfile(name: String(localized: "My child"), ageMonths: 9, allergens: [])
 
     /// A blank draft for the onboarding: age zero means nothing was
     /// chosen, and the button stays inactive until one is.
-    static let brouillon = ChildProfile(name: "", ageMonths: 0, allergens: [])
+    static var blank: ChildProfile { ChildProfile(name: "", ageMonths: 0, allergens: []) }
 
     /// Profile resolved when several children eat the same dish: the youngest
     /// age and the union of the allergens. This is the hard case in a family,
     /// and it has to be strict by construction.
     static func family(_ profiles: [ChildProfile]) -> ChildProfile {
-        guard !profiles.isEmpty else { return .defaut }
+        guard !profiles.isEmpty else { return .fallback }
         let age = profiles.map(\.ageMonths).min() ?? 9
         var union: [String] = []
         for p in profiles where !p.allergens.isEmpty {
@@ -507,8 +492,6 @@ struct WeekPlan: Codable, Equatable {
 
     func recipes(on day: Int) -> [String] { days[day] ?? [] }
 
-    var assignedCount: Int { days.values.reduce(0) { $0 + $1.count } }
-
     /// Moves a recipe to another day, removing it from wherever it was.
     mutating func move(_ recipeID: String, to day: Int) {
         for key in days.keys {
@@ -569,6 +552,8 @@ struct WeekSlot: Identifiable, Hashable {
     let count: Int
     /// False when the parent has to subscribe to open it.
     let unlocked: Bool
+    /// Recipes a locked week lets the parent open before the offer.
+    var readable = 0
 
     var id: Int { offset }
 
@@ -630,8 +615,8 @@ enum WeekDay {
     /// "Mon 1", which looks like a date and is not one, and the mismatch is
     /// worse than no number at all.
     static func dateFor(day: Int, calendar: Calendar = .current) -> Date? {
-        let maintenant = Date()
-        let monday_ = calendar.date(byAdding: .day, value: -today, to: maintenant)
+        let now = Date()
+        let monday_ = calendar.date(byAdding: .day, value: -today, to: now)
         return monday_.flatMap { calendar.date(byAdding: .day, value: day, to: $0) }
     }
 

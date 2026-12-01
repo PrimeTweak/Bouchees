@@ -13,9 +13,9 @@ const Validator = require("../generation/recipe-validator.js");
 const Coherence = require("../generation/coherence.js");
 const Images = require("../generation/images.js");
 const Vision = require("../generation/vision.js");
-const Cadrage = require("./cadrage.js");
-const MoteursTexte = require("../generation/text-engines.js");
-const MoteursImage = require("../generation/image-engines.js");
+const Framing = require("./framing.js");
+const TextEngines = require("../generation/text-engines.js");
+const ImageEngines = require("../generation/image-engines.js");
 
 const args = process.argv.slice(2);
 const a = (n) => args.indexOf(n) !== -1;
@@ -34,30 +34,30 @@ async function pullProductsSeen() {
   if (!secret) {
     /* Names the files actually read and what was found in them, so a BOM or
      * a stray space is visible instead of guessed at. */
-    const vus = ["cle-api.txt", ".env"].map(function (f) {
-      const chemin = path.join(__dirname, "..", f);
-      if (!fs.existsSync(chemin)) return f + ": absent";
-      const noms = fs.readFileSync(chemin, "utf8").replace(/^\uFEFF/, "").split(/\r?\n/)
+    const found = ["cle-api.txt", ".env"].map(function (f) {
+      const filePath = path.join(__dirname, "..", f);
+      if (!fs.existsSync(filePath)) return f + ": absent";
+      const names = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "").split(/\r?\n/)
         .map(function (l) { return (l.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/) || [])[1]; })
         .filter(Boolean);
-      return f + ": " + (noms.length ? noms.join(", ") : "no NAME=value line");
+      return f + ": " + (names.length ? names.join(", ") : "no NAME=value line");
     });
     console.log("  products seen: BOUCHEES_ADMIN_SECRET not in the environment — skipped");
-    vus.forEach(function (v) { console.log("    " + v); });
+    found.forEach(function (v) { console.log("    " + v); });
     return;
   }
-  const base = process.env.BOUCHEES_SERVER || "https://bouchees.onrender.com";
-  const fichier = path.join(__dirname, "..", "data", "products-seen.json");
+  const base = process.env.BOUCHEES_SERVER || "https://bouchees-production.up.railway.app";
+  const seedFile = path.join(__dirname, "..", "data", "products-seen.json");
   let seed = {};
-  try { seed = JSON.parse(fs.readFileSync(fichier, "utf8")); } catch (e) { seed = {}; }
+  try { seed = JSON.parse(fs.readFileSync(seedFile, "utf8")); } catch (e) { seed = {}; }
   try {
     const r = await fetch(base + "/api/products-seen?key=" + encodeURIComponent(secret));
     if (!r.ok) { console.log("  products seen: server answered " + r.status + " — skipped"); return; }
-    const nouveaux = await r.json();
-    const avant = Object.keys(seed).length;
-    Object.keys(nouveaux).forEach(function (k) { seed[k] = nouveaux[k]; });
-    fs.writeFileSync(fichier, JSON.stringify(seed, null, 1) + "\n");
-    console.log("  products seen: " + (Object.keys(seed).length - avant) + " new, " + Object.keys(seed).length + " in the repository");
+    const fresh = await r.json();
+    const before = Object.keys(seed).length;
+    Object.keys(fresh).forEach(function (k) { seed[k] = fresh[k]; });
+    fs.writeFileSync(seedFile, JSON.stringify(seed, null, 1) + "\n");
+    console.log("  products seen: " + (Object.keys(seed).length - before) + " new, " + Object.keys(seed).length + " in the repository");
   } catch (e) { console.log("  products seen: " + e.message + " — skipped"); }
 }
 
@@ -65,11 +65,11 @@ async function pullProductsSeen() {
  * printed cannot be audited, and the validator cannot be tuned without a
  * corpus of what it refused. Last two hundred, newest first. */
 const REJECTED_FILE = path.join(__dirname, "..", "data", "generated", "rejected.json");
-function keepRejected(rec, commande, erreurs) {
+function keepRejected(rec, brief, errors) {
   let entries = [];
   try { entries = JSON.parse(fs.readFileSync(REJECTED_FILE, "utf8")); } catch (e) { entries = []; }
-  entries.unshift({ date: new Date().toISOString().slice(0, 10), commande: commande,
-                  erreurs: erreurs, recette: rec });
+  entries.unshift({ date: new Date().toISOString().slice(0, 10), brief: brief,
+                  errors: errors, recipe: rec });
   fs.writeFileSync(REJECTED_FILE, JSON.stringify(entries.slice(0, 200), null, 2) + "\n");
 }
 
@@ -88,40 +88,40 @@ function loadCorpus() {
 }
 
 /* ---------- 1 to 5: the recipes ---------- */
-async function cycleRecettes(data, options) {
-  const log = { commandees: 0, redigees: 0, acceptees: 0, rejetees: [], aRevoir: [], nouvelles: [] };
+async function recipeCycle(data, options) {
+  const log = { requested: 0, drafted: 0, accepted: 0, rejected: [], toReview: [], added: [] };
   const corpus = loadCorpus();
 
   title("1 · Where recipes are missing");
   const r = Gaps.report(corpus);
-  fs.writeFileSync(path.join(root, "tools", "rapport-trous.md"), "");
-  const commission = r.commande;
-  if (!commission.length) { console.log("  no gap under the thresholds — nothing to commission this month"); return log; }
-  commission.forEach(function (c) {
-    console.log("  " + c.n + " x " + c.categories[0].toLowerCase() + " from " + c.ageMois + " months" +
+  fs.writeFileSync(path.join(root, "tools", "gap-report.md"), "");
+  const briefs = r.brief;
+  if (!briefs.length) { console.log("  no gap under the thresholds — nothing to request"); return log; }
+  briefs.forEach(function (c) {
+    console.log("  " + c.n + " x " + c.categories[0].toLowerCase() + " from " + c.ageMonths + " months" +
                 (c.hero ? ", around " + c.hero : "") +
-      (c.passePartout ? " (works for everyone)" : " — no " + c.evite.join(", ")));
+      (c.universal ? " (works for everyone)" : " — no " + c.avoids.join(", ")));
   });
-  log.commandees = commission.reduce((s, c) => s + c.n, 0);
+  log.requested = briefs.reduce((s, c) => s + c.n, 0);
 
   title("2 · Writing");
-  const moteur = options.moteurTexte || MoteursTexte.choisir();
-  console.log("  text engine: " + moteur.name + (moteur.name === "simule" ? "  (no API key — placeholder recipes)" : ""));
-  const idsExistants = corpus.map((x) => x.id);
+  const engine = options.textEngine || TextEngines.choose();
+  console.log("  text engine: " + engine.name + (engine.name === "simulated" ? "  (no API key — placeholder recipes)" : ""));
+  const existingIds = corpus.map((x) => x.id);
   let drafts = [];
-  let aSec = false;
+  let outOfCredit = false;
   let k = 0;
-  for (const ligne of commission) {
-    const prompt = RecipePrompt.construire(ligne, data, {
-      existants: corpus.map((x) => x.name || x.id),
-      ecritsCeTour: drafts.map((d) => d.rec.name || d.rec.id)
+  for (const lineBrief of briefs) {
+    const prompt = RecipePrompt.build(lineBrief, data, {
+      existing: corpus.map((x) => x.name || x.id),
+      writtenThisRound: drafts.map((d) => d.rec.name || d.rec.id)
     });
-    process.stdout.write("  " + (++k) + "/" + commission.length + "  " + ligne.n + " " + ligne.categories[0].toLowerCase() +
-                         " from " + ligne.ageMois + " months" + (ligne.evite.length ? ", no " + ligne.evite.join("/") : "") +
-                         (ligne.hero ? ", around " + ligne.hero : "") + " … ");
+    process.stdout.write("  " + (++k) + "/" + briefs.length + "  " + lineBrief.n + " " + lineBrief.categories[0].toLowerCase() +
+                         " from " + lineBrief.ageMonths + " months" + (lineBrief.avoids.length ? ", no " + lineBrief.avoids.join("/") : "") +
+                         (lineBrief.hero ? ", around " + lineBrief.hero : "") + " … ");
     try {
-      if (aSec) { console.log("skipped — no credit"); continue; }
-      const output = await moteur.rediger(prompt);
+      if (outOfCredit) { console.log("skipped — no credit"); continue; }
+      const output = await engine.draft(prompt);
       output.forEach(function (rec) {
         /* Ids are keys: ASCII, lowercase, hyphens. An accent the model
          * slipped in is normalised rather than refused. */
@@ -129,7 +129,7 @@ async function cycleRecettes(data, options) {
           rec.id = rec.id.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
             .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
         }
-        drafts.push({ rec: rec, commande: ligne });
+        drafts.push({ rec: rec, brief: lineBrief });
       });
       console.log(output.length + " written");
     } catch (e) {
@@ -137,64 +137,64 @@ async function cycleRecettes(data, options) {
       /* An empty balance refuses every call the same way: stop after the
        * first rather than hammer thirty more, and say what to do. */
       if (/credit balance|insufficient|billing/i.test(e.message)) {
-        aSec = true;
+        outOfCredit = true;
         console.log("");
         console.log("  NO CREDIT ON THE ANTHROPIC ACCOUNT");
         console.log("  Every line would fail the same way. Add credits at");
         console.log("  console.anthropic.com > Plans & Billing, then run again.");
-        log.sansCredit = true;
+        log.noCredit = true;
       }
     }
   }
-  log.redigees = drafts.length;
+  log.drafted = drafts.length;
   console.log("  " + drafts.length + " recipe(s) written");
 
   title("3 · Validation — catalogue, allergens, ages");
-  const survivantes = [];
+  const survivors = [];
   drafts.forEach(function (b) {
-    const v = Validator.validate(b.rec, b.commande, data, idsExistants.concat(survivantes.map((s) => s.rec.id)));
+    const v = Validator.validate(b.rec, b.brief, data, existingIds.concat(survivors.map((s) => s.rec.id)));
     if (!v.ok) {
-      log.rejetees.push({ id: b.rec.id, erreurs: v.erreurs });
-      keepRejected(b.rec, b.commande, v.erreurs);
-      console.log("  x  " + b.rec.id + " — " + v.erreurs[0]); return;
+      log.rejected.push({ id: b.rec.id, errors: v.errors });
+      keepRejected(b.rec, b.brief, v.errors);
+      console.log("  x  " + b.rec.id + " — " + v.errors[0]); return;
     }
-    if (v.avertissements.length) log.aRevoir.push({ id: b.rec.id, avertissements: v.avertissements });
-    survivantes.push(b);
+    if (v.warnings.length) log.toReview.push({ id: b.rec.id, warnings: v.warnings });
+    survivors.push(b);
     console.log("  ok " + b.rec.id);
   });
 
   title("4 · Culinary coherence");
   const kept = [];
-  survivantes.forEach(function (b) {
-    const c = Coherence.verifier(b.rec, data);
+  survivors.forEach(function (b) {
+    const c = Coherence.verify(b.rec, data);
     if (!c.ok) {
-      log.rejetees.push({ id: b.rec.id, erreurs: c.erreurs });
-      keepRejected(b.rec, b.commande, c.erreurs);
-      console.log("  x  " + b.rec.id + " — " + c.erreurs[0]); return;
+      log.rejected.push({ id: b.rec.id, errors: c.errors });
+      keepRejected(b.rec, b.brief, c.errors);
+      console.log("  x  " + b.rec.id + " — " + c.errors[0]); return;
     }
-    if (c.avertissements.length) log.aRevoir.push({ id: b.rec.id, avertissements: c.avertissements });
+    if (c.warnings.length) log.toReview.push({ id: b.rec.id, warnings: c.warnings });
     kept.push(b.rec);
-    console.log("  ok " + b.rec.id + (c.avertissements.length ? "  (" + c.avertissements.length + " reservation[s])" : ""));
+    console.log("  ok " + b.rec.id + (c.warnings.length ? "  (" + c.warnings.length + " reservation[s])" : ""));
   });
-  log.acceptees = kept.length;
-  log.nouvelles = kept.map((g) => g.id);
+  log.accepted = kept.length;
+  log.added = kept.map((g) => g.id);
 
   title("5 · Into the pool");
   if (!kept.length) { console.log("  nothing to publish"); return log; }
-  if (options.sec) { console.log("  [dry run] " + kept.length + " recipe(s) would join the pool"); return log; }
+  if (options.dry) { console.log("  [dry run] " + kept.length + " recipe(s) would join the pool"); return log; }
 
-  let generees = [];
-  try { generees = read("data/generated/generated-recipes.json"); } catch (e) {}
-  generees = generees.concat(kept.map(function (g) {
-    const copie = JSON.parse(JSON.stringify(g));
-    copie.source = { source: "assisted generation", engine: moteur.name,
+  let generated = [];
+  try { generated = read("data/generated/generated-recipes.json"); } catch (e) {}
+  generated = generated.concat(kept.map(function (g) {
+    const copy = JSON.parse(JSON.stringify(g));
+    copy.source = { source: "assisted generation", engine: engine.name,
                      on: new Date().toISOString().slice(0, 10),
                      license: "original content, written for Bouchees",
                      cookedByAHuman: false };
-    return copie;
+    return copy;
   }));
   fs.mkdirSync(path.join(root, "data", "generated"), { recursive: true });
-  write("data/generated/generated-recipes.json", generees);
+  write("data/generated/generated-recipes.json", generated);
   /* No batch to declare: a recipe in the corpus is in the pool. */
   console.log("  " + kept.length + " recipe(s) joined the pool");
   return log;
@@ -202,161 +202,160 @@ async function cycleRecettes(data, options) {
 
 /* ---------- 6 to 8: the images ---------- */
 async function cycleImages(data, options) {
-  const log = { generees: 0, acceptees: 0, rejetees: [] };
+  const log = { generated: 0, accepted: 0, rejected: [] };
   const corpus = loadCorpus();
   let manifest = {};
   try { manifest = read("generation/images/manifest.json"); } catch (e) {}
 
   title("6 · Images to produce");
-  const steps = Images.aGenerer(corpus, data, manifest);
+  const steps = Images.toGenerate(corpus, data, manifest);
   if (!steps.length) { console.log("  every image is up to date"); return log; }
   console.log("  " + steps.length + " image(s) — " +
     steps.filter((p) => p.state === "missing").length + " missing, " +
     steps.filter((p) => p.state === "stale").length + " stale");
 
-  const mImage = options.moteurImage || MoteursImage.choisir();
-  const mVision = options.moteurVision || Vision.choisir();
-    /* The convention, before any image is paid for: reading the prompts takes
+  const mImage = options.imageEngine || ImageEngines.choose();
+  const mVision = options.visionEngine || Vision.choose();
+  /* The convention, before any image is paid for: reading the prompts takes
    * milliseconds. */
   /* A prompt outside the convention sets its recipe aside, by name; the
    * rest are photographed. One drifted prompt used to stop a hundred. */
-  let ecartees = [];
+  let setAside = [];
   try {
     require("child_process").execFileSync(process.execPath,
       [path.join(__dirname, "check-prompts.js")], { stdio: "inherit" });
   } catch (e) {
-    try { ecartees = JSON.parse(fs.readFileSync(path.join(__dirname, "prompts-outside-convention.json"), "utf8")); }
-    catch (e2) { ecartees = []; }
+    try { setAside = JSON.parse(fs.readFileSync(path.join(__dirname, "prompts-outside-convention.json"), "utf8")); }
+    catch (e2) { setAside = []; }
     console.log("");
-    console.log("  " + ecartees.length + " recipe(s) set aside until their prompt is fixed: " + ecartees.join(", "));
+    console.log("  " + setAside.length + " recipe(s) set aside until their prompt is fixed: " + setAside.join(", "));
     console.log("  The others are photographed.");
     console.log("");
   }
 
-  console.log("  image engine: " + mImage.name + (mImage.name === "simule" ? "  (no engine — placeholder files)" : ""));
+  console.log("  image engine: " + mImage.name + (mImage.name === "simulated" ? "  (no engine — placeholder files)" : ""));
 
-    /* A simulated run is not a run: the fallback exists so the cycle can be
+  /* A simulated run is not a run: the fallback exists so the cycle can be
    * tested offline, and it wrote 37 files of coloured rectangles on a real
    * run. */
-  if (mImage.name === "simule" && !process.env.SIMULE_ASSUME) {
+  if (mImage.name === "simulated" && !process.env.ACCEPT_SIMULATED) {
     console.log("");
-    console.log("  ARRET — AUCUN MOTEUR D'IMAGE");
+    console.log("  STOPPED — NO IMAGE ENGINE");
     console.log("");
     console.log("  Simulation mode writes coloured rectangles, not");
-    console.log("  photos. Il sert aux tests hors ligne.");
+    console.log("  photos. It exists for offline tests.");
     console.log("");
-    console.log("  Draw Things n'a pas ete trouve. Verifie que l'app est");
+    console.log("  Draw Things was not found. Check that the app");
     console.log("  is open and API Server is on, then run again.");
     console.log("");
-    console.log("  (SIMULE_ASSUME=1 forces simulation mode on purpose)");
+    console.log("  (ACCEPT_SIMULATED=1 forces simulation mode on purpose)");
     console.log("");
     process.exit(1);
   }
   console.log("  vision check: " + mVision.name + (mVision.name === "absent" ? "  (no vision — everything will be rejected)" : ""));
 
   const limit = Number(val("--max", steps.length));
-  /* Images live at the root, in images/. That is exactly what the client's
-   * /images/... URL resolves to on the server — writing them anywhere else
-   * donnait un 404 silencieux et un repli permanent sur l'illustration. */
+  /* Images live at the root, in images/: that is what the client's /images/
+   * URL resolves to on the server. Written anywhere else, they gave a silent
+   * 404 and the drawing for good. */
   const folder = path.join(root, "images");
-  if (!options.sec) fs.mkdirSync(folder, { recursive: true });
+  if (!options.dry) fs.mkdirSync(folder, { recursive: true });
 
   title("7 · Generation and verification");
-  const aFaire = steps.filter(function (p) { return ecartees.indexOf(p.id) < 0; });
+  const toMake = steps.filter(function (p) { return setAside.indexOf(p.id) < 0; });
   /* Past ten attempts, a rejection rate above two thirds stops the run:
    * a prompt or a threshold has drifted, and a night of that is waste. */
-  let tentatives = 0, rejets = 0;
-  for (const p of aFaire.slice(0, limit)) {
-    if (tentatives >= 10 && rejets / tentatives > 0.66) {
+  let attempts = 0, rejections = 0;
+  for (const p of toMake.slice(0, limit)) {
+    if (attempts >= 10 && rejections / attempts > 0.66) {
       console.log("");
-      console.log("  STOPPED — " + rejets + " of " + tentatives + " rejected. Something drifted.");
+      console.log("  STOPPED — " + rejections + " of " + attempts + " rejected. Something drifted.");
       console.log("  Read the reasons above, fix the cause, and run again.");
       break;
     }
     const recipe = corpus.find((r) => r.id === p.id);
     let img;
-        /* SQUARE, and that is the whole point: fLUX schnell is trained square,
+    /* SQUARE, and that is the whole point: FLUX schnell is trained square,
      * and forcing a 3:2 frame through the API degrades the render. */
-        /* But Draw Things is a desktop app rendering one image at a time: a
-     * socket dropping between two of nineteen requests says nothing about the
-     * prompt, and losing the recipe over it wastes the minutes already. */
-    const specImage = {
-      prompt: p.prompt, negatif: p.negatif,
-      largeur: Number(process.env.DRAWTHINGS_LARGEUR || 1408),
-      hauteur: Number(process.env.DRAWTHINGS_HAUTEUR || 1408)
+    /* Draw Things renders one image at a time: a socket dropping between two
+     * of nineteen requests says nothing about the prompt, so it gets a retry. */
+    const imageSpec = {
+      prompt: p.prompt, negative: p.negative,
+      width: Number(process.env.DRAWTHINGS_WIDTH || 1408),
+      height: Number(process.env.DRAWTHINGS_HEIGHT || 1408)
     };
-    let erreurReseau = null;
-    for (let essai = 1; essai <= 2 && !img; essai++) {
+    let networkError = null;
+    for (let attempt = 1; attempt <= 2 && !img; attempt++) {
       try {
-        img = await mImage.generer(specImage);
+        img = await mImage.generate(imageSpec);
       } catch (e) {
-        erreurReseau = e;
-        const reseau = /fetch failed|ECONNRESET|socket|timeout|aborted/i.test(e.message);
-        if (!reseau || essai === 2) break;
-        console.log("     " + p.name + " — connexion perdue, seconde tentative");
+        networkError = e;
+        const isNetwork = /fetch failed|ECONNRESET|socket|timeout|aborted/i.test(e.message);
+        if (!isNetwork || attempt === 2) break;
+        console.log("     " + p.name + " — connection lost, second attempt");
         await new Promise(function (r) { setTimeout(r, 20000); });
       }
     }
     if (!img) {
-      const m = erreurReseau ? erreurReseau.message : "unknown";
-      log.rejetees.push({ id: p.id, reason: "generation: " + m });
+      const m = networkError ? networkError.message : "unknown";
+      log.rejected.push({ id: p.id, reason: "generation: " + m });
       console.log("  x  " + p.name + " — " + m);
       continue;
     }
-    log.generees++;
+    log.generated++;
 
-        /* Draw Things has one renderer; firing the next call the instant the last
+    /* Draw Things has one renderer; firing the next call the instant the last
      * byte arrives gives it no room, and that is one of the three
      * explanations for a socket dropping mid-batch. */
     await new Promise(function (r) { setTimeout(r, 3000); });
 
-    let verdict = await Vision.verifier(img.octets, recipe, data, { moteur: mVision, typeMime: "image/png" });
+    let verdict = await Vision.verify(img.bytes, recipe, data, { engine: mVision, mimeType: "image/png" });
 
-    /* Framing: a dish that starts past DEPART_MAX sits inside the hero's
+    /* Framing: a dish that starts past START_MAX sits inside the hero's
      * title. Draw Things ignores the prompt on this, so a second draw is
      * the real fix — it lands elsewhere two times in three. */
-    function tropBas(octets) {
-      const tmp = path.join(require("os").tmpdir(), "bouchees-cadrage-" + process.pid + ".png");
-      fs.writeFileSync(tmp, octets);
+    function startsTooLow(bytes) {
+      const tmp = path.join(require("os").tmpdir(), "bouchees-framing-" + process.pid + ".png");
+      fs.writeFileSync(tmp, bytes);
       let m = null;
-      try { m = Cadrage.mesurer(tmp); } catch (e) { m = null; }
+      try { m = Framing.measure(tmp); } catch (e) { m = null; }
       try { fs.unlinkSync(tmp); } catch (e) { /* gone */ }
-      return m && m.sujetHaut >= Cadrage.DEPART_MAX ? m.sujetHaut : null;
+      return m && m.subjectTop >= Framing.START_MAX ? m.subjectTop : null;
     }
-    let bas = verdict.ok ? tropBas(img.octets) : null;
-    if (bas !== null) {
-      console.log("      the dish starts " + bas.toFixed(2) + " of the way down — one more draw");
+    let low = verdict.ok ? startsTooLow(img.bytes) : null;
+    if (low !== null) {
+      console.log("      the dish starts " + low.toFixed(2) + " of the way down — one more draw");
       try {
-        const img2 = await mImage.generer({
-          prompt: p.prompt, negatif: p.negatif,
-          largeur: Number(process.env.DRAWTHINGS_LARGEUR || 1408),
-          hauteur: Number(process.env.DRAWTHINGS_HAUTEUR || 1408)
+        const img2 = await mImage.generate({
+          prompt: p.prompt, negative: p.negative,
+          width: Number(process.env.DRAWTHINGS_WIDTH || 1408),
+          height: Number(process.env.DRAWTHINGS_HEIGHT || 1408)
         });
-        const v2 = await Vision.verifier(img2.octets, recipe, data, { moteur: mVision, typeMime: "image/png" });
-        const bas2 = v2.ok ? tropBas(img2.octets) : null;
-        if (v2.ok && bas2 === null) { img = img2; verdict = v2; bas = null; }
-        else if (v2.ok && bas2 !== null && bas2 < bas) { img = img2; verdict = v2; bas = bas2; }
+        const v2 = await Vision.verify(img2.bytes, recipe, data, { engine: mVision, mimeType: "image/png" });
+        const low2 = v2.ok ? startsTooLow(img2.bytes) : null;
+        if (v2.ok && low2 === null) { img = img2; verdict = v2; low = null; }
+        else if (v2.ok && low2 !== null && low2 < low) { img = img2; verdict = v2; low = low2; }
       } catch (e) { console.log("      second draw failed: " + e.message); }
     }
     /* Still low after two draws: published, and flagged for a look. */
-    if (bas !== null && verdict.ok) {
-      verdict.avertissements.push("to review — the dish starts " + bas.toFixed(2) + " of the way down after two draws");
+    if (low !== null && verdict.ok) {
+      verdict.warnings.push("to review — the dish starts " + low.toFixed(2) + " of the way down after two draws");
     }
 
-        /* One retry when the render itself failed, not when the content is wrong. */
-    const rendudRate = !verdict.ok && verdict.erreurs.some(function (e) {
+    /* One retry when the render itself failed, not when the content is wrong. */
+    const renderFailed = !verdict.ok && verdict.errors.some(function (e) {
       return /unreadable|embossed|relief|filtered/i.test(e);
     });
-    if (rendudRate) {
+    if (renderFailed) {
       console.log("      the render came back broken — one retry");
       try {
-        const img2 = await mImage.generer({
-          prompt: p.prompt, negatif: p.negatif,
-          largeur: Number(process.env.DRAWTHINGS_LARGEUR || 1408),
-          hauteur: Number(process.env.DRAWTHINGS_HAUTEUR || 1408)
+        const img2 = await mImage.generate({
+          prompt: p.prompt, negative: p.negative,
+          width: Number(process.env.DRAWTHINGS_WIDTH || 1408),
+          height: Number(process.env.DRAWTHINGS_HEIGHT || 1408)
         });
-        const v2 = await Vision.verifier(img2.octets, recipe, data,
-          { moteur: mVision, typeMime: "image/png" });
+        const v2 = await Vision.verify(img2.bytes, recipe, data,
+          { engine: mVision, mimeType: "image/png" });
         if (v2.ok) { img = img2; verdict = v2; }
       } catch (e) {
         console.log("      retry failed: " + e.message);
@@ -364,53 +363,53 @@ async function cycleImages(data, options) {
     }
 
     if (!verdict.ok) {
-            /* Otherwise a rejection is a sentence with nothing behind it: "no
+      /* Otherwise a rejection is a sentence with nothing behind it: "no
        * ingredient recognisable" reads the same whether the model drew the
        * wrong dish or the API returned a broken render. */
-      const dossierRejets = path.join(root, "images", "rejected");
-      fs.mkdirSync(dossierRejets, { recursive: true });
-      const filePath = path.join(dossierRejets, p.id + ".png");
-      fs.writeFileSync(filePath, img.octets);
+      const rejectedFolder = path.join(root, "images", "rejected");
+      fs.mkdirSync(rejectedFolder, { recursive: true });
+      const filePath = path.join(rejectedFolder, p.id + ".png");
+      fs.writeFileSync(filePath, img.bytes);
 
-      tentatives++; rejets++;
-      log.rejetees.push({ id: p.id, reason: verdict.erreurs.join(" ; "),
-                              detectes: verdict.detectes, fichier: "images/rejected/" + p.id + ".png" });
-      console.log("  x  " + p.name + " — " + verdict.erreurs[0]);
+      attempts++; rejections++;
+      log.rejected.push({ id: p.id, reason: verdict.errors.join(" ; "),
+                              detected: verdict.detected, file: "images/rejected/" + p.id + ".png" });
+      console.log("  x  " + p.name + " — " + verdict.errors[0]);
       console.log("      the app keeps its drawing · look at images/rejected/" + p.id + ".png");
       continue;
     }
-    if (options.sec) { console.log("  ok [dry run] " + p.name); log.acceptees++; continue; }
+    if (options.dry) { console.log("  ok [dry run] " + p.name); log.accepted++; continue; }
 
-    const fichier = p.fichier.replace(/\.webp$/, ".png");
-    fs.writeFileSync(path.join(root, fichier), img.octets);
+    const file = p.file.replace(/\.webp$/, ".png");
+    fs.writeFileSync(path.join(root, file), img.bytes);
     manifest[p.id] = {
-      fichier: fichier, empreinte: p.empreinte, largeur: img.largeur, hauteur: img.hauteur,
-      moteur: img.moteur,
-      revisePar: "vérification automatique (" + verdict.moteur + ")",
-      verification: { moteur: verdict.moteur, le: verdict.le, detectes: verdict.detectes,
-                      reconnus: verdict.reconnus, attendus: verdict.attendus,
-                      avertissements: verdict.avertissements }
+      file: file, fingerprint: p.fingerprint, width: img.width, height: img.height,
+      engine: img.engine,
+      reviewedBy: "automatic check (" + verdict.engine + ")",
+      verification: { engine: verdict.engine, at: verdict.at, detected: verdict.detected,
+                      recognized: verdict.recognized, expected: verdict.expected,
+                      warnings: verdict.warnings }
     };
-    log.acceptees++;
-    tentatives++;
-    if (verdict.avertissements.some(function (m) { return /^to review|look-alike/.test(m); })) log.photosARevoir = (log.photosARevoir || 0) + 1;
-    console.log("  ok " + p.name + (verdict.avertissements.length ? "  (" + verdict.avertissements[0] + ")" : ""));
+    log.accepted++;
+    attempts++;
+    if (verdict.warnings.some(function (m) { return /^to review|look-alike/.test(m); })) log.photosToReview = (log.photosToReview || 0) + 1;
+    console.log("  ok " + p.name + (verdict.warnings.length ? "  (" + verdict.warnings[0] + ")" : ""));
 
-        /* The manifest is written AFTER EACH image, not at the end: they are
-     * invisible to publishing, and the next run regenerates them for nothing. */
+    /* The manifest is written AFTER EACH image, not at the end: an image left
+     * out of it is invisible to publishing, and the next run remakes it. */
     fs.mkdirSync(path.join(root, "generation", "images"), { recursive: true });
     write("generation/images/manifest.json", manifest);
   }
 
   /* Files on disk the manifest does not know about: leftovers from an
-   * interrupted run. We SAY so rather than leave it to guesswork. */
-  if (!options.sec) {
-    const declares = new Set(Object.values(manifest).map(function (e) { return e.fichier; }));
+   * interrupted run. Said out loud rather than left to guesswork. */
+  if (!options.dry) {
+    const declared = new Set(Object.values(manifest).map(function (e) { return e.file; }));
     let orphans = [];
     try {
       orphans = fs.readdirSync(folder)
         .filter(function (f) { return /\.(png|webp|jpg|jpeg)$/i.test(f); })
-        .filter(function (f) { return !declares.has("images/" + f); });
+        .filter(function (f) { return !declared.has("images/" + f); });
     } catch (e) {}
     if (orphans.length) {
       console.log("\n  " + orphans.length + " image(s) on disk with no vision verdict:");
@@ -423,29 +422,29 @@ async function cycleImages(data, options) {
   return log;
 }
 
-async function principal() {
+async function run() {
   const data = loadData();
-  const options = { sec: a("--sec") };
+  const options = { dry: a("--dry") };
   console.log("═".repeat(64));
-  console.log("  Bouchees cycle — " + new Date().toISOString().slice(0, 10) + (options.sec ? "   [DRY RUN]" : ""));
+  console.log("  Bouchees cycle — " + new Date().toISOString().slice(0, 10) + (options.dry ? "   [DRY RUN]" : ""));
   console.log("═".repeat(64));
 
-  let jr = null, ji = null;
+  let recipeLog = null, imageLog = null;
   await pullProductsSeen();
-  if (!a("--images-seulement")) jr = await cycleRecettes(data, options);
-  /* A run without credit is a failed run: exit non-zero so GENERER.command
-   * stops after one tour instead of three. */
-  if (jr && jr.sansCredit) process.exit(2);
-  if (!a("--recettes-seulement")) ji = await cycleImages(data, options);
+  if (!a("--images-only")) recipeLog = await recipeCycle(data, options);
+  /* A run without credit is a failed run: exit non-zero so GENERATE.command
+   * stops after one round instead of three. */
+  if (recipeLog && recipeLog.noCredit) process.exit(2);
+  if (!a("--recipes-only")) imageLog = await cycleImages(data, options);
 
-  if (!options.sec) {
+  if (!options.dry) {
     title("8 · Republishing");
-    const r = Publisher.publier();
+    const r = Publisher.publish();
     const dist = path.join(root, "dist");
     fs.rmSync(path.join(dist, "batches"), { recursive: true, force: true });
     fs.mkdirSync(path.join(dist, "recipes"), { recursive: true });
     fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify(r.manifest, null, 2) + "\n");
-    fs.writeFileSync(path.join(dist, "safety.json"), JSON.stringify(r.securite) + "\n");
+    fs.writeFileSync(path.join(dist, "safety.json"), JSON.stringify(r.safety) + "\n");
     fs.writeFileSync(path.join(dist, "catalogue.json"), JSON.stringify(r.catalogue) + "\n");
     Object.keys(r.bodies).forEach(function (id) {
       fs.writeFileSync(path.join(dist, "recipes", id + ".json"), JSON.stringify(r.bodies[id]) + "\n");
@@ -454,37 +453,37 @@ async function principal() {
   }
 
   title("Summary");
-  if (jr) console.log("  recipes : " + jr.acceptees + " accepted, " + jr.rejetees.length + " rejected");
-  if (ji) console.log("  images  : " + ji.acceptees + " published, " + ji.rejetees.length + " rejected");
-  if (ji && ji.rejetees && ji.rejetees.length) {
-    const motifs = {};
-    ji.rejetees.forEach(function (r) {
+  if (recipeLog) console.log("  recipes: " + recipeLog.accepted + " accepted, " + recipeLog.rejected.length + " rejected");
+  if (imageLog) console.log("  images:  " + imageLog.accepted + " published, " + imageLog.rejected.length + " rejected");
+  if (imageLog && imageLog.rejected && imageLog.rejected.length) {
+    const reasons = {};
+    imageLog.rejected.forEach(function (r) {
       const m = /of the way down/.test(r.reason || "") ? "framing"
               : /the image shows|the vision is unsure|vision named/.test(r.reason || "") ? "an ingredient the recipe lacks"
               : /dish does not match|not identified/.test(r.reason || "") ? "the dish does not match"
               : "other";
-      motifs[m] = (motifs[m] || 0) + 1;
+      reasons[m] = (reasons[m] || 0) + 1;
     });
-    Object.keys(motifs).forEach(function (m) { console.log("     " + motifs[m] + " for " + m); });
+    Object.keys(reasons).forEach(function (m) { console.log("     " + reasons[m] + " for " + m); });
   }
-  if (ji && ji.photosARevoir) {
-    console.log("  " + ji.photosARevoir + " published but flagged — five minutes of your eyes:");
-    console.log("     node tools/photos-a-revoir.js");
+  if (imageLog && imageLog.photosToReview) {
+    console.log("  " + imageLog.photosToReview + " published but flagged — five minutes of your eyes:");
+    console.log("     node tools/photos-to-review.js");
   }
-  const revoir = (jr && jr.aRevoir.length) || 0;
-  if (revoir) console.log("  flagged : " + revoir + " recipe(s) carry a warning");
+  const flagged = (recipeLog && recipeLog.toReview.length) || 0;
+  if (flagged) console.log("  flagged: " + flagged + " recipe(s) carry a warning");
 
-  if (!options.sec) {
-    write("tools/cycle-log.json", { le: new Date().toISOString(), recettes: jr, images: ji });
-    console.log("  journal   : tools/cycle-log.json");
+  if (!options.dry) {
+    write("tools/cycle-log.json", { at: new Date().toISOString(), recipes: recipeLog, images: imageLog });
+    console.log("  log:     tools/cycle-log.json");
   }
 
-    /* The three numbers that decide whether a photo reaches the app: they must
+  /* The three numbers that decide whether a photo reaches the app: they must
    * agree. */
-  (function bilanPhotos() {
+  (function photoTally() {
     const fsx = require("fs");
     const folder = path.join(__dirname, "..", "images");
-    const surDisque = fsx.existsSync(folder)
+    const onDisk = fsx.existsSync(folder)
       ? fsx.readdirSync(folder).filter(function (f) { return /\.(png|jpe?g|webp)$/i.test(f); }).length
       : 0;
 
@@ -492,50 +491,50 @@ async function principal() {
     /* Named, not just counted: a number that does not match tells you
      * nothing about which recipe to look at. */
     const orphans = [];      /* manifest says done, file is not there */
-    const nonPubliees = [];    /* manifest says done, catalogue has no image */
+    const unpublished = [];    /* manifest says done, catalogue has no image */
     try {
       const man = JSON.parse(fsx.readFileSync(
         path.join(__dirname, "..", "generation", "images", "manifest.json"), "utf8"));
       Object.keys(man).forEach(function (k) {
         const e = man[k];
-        if (!(e && e.fichier && e.revisePar)) return;
+        if (!(e && e.file && e.reviewedBy)) return;
         entries++;
-        if (!fsx.existsSync(path.join(folder, e.fichier))) orphans.push(k + " -> " + e.fichier);
+        if (!fsx.existsSync(path.join(folder, e.file))) orphans.push(k + " -> " + e.file);
       });
     } catch (e) { /* none yet */ }
 
-    let publiees = 0;
+    let published = 0;
     try {
       const cat = JSON.parse(fsx.readFileSync(path.join(__dirname, "..", "dist", "catalogue.json"), "utf8"));
-      const avecImage = {};
-      cat.forEach(function (c) { if (c.image) { publiees++; avecImage[c.id] = 1; } });
+      const withImage = {};
+      cat.forEach(function (c) { if (c.image) { published++; withImage[c.id] = 1; } });
       try {
         const man = JSON.parse(fsx.readFileSync(
           path.join(__dirname, "..", "generation", "images", "manifest.json"), "utf8"));
         Object.keys(man).forEach(function (k) {
-          if (man[k] && man[k].fichier && man[k].revisePar && !avecImage[k]) nonPubliees.push(k);
+          if (man[k] && man[k].file && man[k].reviewedBy && !withImage[k]) unpublished.push(k);
         });
       } catch (e) { /* none */ }
     } catch (e) { /* not published yet */ }
 
     console.log("");
-    console.log("Photos — les trois nombres");
+    console.log("Photos — the three numbers");
     console.log("──────────────────────────");
-    console.log("  fichiers dans images/            " + surDisque);
-    console.log("  entrees completes du manifeste   " + entries);
-    console.log("  recettes publiees avec image     " + publiees);
+    console.log("  files in images/                 " + onDisk);
+    console.log("  complete manifest entries        " + entries);
+    console.log("  recipes published with a photo   " + published);
 
-    if (surDisque === entries && entries === publiees && surDisque > 0) {
+    if (onDisk === entries && entries === published && onDisk > 0) {
       console.log("");
-      console.log("  Les trois concordent. Pousse images/, generation/ et dist/.");
-    } else if (surDisque === 0) {
+      console.log("  The three agree. Push images/, generation/ and dist/.");
+    } else if (onDisk === 0) {
       console.log("");
-      console.log("  Aucune photo. Rien a pousser.");
+      console.log("  No photo. Nothing to push.");
     } else {
       console.log("");
-      console.log("  ILS NE CONCORDENT PAS.");
+      console.log("  THEY DO NOT AGREE.");
       console.log("");
-      if (entries < surDisque) {
+      if (entries < onDisk) {
         console.log("  Files exist with no manifest entry: the cycle");
         console.log("  was interrupted, or the vision rejected them. PHOTOS.command takes them again.");
       }
@@ -544,9 +543,9 @@ async function principal() {
         orphans.forEach(function (o) { console.log("    " + o); });
         console.log("  The file was deleted or never pushed. PHOTOS.command remakes it.");
       }
-      if (nonPubliees.length && !orphans.length) {
+      if (unpublished.length && !orphans.length) {
         console.log("  A photo is ready but its recipe is not in the published catalogue:");
-        nonPubliees.forEach(function (o) { console.log("    " + o); });
+        unpublished.forEach(function (o) { console.log("    " + o); });
         console.log("  The recipe left the pool, or is not in it yet. Nothing to do.");
       }
       console.log("");
@@ -560,7 +559,7 @@ async function principal() {
 }
 
 if (require.main === module) {
-  principal().catch(function (e) { console.error("Cycle interrompu : " + e.message); process.exit(1); });
+  run().catch(function (e) { console.error("Cycle interrupted: " + e.message); process.exit(1); });
 }
 
-module.exports = { cycleRecettes: cycleRecettes, cycleImages: cycleImages };
+module.exports = { recipeCycle: recipeCycle, cycleImages: cycleImages };

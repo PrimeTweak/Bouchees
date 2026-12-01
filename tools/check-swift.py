@@ -9,14 +9,14 @@ ROOT = os.path.join(os.path.dirname(__file__), "..", "ios", "App", "App")
 ROOT = os.path.abspath(ROOT)
 
 # Symbols provided by the frameworks — never reported as missing.
-CONNUS = set("""View Text Image Button Color Path Canvas GraphicsContext Circle Rectangle
+KNOWN = set("""View Text Image Button Color Path Canvas GraphicsContext Circle Rectangle
 Capsule RoundedRectangle LinearGradient ScrollView VStack HStack ZStack
 LazyVGrid LazyVStack GridItem Spacer Divider List Section.""".split())
 
 def swift_files():
     out = []
-    for base, _, noms in os.walk(ROOT):
-        for n in sorted(noms):
+    for base, _, idents in os.walk(ROOT):
+        for n in sorted(idents):
             if n.endswith(".swift"):
                 out.append(os.path.join(base, n))
     return out
@@ -73,7 +73,7 @@ def check():
             problems.append(f"type “{name}” declared {len(places)} times: {', '.join(places)}")
 
     # 4. types used but never defined
-    definis = set(definitions) | CONNUS
+    defined = set(definitions) | KNOWN
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
         candidates = set()
@@ -84,7 +84,7 @@ def check():
         for m in re.finditer(r'\b([A-Z]\w+)\s*\(', code):
             candidates.add(m.group(1))
         for c in sorted(candidates):
-            if c not in definis and not c.startswith(("NS", "UI", "CG", "CA", "AV", "SK", "JS")):
+            if c not in defined and not c.startswith(("NS", "UI", "CG", "CA", "AV", "SK", "JS")):
                 warnings.append(f"{filename}: “{c}” used but not defined in the project")
 
     # 5. couleurs d'assets
@@ -126,29 +126,29 @@ def check():
     # build.
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        lignes = code.split("\n")
+        src_lines = code.split("\n")
         # Only optionals declared at the top of a type, and only names that
         # are never re-declared as a non-optional elsewhere in the file — a
         # `let x: T` parameter in another struct shadows the property and.
-        optionnels = set(re.findall(r"(?:private\s+)?var\s+(\w+)\s*:\s*\w+\?", code))
-        redeclares = set(re.findall(r"\blet\s+(\w+)\s*:\s*\w+(?!\?)", code))
-        optionnels -= redeclares
-        for nom in optionnels:
-            for i, l in enumerate(lignes):
-                if not re.search(r"(?<![\w.?!])" + nom + r"\.\w", l):
+        optionals = set(re.findall(r"(?:private\s+)?var\s+(\w+)\s*:\s*\w+\?", code))
+        redeclared = set(re.findall(r"\blet\s+(\w+)\s*:\s*\w+(?!\?)", code))
+        optionals -= redeclared
+        for ident in optionals:
+            for i, l in enumerate(src_lines):
+                if not re.search(r"(?<![\w.?!])" + ident + r"\.\w", l):
                     continue
-                if re.search(r"(?:guard|if)\b[^\n]*\blet\s+" + nom + r"\b", l):
+                if re.search(r"(?:guard|if)\b[^\n]*\blet\s+" + ident + r"\b", l):
                     continue
-                if re.search(r"\b" + nom + r"[?!]\.", l):
+                if re.search(r"\b" + ident + r"[?!]\.", l):
                     continue
                 # a guard in the surrounding lines counts
-                contexte = "\n".join(lignes[max(0, i - 12):i + 1])
-                if re.search(r"(?:guard|if)\b[^\n]*\blet\s+" + nom + r"\b", contexte):
+                context = "\n".join(src_lines[max(0, i - 12):i + 1])
+                if re.search(r"(?:guard|if)\b[^\n]*\blet\s+" + ident + r"\b", context):
                     continue
-                if re.search(r"\bself\." + nom + r"\s*=", contexte):
+                if re.search(r"\bself\." + ident + r"\s*=", context):
                     continue
-                problems.append(f"{filename}:{i + 1}: '{nom}' is optional and is called "
-                                f"as '{nom}.…' with no guard let, if let, ?. or !")
+                problems.append(f"{filename}:{i + 1}: '{ident}' is optional and is called "
+                                f"as '{ident}.…' with no guard let, if let, ?. or !")
 
     # 7c. a style ternary whose two branches are different types: it refuses,
     # and the error it emits points at the whole expression rather than the
@@ -165,32 +165,32 @@ def check():
     # `return`.
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        lignes = code.split("\n")
-        for i, l in enumerate(lignes):
+        src_lines = code.split("\n")
+        for i, l in enumerate(src_lines):
             if not re.search(r"\bfunc\s+\w+", l):
                 continue
             # gather the declaration up to its opening brace
             decl, j = l, i
-            while "{" not in decl and j + 1 < len(lignes) and j - i < 5:
+            while "{" not in decl and j + 1 < len(src_lines) and j - i < 5:
                 j += 1
-                decl += " " + lignes[j]
+                decl += " " + src_lines[j]
             if "-> some View" not in decl:
                 continue
-            avant = [x.strip() for x in lignes[max(0, i - 6):i]]
-            if any(x.startswith("@ViewBuilder") for x in avant):
+            before_text = [x.strip() for x in src_lines[max(0, i - 6):i]]
+            if any(x.startswith("@ViewBuilder") for x in before_text):
                 continue
             indent = len(l) - len(l.lstrip())
-            corps = []
-            for k in range(j + 1, min(j + 60, len(lignes))):
-                if lignes[k].strip() == "}" and (len(lignes[k]) - len(lignes[k].lstrip())) == indent:
+            body_lines = []
+            for k in range(j + 1, min(j + 60, len(src_lines))):
+                if src_lines[k].strip() == "}" and (len(src_lines[k]) - len(src_lines[k].lstrip())) == indent:
                     break
-                corps.append(lignes[k])
-            texte = "\n".join(corps)
-            if not texte.strip():
+                body_lines.append(src_lines[k])
+            text = "\n".join(body_lines)
+            if not text.strip():
                 continue
-            if re.search(r"^\s*return\b", texte, re.M):
+            if re.search(r"^\s*return\b", text, re.M):
                 continue
-            premier = next((x for x in corps if x.strip()), "")
+            premier = next((x for x in body_lines if x.strip()), "")
             if re.match(r"\s*(if|switch)\b", premier):
                 problems.append(f"{filename}:{i + 1}: '-> some View' with an if/switch body and "
                                 f"no return — it needs @ViewBuilder directly above the func")
@@ -202,64 +202,64 @@ def check():
     struct_defaults = {}
     for path_, (_, code) in sources.items():
         for m in re.finditer(r"struct (\w+): View \{((?:.|\n)*?)\n\}", code):
-            nom, corps = m.group(1), m.group(2)
-            if re.search(r"\binit\s*\(", corps):
+            ident, body_lines = m.group(1), m.group(2)
+            if re.search(r"\binit\s*\(", body_lines):
                 continue          # a custom init changes the labels
             # Property wrappers count as init parameters too — @Binding,
             # @State with no default, @Environment — and `var body: some View`
             # is not a field at all.
-            champs = set(re.findall(
+            fields = set(re.findall(
                 r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:private\s+)?(?:let|var)\s+(\w+)\s*[:=]",
-                corps, re.M))
-            champs.discard("body")
+                body_lines, re.M))
+            fields.discard("body")
             # A stored property with a default value makes its argument
             # optional at the call site.
-            defauts = set(re.findall(
+            defaults = set(re.findall(
                 r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:private\s+)?var\s+(\w+)\s*(?::[^=\n]+)?=",
-                corps, re.M))
+                body_lines, re.M))
             # A property wrapper supplies its own value too.
             # A wrapped property is out of the memberwise init only when it is
             # private. A public `@State var profile` takes `profile:` as its
             # initial value — ProfileEditor(profile:) is legal Swift.
-            enveloppes = set(re.findall(
+            wrappers = set(re.findall(
                 r"^\s*@(?:State|Environment|FocusState|AppStorage)\b[^\n]*\bprivate\s+(?:var)\s+(\w+)",
-                corps, re.M)) | set(re.findall(
+                body_lines, re.M)) | set(re.findall(
                 r"^\s*@(?:Environment|FocusState)\b[^\n]*\b(?:var)\s+(\w+)",
-                corps, re.M))
-            champs -= enveloppes
+                body_lines, re.M))
+            fields -= wrappers
             # A computed property is not an init parameter: it is followed by
             # `{` on its own line or the next — the same distinction the
             # ViewBuilder rule already makes.
-            lignes_corps = corps.split("\n")
-            calculees = set()
-            for idx, lc in enumerate(lignes_corps):
+            body_rows = body_lines.split("\n")
+            computed = set()
+            for idx, lc in enumerate(body_rows):
                 mm = re.match(r"\s*(?:private\s+)?var\s+(\w+)\s*:", lc)
                 if not mm:
                     continue
-                suite = lc[mm.end():].strip()
-                suivante = (lignes_corps[idx + 1] if idx + 1 < len(lignes_corps) else "").strip()
-                if suite.endswith("{") or suivante.startswith("{"):
-                    calculees.add(mm.group(1))
-            champs -= calculees
-            if champs:
-                struct_fields[nom] = champs
-                struct_defaults[nom] = defauts & champs
+                remainder = lc[mm.end():].strip()
+                next_line = (body_rows[idx + 1] if idx + 1 < len(body_rows) else "").strip()
+                if remainder.endswith("{") or next_line.startswith("{"):
+                    computed.add(mm.group(1))
+            fields -= computed
+            if fields:
+                struct_fields[ident] = fields
+                struct_defaults[ident] = defaults & fields
 
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
         for i, l in enumerate(code.split("\n"), 1):
             for m in re.finditer(r"\b([A-Z]\w+)\(([^()]*)\)", l):
-                nom, args = m.group(1), m.group(2)
-                if nom not in struct_fields or not args.strip():
+                ident, args = m.group(1), m.group(2)
+                if ident not in struct_fields or not args.strip():
                     continue
                 labels = re.findall(r"(?:^|,)\s*(\w+)\s*:", args)
                 if len(labels) != len([a for a in args.split(",") if a.strip()]):
                     continue      # a positional argument: not a memberwise init
-                inconnus = [x for x in labels if x not in struct_fields[nom]]
-                if inconnus:
-                    attendus = ", ".join(sorted(struct_fields[nom]))
-                    problems.append(f"{filename}:{i}: {nom}({inconnus[0]}:) — that struct "
-                                    f"declares no '{inconnus[0]}'  (it has: {attendus})")
+                unknown = [x for x in labels if x not in struct_fields[ident]]
+                if unknown:
+                    expected = ", ".join(sorted(struct_fields[ident]))
+                    problems.append(f"{filename}:{i}: {ident}({unknown[0]}:) — that struct "
+                                    f"declares no '{unknown[0]}'  (it has: {expected})")
 
 
                 # What stays is the half that works: a label the struct does
@@ -268,7 +268,7 @@ def check():
     signatures = {}
     for path_, (_, code) in sources.items():
         for m in re.finditer(r"func (\w+)\(([^)]*)\)", code):
-            nom, params = m.group(1), m.group(2)
+            ident, params = m.group(1), m.group(2)
             if not params.strip():
                 continue
             etiquettes = []
@@ -279,8 +279,8 @@ def check():
                     ok = False
                     break
                 etiquettes.append(mm.group(1))
-            if ok and nom not in signatures:
-                signatures[nom] = etiquettes
+            if ok and ident not in signatures:
+                signatures[ident] = etiquettes
 
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
@@ -289,19 +289,19 @@ def check():
             # anchor the rule matches JSONEncoder().encode(x) against a same-
             # named project function and cries wolf.
             for m in re.finditer(r"\betat\.(\w+)\(([^()]*)\)", l):
-                nom, args = m.group(1), m.group(2)
-                if nom not in signatures or not args.strip():
+                ident, args = m.group(1), m.group(2)
+                if ident not in signatures or not args.strip():
                     continue
-                attendues = signatures[nom]
-                donnees = [x.strip().split(":")[0].strip() if ":" in x else "_"
+                expected_labels = signatures[ident]
+                given = [x.strip().split(":")[0].strip() if ":" in x else "_"
                            for x in args.split(",") if x.strip()]
-                if len(donnees) != len(attendues):
+                if len(given) != len(expected_labels):
                     continue
-                for d, at in zip(donnees, attendues):
+                for d, at in zip(given, expected_labels):
                     if at == "_" or d == at:
                         continue
-                    problems.append(f"{filename}:{i}: {nom}({d}:) — that function expects "
-                                    f"'{at}:'  (full labels: {', '.join(attendues)})")
+                    problems.append(f"{filename}:{i}: {ident}({d}:) — that function expects "
+                                    f"'{at}:'  (full labels: {', '.join(expected_labels)})")
                     break
 
     # 7g. a Sendable struct holding a non-Sendable SwiftUI type:
@@ -310,12 +310,12 @@ def check():
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
         for m in re.finditer(r"struct (\w+)[^{]*\bSendable\b[^{]*\{((?:.|\n)*?)\n\}", code):
-            nom, corps = m.group(1), m.group(2)
-            ligne = code[:m.start()].count("\n") + 1
+            ident, body_lines = m.group(1), m.group(2)
+            line_no = code[:m.start()].count("\n") + 1
             for t in NON_SENDABLE:
-                mm = re.search(r"^\s*(?:let|var)\s+(\w+)\s*:\s*" + t + r"\b", corps, re.M)
+                mm = re.search(r"^\s*(?:let|var)\s+(\w+)\s*:\s*" + t + r"\b", body_lines, re.M)
                 if mm:
-                    problems.append(f"{filename}:{ligne}: struct {nom} is Sendable but stores "
+                    problems.append(f"{filename}:{line_no}: struct {ident} is Sendable but stores "
                                     f"'{mm.group(1)}: {t}', which is not — a warning now, "
                                     f"an error in Swift 6")
                     break
@@ -326,28 +326,28 @@ def check():
     namespaces = {}
     for path_, (_, code) in sources.items():
         for m in re.finditer(r"enum (\w+) \{((?:.|\n)*?)\n\}", code):
-            nom, corps = m.group(1), m.group(2)
-            membres = set(re.findall(
-                r"^\s*(?:public\s+)?static\s+(?:let|var|func)\s+(\w+)", corps, re.M))
+            ident, body_lines = m.group(1), m.group(2)
+            members = set(re.findall(
+                r"^\s*(?:public\s+)?static\s+(?:let|var|func)\s+(\w+)", body_lines, re.M))
             # a case is a member too
-            for c in re.findall(r"^\s*case\s+([\w,\s]+)", corps, re.M):
-                membres |= {x.strip().split("(")[0] for x in c.split(",") if x.strip()}
-            if membres:
-                namespaces[nom] = namespaces.get(nom, set()) | membres
+            for c in re.findall(r"^\s*case\s+([\w,\s]+)", body_lines, re.M):
+                members |= {x.strip().split("(")[0] for x in c.split(",") if x.strip()}
+            if members:
+                namespaces[ident] = namespaces.get(ident, set()) | members
 
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
         for i, l in enumerate(code.split("\n"), 1):
             for m in re.finditer(r"\b([A-Z]\w+)\.(\w+)\b", l):
-                ns, membre = m.group(1), m.group(2)
-                if ns not in namespaces or membre in namespaces[ns]:
+                ns, member = m.group(1), m.group(2)
+                if ns not in namespaces or member in namespaces[ns]:
                     continue
                 # `self` and type-level things are not members
-                if membre in ("self", "Type", "init", "allCases"):
+                if member in ("self", "Type", "init", "allCases"):
                     continue
-                proches = sorted(namespaces[ns])[:6]
-                problems.append(f"{filename}:{i}: {ns}.{membre} — that namespace has no "
-                                f"'{membre}'  (it has: {', '.join(proches)}…)")
+                closest = sorted(namespaces[ns])[:6]
+                problems.append(f"{filename}:{i}: {ns}.{member} — that namespace has no "
+                                f"'{member}'  (it has: {', '.join(closest)}…)")
                 break
 
     # 7i. strokeBorder on a type-erased shape: anyShape erases that
@@ -355,11 +355,11 @@ def check():
     # member, not the erasure that caused it.
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        lignes = code.split("\n")
+        src_lines = code.split("\n")
         # names bound to AnyShape in this file
         erased = set(re.findall(r"(?:var|let)\s+(\w+)\s*:\s*AnyShape", code))
         erased |= set(re.findall(r"(\w+)\s*=\s*AnyShape\(", code))
-        for i, l in enumerate(lignes, 1):
+        for i, l in enumerate(src_lines, 1):
             m = re.search(r"\b(\w+)\.strokeBorder\b", l)
             if m and m.group(1) in erased:
                 problems.append(f"{filename}:{i}: {m.group(1)}.strokeBorder — that value is "
@@ -392,39 +392,39 @@ def check():
         # split into top-level type bodies
         for m in re.finditer(r"^(?:final\s+)?(?:public\s+)?(?:class|struct|enum|actor)\s+(\w+)[^\{]*\{",
                              code, re.M):
-            debut = m.end()
-            prof, fin = 1, len(code)
-            for i in range(debut, len(code)):
-                if code[i] == "{": prof += 1
+            start_at = m.end()
+            brace_depth, end_at = 1, len(code)
+            for i in range(start_at, len(code)):
+                if code[i] == "{": brace_depth += 1
                 elif code[i] == "}":
-                    prof -= 1
-                    if prof == 0: fin = i; break
-            corps = code[debut:fin]
+                    brace_depth -= 1
+                    if brace_depth == 0: end_at = i; break
+            body_lines = code[start_at:end_at]
             # only declarations at this type's own level, not nested ones
-            vus = {}
+            seen = {}
             for d in re.finditer(r"^    (?:@\w+(?:\([^)]*\))?\s+)*"
                                  r"(?:private\(set\)\s+)?(?:private\s+|public\s+)?"
-                                 r"(?:static\s+)?(?:var|let)\s+(\w+)\b", corps, re.M):
-                nom = d.group(1)
-                ligne = code[:debut + d.start()].count("\n") + 1
-                if nom in vus:
-                    problems.append(f"{filename}:{ligne}: '{nom}' is declared twice in "
-                                    f"{m.group(1)} (first at line {vus[nom]})")
+                                 r"(?:static\s+)?(?:var|let)\s+(\w+)\b", body_lines, re.M):
+                ident = d.group(1)
+                line_no = code[:start_at + d.start()].count("\n") + 1
+                if ident in seen:
+                    problems.append(f"{filename}:{line_no}: '{ident}' is declared twice in "
+                                    f"{m.group(1)} (first at line {seen[ident]})")
                 else:
-                    vus[nom] = ligne
+                    seen[ident] = line_no
 
     # 7l. a hardcoded colour on a view that also carries glass: semantic
     # styles (.primary, .secondary, .tertiary) are the point and are allowed.
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        lignes = code.split("\n")
-        for i, l in enumerate(lignes):
+        src_lines = code.split("\n")
+        for i, l in enumerate(src_lines):
             if ".glass(" not in l and ".glassEffect(" not in l:
                 continue
             # walk back over the chain this modifier belongs to
             for j in range(max(0, i - 8), i):
-                m = re.search(r"\.foregroundStyle\(\s*\.(white|black)\b", lignes[j])
-                if m and "Text(" in "\n".join(lignes[max(0, j - 3):j + 1]) + lignes[j]:
+                m = re.search(r"\.foregroundStyle\(\s*\.(white|black)\b", src_lines[j])
+                if m and "Text(" in "\n".join(src_lines[max(0, j - 3):j + 1]) + src_lines[j]:
                     problems.append(
                         f"{filename}:{j + 1}: .foregroundStyle(.{m.group(1)}) on text that "
                         f"sits on glass — use .primary and let the material pick the "
@@ -435,7 +435,7 @@ def check():
     ACCENTS = "àâäçèéêëîïôùûœ"
     # The product name, words English borrowed, and French quoted AS DATA —
     # a label example is the thing being described, not prose.
-    PERMIS = ("Bouchées", "Bouchée", "bouchée", "purée", "sauté", "café", "crêpe",
+    ALLOWED = ("Bouchées", "Bouchée", "bouchée", "purée", "sauté", "café", "crêpe",
               "Arôme", "François")
     # French quoted AS DATA is the exception, and it is marked rather than
     # guessed: a line ending in `// label text` holds words printed on a
@@ -447,10 +447,10 @@ def check():
                 continue
             if l.rstrip().endswith("// label text"):
                 continue
-            reste = l
-            for mot in PERMIS:
-                reste = reste.replace(mot, "")
-            if any(c in reste for c in ACCENTS):
+            rest = l
+            for word in ALLOWED:
+                rest = rest.replace(word, "")
+            if any(c in rest for c in ACCENTS):
                 problems.append(f"{filename}:{i}: French in the code — "
                                 f"everything inside the code is in English")
 
@@ -460,16 +460,16 @@ def check():
     # are drawn correctly and receive nothing.
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        lignes = code.split("\n")
-        profondeur = None
-        for i, l in enumerate(lignes, 1):
+        src_lines = code.split("\n")
+        nesting = None
+        for i, l in enumerate(src_lines, 1):
             if "NavigationStack" in l and "{" in l:
-                profondeur = 0
-            if profondeur is None:
+                nesting = 0
+            if nesting is None:
                 continue
-            profondeur += l.count("{") - l.count("}")
-            if profondeur <= 0:
-                profondeur = None
+            nesting += l.count("{") - l.count("}")
+            if nesting <= 0:
+                nesting = None
                 continue
             if ".safeAreaInset(edge: .top" in l:
                 problems.append(f"{filename}:{i}: safeAreaInset(.top) inside a "
@@ -483,13 +483,13 @@ def check():
         filename = os.path.basename(path_)
         if "GeometryReader" not in code:
             continue
-        etats = set(re.findall(r"@State private var (\w+): CGFloat", code))
-        for nom in etats:
-            ecrit = re.search(r"\b" + nom + r"\s*=\s*\w+\.size\.(width|height)", code)
-            cadre = re.search(r"\.frame\((?:width|height):\s*" + nom + r"\b", code)
-            if ecrit and cadre:
-                ligne = code[:cadre.start()].count("\n") + 1
-                problems.append(f"{filename}:{ligne}: '{nom}' is written from a "
+        states = set(re.findall(r"@State private var (\w+): CGFloat", code))
+        for ident in states:
+            written = re.search(r"\b" + ident + r"\s*=\s*\w+\.size\.(width|height)", code)
+            frame_match = re.search(r"\.frame\((?:width|height):\s*" + ident + r"\b", code)
+            if written and frame_match:
+                line_no = code[:frame_match.start()].count("\n") + 1
+                problems.append(f"{filename}:{line_no}: '{ident}' is written from a "
                                 f"GeometryReader and used as a frame — that is a "
                                 f"layout feedback loop; use a Layout instead")
 
@@ -501,8 +501,8 @@ def check():
             continue
         for m in re.finditer(r"\.padding\(\.bottom,\s*(\d+)\)", code):
             if int(m.group(1)) > 40:
-                ligne = code[:m.start()].count("\n") + 1
-                problems.append(f"{filename}:{ligne}: padding(.bottom, {m.group(1)}) on "
+                line_no = code[:m.start()].count("\n") + 1
+                problems.append(f"{filename}:{line_no}: padding(.bottom, {m.group(1)}) on "
                                 f"content that already has a safeAreaInset(.bottom) — "
                                 f"two reservations for one bar")
 
@@ -511,14 +511,14 @@ def check():
     SWIFTUI_NAMES = {"Layout", "View", "Shape", "Animation", "Alignment", "Color",
                      "Font", "Image", "Text", "Group", "Section", "List", "Label",
                      "Gesture", "Edge", "Axis", "Material", "Visibility"}
-    ombres = set()
+    shadowed = set()
     for path_, (_, code) in sources.items():
         for m in re.finditer(r"^(?:final\s+)?(?:public\s+)?(?:struct|enum|class|protocol)\s+(\w+)",
                              code, re.M):
             if m.group(1) in SWIFTUI_NAMES:
-                ombres.add(m.group(1))
+                shadowed.add(m.group(1))
 
-    if ombres:
+    if shadowed:
         for path_, (_, code) in sources.items():
             filename = os.path.basename(path_)
             for i, l in enumerate(code.split("\n"), 1):
@@ -526,7 +526,7 @@ def check():
                 if not m:
                     continue
                 for conf in [c.strip() for c in m.group(1).split(",")]:
-                    if conf in ombres:
+                    if conf in shadowed:
                         problems.append(f"{filename}:{i}: conforming to '{conf}', which this "
                                         f"project also defines — write SwiftUI.{conf} or the "
                                         f"compiler picks the local one")
@@ -541,8 +541,8 @@ def check():
         photo = ("heroPhoto" in code or "detailPhoto" in code
                  or "CameraPreview" in code)
         if not photo:
-            ligne = code[:code.find("ignoresSafeArea(.container, edges: .top)")].count("\n") + 1
-            problems.append(f"{filename}:{ligne}: ignoresSafeArea(.top) with no "
+            line_no = code[:code.find("ignoresSafeArea(.container, edges: .top)")].count("\n") + 1
+            problems.append(f"{filename}:{line_no}: ignoresSafeArea(.top) with no "
                             f"full-bleed image — it switches off the scroll edge "
                             f"effect and the status bar stops being legible")
 
@@ -558,34 +558,34 @@ def check():
             for d in re.finditer(r"@ViewBuilder\s+(?:var|let)\s+(\w+)\s*:", m.group(2)):
                 builders.setdefault(m.group(1), set()).add(d.group(1))
 
-        for _, (autre, _) in sources.items():
+        for _, (other_source, _) in sources.items():
             for typ, props in builders.items():
                 for prop in props:
                     for m in re.finditer(re.escape(typ) + r"\s*\(\s*" + re.escape(prop)
-                                         + r"\s*:\s*([^)]*)\)", autre):
+                                         + r"\s*:\s*([^)]*)\)", other_source):
                         arg = m.group(1).strip()
                         if arg and not arg.startswith("{"):
-                            ligne = autre[:m.start()].count("\n") + 1
+                            line_no = other_source[:m.start()].count("\n") + 1
                             problems.append(
-                                f"{filename}:{ligne}: {typ}({prop}:) is given a value, but "
+                                f"{filename}:{line_no}: {typ}({prop}:) is given a value, but "
                                 f"'{prop}' is @ViewBuilder — the initialiser expects a "
                                 f"closure; drop the attribute or pass a closure")
 
     # 7t. more than one NavigationStack in the app: screens are content.
-    PRESENTEES = ("ProfileEditor", "PaywallScreen", "SubstitutionRuleSheet",
+    PRESENTED = ("ProfileEditor", "PaywallScreen", "SubstitutionRuleSheet",
                   "ChildPickerSheet", "SearchSheet", "TagFlow")
     stacks = []
     for path_, (_, code) in sources.items():
         if "TabView" in code:
             continue
         for m in re.finditer(r"NavigationStack\s*[({]", code):
-            avant = code[:m.start()]
-            proprios = re.findall(r"(?:^|\n)(?:private )?(?:struct|final class|class) (\w+)",
-                                  avant)
-            if proprios and proprios[-1] in PRESENTEES:
+            before_text = code[:m.start()]
+            owners = re.findall(r"(?:^|\n)(?:private )?(?:struct|final class|class) (\w+)",
+                                  before_text)
+            if owners and owners[-1] in PRESENTED:
                 continue
-            ligne = avant.count("\n") + 1
-            stacks.append(f"{os.path.basename(path_)}:{ligne}")
+            line_no = before_text.count("\n") + 1
+            stacks.append(f"{os.path.basename(path_)}:{line_no}")
     if len(stacks) > 1:
         problems.append("more than one NavigationStack: " + ", ".join(stacks) +
                         " — a stack resets the safe area, so the tab bar inset "
@@ -596,23 +596,23 @@ def check():
     # used across files but declared inside another type.
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        lignes = code.split("\n")
-        prof = 0
-        for i, l in enumerate(lignes, 1):
+        src_lines = code.split("\n")
+        brace_depth = 0
+        for i, l in enumerate(src_lines, 1):
             m = re.match(r"\s+(?:public )?(?:enum|struct|final class|class|protocol) (\w+)", l)
-            if m and prof > 0 and not l.startswith("    private"):
-                nom = m.group(1)
+            if m and brace_depth > 0 and not l.startswith("    private"):
+                ident = m.group(1)
                 # used from another file?
                 # Used UNQUALIFIED elsewhere is the failure. A qualified use
                 # — AppState.ProfileTally — is exactly what nesting is for.
-                nu = re.compile(r"(?<![.\w])" + re.escape(nom) + r"\b")
-                ailleurs = any(nu.search(c) for p2, (_, c) in sources.items()
+                bare = re.compile(r"(?<![.\w])" + re.escape(ident) + r"\b")
+                elsewhere = any(bare.search(c) for p2, (_, c) in sources.items()
                                if p2 != path_)
-                if ailleurs and len(nom) > 3:
-                    problems.append(f"{filename}:{i}: '{nom}' is declared inside another "
+                if elsewhere and len(ident) > 3:
+                    problems.append(f"{filename}:{i}: '{ident}' is declared inside another "
                                     f"type but used from other files — nesting makes it "
-                                    f"Outer.{nom}, which nothing else can see")
-            prof += l.count("{") - l.count("}")
+                                    f"Outer.{ident}, which nothing else can see")
+            brace_depth += l.count("{") - l.count("}")
 
     # 7v. a unicode escape without braces: `\\u00e9` is not an escape at all,
     # and the compiler says "expected hexadecimal code in braces" three times
@@ -638,13 +638,13 @@ def check():
         for m in re.finditer(r"\.padding\(\.top,\s*(\d+)\)", code):
             if int(m.group(1)) <= 30:
                 continue
-            avant = code[max(0, m.start() - 400):m.start()]
-            barre = any(k in avant for k in ("CookingContextHeader", "softTopBar",
+            before_text = code[max(0, m.start() - 400):m.start()]
+            has_bar = any(k in before_text for k in ("CookingContextHeader", "softTopBar",
                                              "topBar", "MessageBanner", "toolbar"))
-            if not barre:
+            if not has_bar:
                 continue
-            ligne = code[:m.start()].count("\n") + 1
-            problems.append(f"{filename}:{ligne}: padding(.top, {m.group(1)}) in a file "
+            line_no = code[:m.start()].count("\n") + 1
+            problems.append(f"{filename}:{line_no}: padding(.top, {m.group(1)}) in a file "
                             f"that ignores the safe area — that is a guessed status bar "
                             f"height; let the safe area supply it")
 
@@ -653,14 +653,14 @@ def check():
     # under "Start cooking" and above the tab bar.
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        lignes = code.split("\n")
-        for i, l in enumerate(lignes, 1):
+        src_lines = code.split("\n")
+        for i, l in enumerate(src_lines, 1):
             if "LinearGradient" not in l:
                 continue
-            fenetre = "\n".join(lignes[max(0, i - 6):i + 2])
-            if "Tone.canvas" not in fenetre:
+            window = "\n".join(src_lines[max(0, i - 6):i + 2])
+            if "Tone.canvas" not in window:
                 continue
-            if re.search(r"\.padding\(\.horizontal,\s*\d+\)", fenetre):
+            if re.search(r"\.padding\(\.horizontal,\s*\d+\)", window):
                 problems.append(f"{filename}:{i}: a canvas fade with horizontal padding — "
                                 f"its edges draw a box; a fade must span the screen")
 
@@ -669,32 +669,32 @@ def check():
     # and the sheet never opened.
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        lignes = code.split("\n")
-        for i, l in enumerate(lignes, 1):
+        src_lines = code.split("\n")
+        for i, l in enumerate(src_lines, 1):
             if ".sheet(isPresented:" not in l and ".sheet(item:" not in l:
                 continue
             # Walk back over the UNBROKEN modifier chain — consecutive lines
             # starting with a dot — and look at what it hangs off.
             j = i - 2
-            while j >= 0 and lignes[j].strip().startswith("."):
+            while j >= 0 and src_lines[j].strip().startswith("."):
                 j -= 1
             if j < 0:
                 continue
 
             # More closing braces than that means a List or a Section ended,
             # and the sheet correctly belongs to the screen.
-            creux = len(lignes[j]) - len(lignes[j].lstrip())
-            if not lignes[j].strip().startswith("}"):
+            base_indent = len(src_lines[j]) - len(src_lines[j].lstrip())
+            if not src_lines[j].strip().startswith("}"):
                 continue
-            proprietaire = None
+            owner = None
             for k in range(j - 1, max(-1, j - 30), -1):
-                indent = len(lignes[k]) - len(lignes[k].lstrip())
-                if indent == creux and re.match(r"\s*Button\s*[({]", lignes[k]):
-                    proprietaire = k
+                indent = len(src_lines[k]) - len(src_lines[k].lstrip())
+                if indent == base_indent and re.match(r"\s*Button\s*[({]", src_lines[k]):
+                    owner = k
                     break
-                if indent < creux:
+                if indent < base_indent:
                     break
-            if proprietaire is None:
+            if owner is None:
                 continue
 
             problems.append(f"{filename}:{i}: a .sheet on the Button that opens it — "
@@ -708,37 +708,37 @@ def check():
     for path_, (_, code) in sources.items():
         for m in re.finditer(r"\nstruct (\w+): [^\n]*(?:Codable|Sendable)[^\n]*\{"
                              r"((?:\n    (?:let|var) [^\n]*)+)", code):
-            champs = set(re.findall(r"(?:let|var) (\w+)", m.group(2)))
-            modeles[m.group(1)] = champs
+            fields = set(re.findall(r"(?:let|var) (\w+)", m.group(2)))
+            modeles[m.group(1)] = fields
 
     # Computed properties live in extensions and in the rest of the body, so
     # the stored-property list alone is not the type's surface. Everything
     # declared anywhere for that type counts.
     for path_, (_, code) in sources.items():
-        for nom in list(modeles):
-            for m in re.finditer(r"extension " + nom + r"\b[^\n]*\{"
+        for ident in list(modeles):
+            for m in re.finditer(r"extension " + ident + r"\b[^\n]*\{"
                                  r"((?:.|\n)*?)\n\}", code):
-                modeles[nom] |= set(re.findall(r"(?:let|var|func) (\w+)", m.group(1)))
-            for m in re.finditer(r"\nstruct " + nom + r":[^\n]*\{((?:.|\n)*?)\n\}", code):
-                modeles[nom] |= set(re.findall(r"(?:let|var|func) (\w+)", m.group(1)))
+                modeles[ident] |= set(re.findall(r"(?:let|var|func) (\w+)", m.group(1)))
+            for m in re.finditer(r"\nstruct " + ident + r":[^\n]*\{((?:.|\n)*?)\n\}", code):
+                modeles[ident] |= set(re.findall(r"(?:let|var|func) (\w+)", m.group(1)))
 
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        for nom, champs in modeles.items():
+        for ident, fields in modeles.items():
             # find locals typed as this model, then check what is read off them
-            for var in set(re.findall(r"(?:let|var) (\w+): " + nom + r"\??\b", code)):
+            for var in set(re.findall(r"(?:let|var) (\w+): " + ident + r"\??\b", code)):
                 for m in re.finditer(r"\b" + var + r"\??\.(\w+)", code):
-                    membre = m.group(1)
-                    if membre in champs or membre in ("self",):
+                    member = m.group(1)
+                    if member in fields or member in ("self",):
                         continue
                     # methods and protocol members are not stored properties
-                    apres = code[m.end():m.end() + 1]
-                    if apres == "(":
+                    after_text = code[m.end():m.end() + 1]
+                    if after_text == "(":
                         continue
-                    ligne = code[:m.start()].count("\n") + 1
-                    problems.append(f"{filename}:{ligne}: {var}.{membre} — {nom} "
-                                    f"declares no '{membre}'  (it has: "
-                                    f"{', '.join(sorted(champs))})")
+                    line_no = code[:m.start()].count("\n") + 1
+                    problems.append(f"{filename}:{line_no}: {var}.{member} — {ident} "
+                                    f"declares no '{member}'  (it has: "
+                                    f"{', '.join(sorted(fields))})")
 
     # 7aa. glass INSIDE a Button's label: inside a label it sits between the
     # finger and the button, so the control needs two taps — measured four
@@ -746,18 +746,18 @@ def check():
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
         for m in re.finditer(r"\blabel:\s*\{", code):
-            prof = 0
+            brace_depth = 0
             i = m.end() - 1
             for j in range(i, min(len(code), i + 2400)):
                 if code[j] == "{":
-                    prof += 1
+                    brace_depth += 1
                 elif code[j] == "}":
-                    prof -= 1
-                    if prof == 0:
+                    brace_depth -= 1
+                    if brace_depth == 0:
                         if re.search(r"\.glass\(", code[i:j]):
-                            ligne = code[:m.start()].count("\n") + 1
+                            line_no = code[:m.start()].count("\n") + 1
                             problems.append(
-                                f"{filename}:{ligne}: .glass() inside a label: "
+                                f"{filename}:{line_no}: .glass() inside a label: "
                                 f"block — a glass container swallows the first "
                                 f"touch; put it on the Button instead")
                         break
@@ -768,24 +768,24 @@ def check():
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
         for m in re.finditer(r"\.overlay\s*(?:\([^)]*\)\s*)?\{", code):
-            prof = 0
+            brace_depth = 0
             i = m.end() - 1
             for j in range(i, min(len(code), i + 1600)):
                 if code[j] == "{":
-                    prof += 1
+                    brace_depth += 1
                 elif code[j] == "}":
-                    prof -= 1
-                    if prof == 0:
-                        corps = code[i:j]
+                    brace_depth -= 1
+                    if brace_depth == 0:
+                        body_lines = code[i:j]
                         # a state-driven reveal, not a static decoration A
                         # badge inside a FIXED-HEIGHT container reserves
                         # nothing because nothing needs reserving — the frame.
-                        revele = re.search(r"\bif\s+(?:show|expand|open|reveal)\w*\b",
-                                           corps, re.I)
-                        if revele and len(corps) > 120:
-                            ligne = code[:m.start()].count("\n") + 1
+                        revealed = re.search(r"\bif\s+(?:show|expand|open|reveal)\w*\b",
+                                           body_lines, re.I)
+                        if revealed and len(body_lines) > 120:
+                            line_no = code[:m.start()].count("\n") + 1
                             problems.append(
-                                f"{filename}:{ligne}: an .overlay that appears on "
+                                f"{filename}:{line_no}: an .overlay that appears on "
                                 f"state — an overlay reserves no height, so what "
                                 f"it reveals lands across the content below; put "
                                 f"it in the layout")
@@ -799,20 +799,20 @@ def check():
         prives = set(re.findall(r"\n\s*private func (\w+)\s*\(", code))
         # every name that was private in this file at some point in the chain
         for m in re.finditer(r"(?<![.\w])(\w+)\s*\(", code):
-            nom = m.group(1)
-            if nom[0].isupper() or len(nom) < 4:
+            ident = m.group(1)
+            if ident[0].isupper() or len(ident) < 4:
                 continue
             # Swift keywords that take a parenthesis and are not helpers.
             # `return (a, b)` and `guard (…)` are keywords before a tuple or a
             # parenthesised expression, not calls.
-            if nom in ("init", "self", "super", "some", "type", "deinit",
+            if ident in ("init", "self", "super", "some", "type", "deinit",
                        "subscript", "throws", "rethrows", "await", "async",
                        "repeat", "defer", "catch", "where", "case", "return",
                        "guard", "if", "while", "switch", "for", "in", "try"):
                 continue
             # Free functions the frameworks provide. A name declared nowhere
             # in the file is normal for these; the rule is about OUR helpers.
-            if nom in ("withAnimation", "modifier", "sqrt", "round", "floor",
+            if ident in ("withAnimation", "modifier", "sqrt", "round", "floor",
                        "ceil", "sin", "cos", "atan2", "pow", "zip", "stride",
                        "dump", "assert", "precondition", "fatalError",
                        "withCheckedContinuation", "withTaskGroup",
@@ -827,19 +827,19 @@ def check():
                        "swift", "os", "arch"):
                 continue
             # declared anywhere in this file, private or not?
-            if re.search(r"\bfunc " + re.escape(nom) + r"\s*[(<]", code):
+            if re.search(r"\bfunc " + re.escape(ident) + r"\s*[(<]", code):
                 continue
             # a local closure or a parameter with this name?
-            if re.search(r"\b(?:let|var)\s+" + re.escape(nom) + r"\b", code):
+            if re.search(r"\b(?:let|var)\s+" + re.escape(ident) + r"\b", code):
                 continue
-            if re.search(r"\b" + re.escape(nom) + r"\s*:\s*\(", code):
+            if re.search(r"\b" + re.escape(ident) + r"\s*:\s*\(", code):
                 continue
             # only flag names that LOOK like this file's own helpers: they
             # appear exactly once, as a call, and nowhere else
-            if len(re.findall(r"\b" + re.escape(nom) + r"\b", code)) != 1:
+            if len(re.findall(r"\b" + re.escape(ident) + r"\b", code)) != 1:
                 continue
-            ligne = code[:m.start()].count("\n") + 1
-            problems.append(f"{filename}:{ligne}: {nom}(…) is called but declared "
+            line_no = code[:m.start()].count("\n") + 1
+            problems.append(f"{filename}:{line_no}: {ident}(…) is called but declared "
                             f"nowhere in this file — a helper that was deleted "
                             f"while a call survived")
 
@@ -850,24 +850,24 @@ def check():
         for m in re.finditer(r"switch\s+(\w*[Aa]uthoriz\w*|\w*[Pp]ermission\w*)\s*\{",
                              code):
             # the closing brace of the switch
-            prof = 0
+            brace_depth = 0
             i = m.end() - 1
-            fin = None
+            end_at = None
             for j in range(i, min(len(code), i + 1200)):
                 if code[j] == "{":
-                    prof += 1
+                    brace_depth += 1
                 elif code[j] == "}":
-                    prof -= 1
-                    if prof == 0:
-                        fin = j
+                    brace_depth -= 1
+                    if brace_depth == 0:
+                        end_at = j
                         break
-            if fin is None:
+            if end_at is None:
                 continue
             # a frame in the 300 characters that follow?
-            apres = code[fin:fin + 300]
-            if "maxHeight: .infinity" not in apres:
-                ligne = code[:m.start()].count("\n") + 1
-                problems.append(f"{filename}:{ligne}: a permission switch with no "
+            after_text = code[end_at:end_at + 300]
+            if "maxHeight: .infinity" not in after_text:
+                line_no = code[:m.start()].count("\n") + 1
+                problems.append(f"{filename}:{line_no}: a permission switch with no "
                                 f"frame(maxHeight: .infinity) after it — a branch "
                                 f"that sizes to its text lets the tab bar rise "
                                 f"into the middle of the screen")
@@ -875,7 +875,7 @@ def check():
     # `Tab`, `TabView(selection:content:)` and `tabBarMinimizeBehavior` were
     # written against a project whose deploymentTarget is iOS 17. The table is
     # what this project actually uses.
-    APIS_RECENTES = {
+    RECENT_APIS = {
         # symbol            first available
         "Tab(":                     18,
         "tabBarMinimizeBehavior":   26,
@@ -887,93 +887,93 @@ def check():
         "symbolColorRenderingMode": 26,
     }
 
-    cible = 17
-    projet = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    target = 17
+    project = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           "ios", "project.yml")
-    if os.path.exists(projet):
-        m = re.search(r"iOS:\s*['\"]?(\d+)", open(projet, encoding="utf-8").read())
+    if os.path.exists(project):
+        m = re.search(r"iOS:\s*['\"]?(\d+)", open(project, encoding="utf-8").read())
         if m:
-            cible = int(m.group(1))
+            target = int(m.group(1))
 
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
         # the line ranges covered by an availability gate
-        protegees = set()
+        protected = set()
         for m in re.finditer(r"(?:if\s+#available\(iOS\s+(\d+)|@available\(iOS\s+(\d+))",
                              code):
             version = int(m.group(1) or m.group(2))
-            debut = code[:m.start()].count("\n") + 1
+            start_at = code[:m.start()].count("\n") + 1
             # the gate covers its block; approximate by brace depth
-            prof, fin = 0, debut
-            vu = False
+            brace_depth, end_at = 0, start_at
+            brace_seen = False
             for j in range(m.end(), len(code)):
                 if code[j] == "{":
-                    prof += 1; vu = True
+                    brace_depth += 1; brace_seen = True
                 elif code[j] == "}":
-                    prof -= 1
-                    if vu and prof <= 0:
-                        fin = code[:j].count("\n") + 1
+                    brace_depth -= 1
+                    if brace_seen and brace_depth <= 0:
+                        end_at = code[:j].count("\n") + 1
                         break
-            for ligne in range(debut, fin + 2):
-                protegees.add((ligne, version))
+            for line_no in range(start_at, end_at + 2):
+                protected.add((line_no, version))
 
-        for symbole, requis in APIS_RECENTES.items():
-            if requis <= cible:
+        for symbol, required in RECENT_APIS.items():
+            if required <= target:
                 continue
-            for m in re.finditer(re.escape(symbole), code):
-                ligne = code[:m.start()].count("\n") + 1
+            for m in re.finditer(re.escape(symbol), code):
+                line_no = code[:m.start()].count("\n") + 1
                 # inside a comment?
-                debut_ligne = code.rfind("\n", 0, m.start()) + 1
-                avant = code[debut_ligne:m.start()]
-                if "//" in avant or "*" in avant.strip()[:2]:
+                line_start = code.rfind("\n", 0, m.start()) + 1
+                before_text = code[line_start:m.start()]
+                if "//" in before_text or "*" in before_text.strip()[:2]:
                     continue
-                couvert = any(l == ligne and v >= requis for l, v in protegees)
-                if not couvert:
-                    problems.append(f"{filename}:{ligne}: {symbole} needs iOS "
-                                    f"{requis}, the deployment target is {cible} "
-                                    f"— wrap it in `if #available(iOS {requis}, *)` "
+                covered = any(l == line_no and v >= required for l, v in protected)
+                if not covered:
+                    problems.append(f"{filename}:{line_no}: {symbol} needs iOS "
+                                    f"{required}, the deployment target is {target} "
+                                    f"— wrap it in `if #available(iOS {required}, *)` "
                                     f"or mark the property @available")
 
     # 7af. a @Binding whose type contradicts the @State it is bound to. The
     # root holds `@State private var path = NavigationPath()` and a modifier
     # declared `@Binding var path: [Route]`.
-    TYPES_CONNUS = {
+    KNOWN_TYPES = {
         "NavigationPath()": "NavigationPath",
         "[]": None,          # ambiguous, skip
     }
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        etats = {}
+        states = {}
         for m in re.finditer(r"@State\s+(?:private\s+)?var\s+(\w+)\s*=\s*([A-Z]\w*)\(\)",
                              code):
-            etats[m.group(1)] = m.group(2)
+            states[m.group(1)] = m.group(2)
         for m in re.finditer(r"@Binding\s+var\s+(\w+)\s*:\s*([^\n=]+)", code):
-            nom, declare = m.group(1), m.group(2).strip()
-            attendu = etats.get(nom)
-            if attendu and attendu not in declare:
-                ligne = code[:m.start()].count("\n") + 1
-                problems.append(f"{filename}:{ligne}: @Binding var {nom}: {declare} "
-                                f"— but @State var {nom} in this file is "
-                                f"{attendu}. The binding cannot convert")
+            ident, declared_type = m.group(1), m.group(2).strip()
+            expected_type = states.get(ident)
+            if expected_type and expected_type not in declared_type:
+                line_no = code[:m.start()].count("\n") + 1
+                problems.append(f"{filename}:{line_no}: @Binding var {ident}: {declared_type} "
+                                f"— but @State var {ident} in this file is "
+                                f"{expected_type}. The binding cannot convert")
 
     # 7ag: text() takes a LocalizedStringKey; String(localized:) takes a
     # String.LocalizationValue.
-    cles = set()
+    key_names = set()
     for path_, (_, code) in sources.items():
         for m in re.finditer(r"(?:^|\n)\s*(?:public\s+)?(?:static\s+)"
                              r"let\s+(\w+)\s*:\s*\[?LocalizedStringKey\]?", code):
-            cles.add(m.group(1))
+            key_names.add(m.group(1))
 
-    if cles:
+    if key_names:
         for path_, (_, code) in sources.items():
             filename = os.path.basename(path_)
             for m in re.finditer(r"String\(localized:\s*([^)]*)\)", code):
                 arg = m.group(1)
-                for nom in cles:
-                    if re.search(r"\b[A-Z]\w*\." + re.escape(nom) + r"\b", arg):
-                        ligne = code[:m.start()].count("\n") + 1
-                        problems.append(f"{filename}:{ligne}: String(localized:) is given "
-                                        f"{nom}, declared LocalizedStringKey — it wants a "
+                for ident in key_names:
+                    if re.search(r"\b[A-Z]\w*\." + re.escape(ident) + r"\b", arg):
+                        line_no = code[:m.start()].count("\n") + 1
+                        problems.append(f"{filename}:{line_no}: String(localized:) is given "
+                                        f"{ident}, declared LocalizedStringKey — it wants a "
                                         f"String.LocalizationValue. Text() takes the key; "
                                         f"String(localized:) does not")
                         break
@@ -1016,19 +1016,19 @@ def check():
                 level = problems if module in ("JavaScriptCore", "StoreKit", "AVFoundation") else warnings
                 level.append(f"{filename}: uses {module} without importing it")
 
-    problems += switches_non_exhaustifs()
-    problems += commentaires_hors_regle()
+    problems += non_exhaustive_switches()
+    problems += comments_off_rule()
     problems += tailles_fixes()
-    problems += viewbuilder_avec_return()
-    problems += await_dans_autoclosure()
+    problems += viewbuilder_with_return()
+    problems += await_in_autoclosure()
     problems += double_view_builder()
-    problems += api_hors_sdk()
-    problems += vues_maison_introuvables()
-    problems += modificateur_orphelin()
+    problems += api_outside_sdk()
+    problems += custom_views_not_found()
+    problems += orphan_modifier()
     return problems, warnings
 
 
-def modificateur_orphelin():
+def orphan_modifier():
     """`private` or `static` left alone on a line, or followed by a comment:
     a replacement that cut a declaration in two. The compiler reports it as
     a duplicate modifier three lines later."""
@@ -1040,16 +1040,16 @@ def modificateur_orphelin():
     return out
 
 
-def vues_maison_introuvables():
+def custom_views_not_found():
     """A call like `StepHeader(label:…, back:…)` — capitalised, with at least
     one argument label — that no file declares. Framework types take
     labelled arguments too, so the names SwiftUI and Foundation ship are
     listed; anything else must exist in the project. Blocking: a warning on
     this went unread for three builds."""
-    fichiers = swift_files()
-    declares = set()
-    for path in fichiers:
-        declares |= set(re.findall(r"\b(?:struct|class|enum|actor|typealias|protocol)\s+([A-Z]\w+)",
+    swift_paths = swift_files()
+    declared_names = set()
+    for path in swift_paths:
+        declared_names |= set(re.findall(r"\b(?:struct|class|enum|actor|typealias|protocol)\s+([A-Z]\w+)",
                                    open(path, encoding="utf-8").read()))
     cadres = set("""Text Image Button VStack HStack ZStack LazyVStack LazyHStack LazyVGrid LazyHGrid GridItem
         ScrollView List Section Group ForEach NavigationStack NavigationLink Spacer Divider Circle Capsule
@@ -1069,7 +1069,7 @@ def vues_maison_introuvables():
         Tab TabSection Table TableColumn Chart NavigationSplitView Grid GridRow ViewThatFits
         AsyncImage VideoPlayer Map Marker Annotation ColorPicker Gauge SearchField""".split())
     out = []
-    for path in fichiers:
+    for path in swift_paths:
         # Line comments first, without DOTALL — with it, the first // ate the
         # rest of the file and the rule inspected nothing.
         code = open(path, encoding="utf-8").read()
@@ -1077,27 +1077,27 @@ def vues_maison_introuvables():
         code = re.sub(r"//[^\n]*", "", code)
         code = re.sub(r'"(?:[^"\\]|\\.)*"', '""', code)
         for m in re.finditer(r"(?<![\w.])([A-Z]\w+)\s*\(\s*\w+\s*:", code):
-            nom = m.group(1)
-            if nom in declares or nom in cadres:
+            ident = m.group(1)
+            if ident in declared_names or ident in cadres:
                 continue
-            if nom.startswith(("UI", "NS", "CG", "CA", "AV", "SK", "UN", "CF", "OS")):
+            if ident.startswith(("UI", "NS", "CG", "CA", "AV", "SK", "UN", "CF", "OS")):
                 continue
-            ligne = code[:m.start()].count("\n") + 1
-            out.append(f"{os.path.basename(path)}:{ligne}: {nom}(…) is called but no file declares a type named {nom}")
+            line_no = code[:m.start()].count("\n") + 1
+            out.append(f"{os.path.basename(path)}:{line_no}: {ident}(…) is called but no file declares a type named {ident}")
     return out
 
 
-def api_hors_sdk():
+def api_outside_sdk():
     """`#available` guards the RUNTIME, not the SDK: a symbol newer than the
     SDK the project builds against does not exist at compile time. The
     workflow pins Xcode, so anything past that version cannot be referenced."""
-    plafond = 26
+    sdk_ceiling = 26
     out = []
     for path in swift_files():
-        for i, ligne in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
-            m = re.search(r"#available\(iOS (\d+)", re.sub(r"//.*", "", ligne))
-            if m and int(m.group(1)) > plafond:
-                out.append(f"{os.path.basename(path)}:{i}: #available(iOS {m.group(1)}) — the SDK is {plafond}, so that symbol does not exist at compile time")
+        for i, src_line in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
+            m = re.search(r"#available\(iOS (\d+)", re.sub(r"//.*", "", src_line))
+            if m and int(m.group(1)) > sdk_ceiling:
+                out.append(f"{os.path.basename(path)}:{i}: #available(iOS {m.group(1)}) — the SDK is {sdk_ceiling}, so that symbol does not exist at compile time")
     return out
 
 
@@ -1121,20 +1121,20 @@ def double_view_builder():
     return out
 
 
-def await_dans_autoclosure():
+def await_in_autoclosure():
     """`await` on the right of ?? or inside assert/precondition: the argument
     is an autoclosure, which cannot await. The compiler refuses it."""
     out = []
     for path in swift_files():
-        for i, ligne in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
-            code = re.sub(r"//.*", "", ligne)
+        for i, src_line in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
+            code = re.sub(r"//.*", "", src_line)
             # Only when an await actually sits to the RIGHT of the ??.
             if re.search(r"\?\?[^\n]*\bawait\s", code) or re.search(r"\b(assert|precondition)\([^\n]*\bawait\s", code):
                 out.append(f"{os.path.basename(path)}:{i}: await inside an autoclosure — ?? and assert cannot await; spell the fallback out")
     return out
 
 
-def viewbuilder_avec_return():
+def viewbuilder_with_return():
     """@ViewBuilder above a body that opens with an explicit return: the
     attribute is silently disabled, and Xcode warns on every build."""
     out = []
@@ -1162,8 +1162,8 @@ def tailles_fixes():
     """A font size that does not scale with Dynamic Type."""
     out = []
     for path in swift_files():
-        for i, ligne in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
-            code = re.sub(r"//.*", "", ligne)
+        for i, src_line in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
+            code = re.sub(r"//.*", "", src_line)
             if "scaledValue(for:" in code or "struct ScaledFont" in code:
                 continue
             if re.search(r"\.font\(\.system\(size:", code) or re.search(r"Font\.system\(size:", code):
@@ -1180,7 +1180,7 @@ def tailles_fixes():
     return out
 
 
-def commentaires_hors_regle():
+def comments_off_rule():
     """A comment longer than three lines, or written in French: the rule of
     this codebase: a comment says what the code does, in English, in three
     lines at most."""
@@ -1195,18 +1195,18 @@ def commentaires_hors_regle():
             blocs.append((src[:m.start()].count("\n") + 1, m.group(0).count("\n") + 1, m.group(0)))
         for m in re.finditer(r"(?:^[ \t]*///?[^\n]*\n)+", src, re.M):
             blocs.append((src[:m.start()].count("\n") + 1, m.group(0).count("\n"), m.group(0)))
-        for ligne, n, texte in blocs:
-            nom = os.path.basename(path)
+        for line_no, n, text in blocs:
+            ident = os.path.basename(path)
             if n > 3:
-                out.append(f"{nom}:{ligne}: a comment of {n} lines — three at most, "
+                out.append(f"{ident}:{line_no}: a comment of {n} lines — three at most, "
                            f"and it says what the code does, not how it got there")
-            if len(FR.findall(texte)) >= 3:
-                out.append(f"{nom}:{ligne}: a comment in French — everything in the "
+            if len(FR.findall(text)) >= 3:
+                out.append(f"{ident}:{line_no}: a comment in French — everything in the "
                            f"code is in English")
     return out
 
 
-def switches_non_exhaustifs():
+def non_exhaustive_switches():
     """A switch that misses a case of the enum it walks: that is the whole
     reason this rule exists: adding a case to an enum breaks every switch
     on it, silently, until a build says so."""
@@ -1217,27 +1217,27 @@ def switches_non_exhaustifs():
     for path in swift_files():
         src = strip_strings_and_comments(open(path, encoding="utf-8").read())
         for m in re.finditer(r"enum\s+(\w+)\s*:[^{]*\{", src):
-            nom = m.group(1)
-            corps, prof, i = "", 0, m.end() - 1
+            ident = m.group(1)
+            body_lines, brace_depth, i = "", 0, m.end() - 1
             while i < len(src):
                 if src[i] == "{":
-                    prof += 1
+                    brace_depth += 1
                 elif src[i] == "}":
-                    prof -= 1
-                    if prof == 0:
+                    brace_depth -= 1
+                    if brace_depth == 0:
                         break
-                corps += src[i]
+                body_lines += src[i]
                 i += 1
             cas = set()
-            for c in re.finditer(r"^\s*case\s+([A-Za-z_][\w,\s]*)$", corps, re.M):
+            for c in re.finditer(r"^\s*case\s+([A-Za-z_][\w,\s]*)$", body_lines, re.M):
                 for nom_cas in c.group(1).split(","):
                     nom_cas = nom_cas.strip()
                     if nom_cas and "(" not in nom_cas:
                         cas.add(nom_cas)
             if len(cas) >= 2:
-                enums.setdefault(nom, set()).update(cas)
+                enums.setdefault(ident, set()).update(cas)
 
-    def depouiller_en_gardant_les_lignes(src):
+    def strip_keeping_lines(src):
         """Blanks strings and comments without losing a single newline, so a
         reported line number matches the file someone opens."""
         src = re.sub(r"/\*(?:.|\n)*?\*/",
@@ -1247,36 +1247,36 @@ def switches_non_exhaustifs():
         return src
 
     for path in swift_files():
-        src = depouiller_en_gardant_les_lignes(open(path, encoding="utf-8").read())
-        lignes = src.split("\n")
-        for i, ligne in enumerate(lignes):
-            if not re.search(r"\bswitch\b.*\{\s*$", ligne):
+        src = strip_keeping_lines(open(path, encoding="utf-8").read())
+        src_lines = src.split("\n")
+        for i, src_line in enumerate(src_lines):
+            if not re.search(r"\bswitch\b.*\{\s*$", src_line):
                 continue
-            corps, prof = [], 0
-            for j in range(i, len(lignes)):
-                prof += lignes[j].count("{") - lignes[j].count("}")
-                corps.append(lignes[j])
-                if prof <= 0 and j > i:
+            body_lines, brace_depth = [], 0
+            for j in range(i, len(src_lines)):
+                brace_depth += src_lines[j].count("{") - src_lines[j].count("}")
+                body_lines.append(src_lines[j])
+                if brace_depth <= 0 and j > i:
                     break
-            bloc = "\n".join(corps)
-            if re.search(r"^\s*default\s*:", bloc, re.M):
+            block_text = "\n".join(body_lines)
+            if re.search(r"^\s*default\s*:", block_text, re.M):
                 continue
             # A clause can carry several: "case .uncertain, .caution:".
             # Reading only the first is how this rule missed three switches
             # the first time it ran.
-            vus = set()
-            for clause in re.findall(r"^\s*case\s+([^:\n]+):", bloc, re.M):
-                vus.update(re.findall(r"\.(\w+)", clause))
-            if not vus:
+            seen = set()
+            for clause in re.findall(r"^\s*case\s+([^:\n]+):", block_text, re.M):
+                seen.update(re.findall(r"\.(\w+)", clause))
+            if not seen:
                 continue
-            candidats = [n for n, c in enums.items() if vus and vus <= c]
+            candidats = [n for n, c in enums.items() if seen and seen <= c]
             if len(candidats) != 1:
                 continue
-            manquants = enums[candidats[0]] - vus
-            if manquants:
+            missing = enums[candidats[0]] - seen
+            if missing:
                 out.append(
                     f"{os.path.basename(path)}:{i + 1}: a switch over {candidats[0]} never "
-                    f"mentions {', '.join(sorted(manquants))} and has no "
+                    f"mentions {', '.join(sorted(missing))} and has no "
                     f"default — adding a case to an enum breaks every switch "
                     f"on it, and only a build says so")
     return out
