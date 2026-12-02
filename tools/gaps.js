@@ -286,4 +286,4 @@ if (require.main === module) {
   console.log("Suggested brief: " + r.brief.reduce((s, c) => s + c.n, 0) + " recipes");
 }
 
-module.exports = { CATEGORY_THRESHOLD: CATEGORY_THRESHOLD, report: report, poolStatus: poolStatus, analyse: analyse, classify: classify, brief: buildBrief, profileName: profileName, PROFILES: PROFILES, STAGES: STAGES, WEEK_THRESHOLD: WEEK_THRESHOLD };
+module.exports = { CATEGORY_THRESHOLD: CATEGORY_THRESHOLD, report: report, markdown: markdown, poolStatus: poolStatus, analyse: analyse, classify: classify, brief: buildBrief, profileName: profileName, PROFILES: PROFILES, STAGES: STAGES, WEEK_THRESHOLD: WEEK_THRESHOLD };

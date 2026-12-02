@@ -19,7 +19,7 @@
   "partenaire-qc:soft-apricot-granola": {
     "id": "soft-apricot-granola",
     "name": "Soft apricot granola",
-    "category": "Breakfast",
+    "category": "Snack",
     "minAgeMonths": 12,
     "roles": {
       "ground_flaxseed": "binder"
@@ -113,7 +113,7 @@
   "spoonacular-demo:102": {
     "id": "banana-oat-pancakes",
     "name": "Banana oat pancakes",
-    "category": "Breakfast",
+    "category": "Snack",
     "minAgeMonths": 6,
     "roles": {
       "egg": "binder",

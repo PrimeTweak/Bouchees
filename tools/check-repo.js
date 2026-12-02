@@ -13,14 +13,13 @@ const REQUIRED = [
   "data/imported/imported-recipes.json", "data/generated/generated-recipes.json",
   "tools/gaps.js", "tools/publish.js", "tools/cycle.js",
   "tools/manual-import.js", "tools/check-swift.py", "tools/check-repo.js", "tools/check-decoding.js", "BUILD.json", "tools/check-agreement.js", "tools/image-sizes.js", "tools/probe-drawthings.js", "tools/check-bundle-names.js", "tools/build-product-pack.js", "tools/check-pack.js", "PACK.command", "GENERATE.command", "docs/DATA-SOURCES.md", "docs/RECIPE-STANDARD.md", "data/step-verbs.json", "ios/App/App/PrivacyInfo.xcprivacy", "ios/App/App/Services/WeeklyReminder.swift", "PHOTOS-SHRINK.command", "ios/App/App/Localization/en.lproj/InfoPlist.strings", "ios/App/App/Localization/fr.lproj/InfoPlist.strings",
-  "server/server.js", "server/ratings.js", "server/apple.js", "server/stripe.js",
+  "server/server.js", "server/ratings.js", "server/apple.js",
   "server/legal-pages.js", "package.json",
   "ingest/importer.js", "ingest/adapters.js", "ingest/normalizer.js",
   "ingest/lexicon.json", "ingest/curation.json",
   "generation/images.js", "generation/vision.js", "generation/coherence.js",
   "generation/recipe-validator.js", "generation/recipe-prompt.js",
   "generation/text-engines.js", "generation/image-engines.js",
-  "web/build.js", "web/illustration.js", "web/template.html",
   "tests/test.js", "tests/fixtures/apple-receipts.json", "ios/project.yml", "ios/App/App/Info.plist",
   "ios/App/App/App.entitlements",
   ".github/workflows/ipa.yml"
@@ -36,7 +35,7 @@ const RESERVED_BUNDLE_DIRS = ["Resources", "Contents", "Frameworks", "PlugIns",
 const FLOORS = [
   { dir: "ios/App/App", ext: ".swift", min: 12, recursive: true },
   { dir: "tools", ext: ".js", min: 5, recursive: false },
-  { dir: "server", ext: ".js", min: 5, recursive: false },
+  { dir: "server", ext: ".js", min: 4, recursive: false },
   { dir: "generation", ext: ".js", min: 7, recursive: false }
 ];
 

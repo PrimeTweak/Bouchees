@@ -1,5 +1,5 @@
-// Stripe stays in place for the web; both meet on the server, the only judge
-// of access. Access is never granted on the client's word.
+// The server is the only judge of access: a purchase is verified there, never
+// granted on the client's word.
 
 import Foundation
 import StoreKit

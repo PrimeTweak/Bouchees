@@ -63,7 +63,6 @@ struct ChildPickerSheet: View {
         /* .medium froze the sheet at half the screen even with one child in
          * it. A height-based detent fits the content. */
         .presentationDetents([.height(sheetHeight), .large])
-        .presentationCornerRadius(Layout.sheetCorners)
         .presentationDragIndicator(.visible)
     }
 }

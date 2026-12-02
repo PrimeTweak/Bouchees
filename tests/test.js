@@ -1,7 +1,7 @@
 /* Engine tests — node tests/test.js */
 "use strict";
 /* Everything in this file is written in English, except the fixtures that
- * stand for French input: labels, a partner feed, the web page's bridge. */
+ * stand for French input: labels and a partner feed. */
 const assert = require("assert");
 const path = require("path");
 const fs = require("fs");
@@ -962,54 +962,6 @@ test("INVARIANT across the whole corpus: no leak, nothing under age", () => {
   console.log("      " + verifies + " combinations (corpus of " + corpus.length + " recipes)");
 });
 
-/* ---------- visual system ---------- */
-
-const Illustration = require(path.join(__dirname, "..", "web", "illustration.js"));
-const visualCorpus = seedRecipes.concat(importation.imported);
-
-test("illustration: all thirty recipes produce well-formed SVG", () => {
-  for (const r of visualCorpus) {
-    const res = Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data);
-    const svg = Illustration.dish(res, data.catalogue, r.category);
-    assert(svg.startsWith("<svg") && svg.endsWith("</svg>"), r.id);
-    assert(!/undefined|NaN|null/.test(svg), r.id + " holds an invalid value");
-    assert(!/<\/script/i.test(svg), r.id);
-  }
-});
-
-test("illustration: the same recipe and profile give the same SVG", () => {
-  const r = byId["mac-and-cheese-with-hidden-squash"];
-  const f = () => Illustration.dish(Engine.adaptRecipe(r, { allergens: ["milk"], ageMonths: 12 }, data), data.catalogue, r.category);
-  assert.equal(f(), f());
-});
-
-test("illustration: the image CHANGES when the recipe adapts", () => {
-  const r = byId["date-energy-bites"];
-  const before = Illustration.dish(Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data), data.catalogue, r.category);
-  const after = Illustration.dish(Engine.adaptRecipe(r, { allergens: ["peanut"], ageMonths: 24 }, data), data.catalogue, r.category);
-  assert.notEqual(before, after, "a stock photo could not do this");
-});
-
-test("illustration: a dropped ingredient leaves the image", () => {
-  const r = byId["turkey-and-apple-meatballs"];
-  const withIt = Illustration.dish(Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data), data.catalogue, r.category);
-  const without = Illustration.dish(Engine.adaptRecipe(r, { allergens: ["mustard"], ageMonths: 24 }, data), data.catalogue, r.category);
-  assert.notEqual(withIt, without);
-});
-
-test("illustration: every catalogue ingredient has a colour and a shape", () => {
-  for (const [id, def] of Object.entries(data.catalogue)) {
-    const v = Illustration.visualOf(id, def.roles[0], data.catalogue);
-    assert(Array.isArray(v) && /^#[0-9A-Fa-f]{6}$/.test(v[0]), id + " → couleur invalide");
-  }
-});
-
-test("illustration: every allergen family has its glyph", () => {
-  for (const a of data.base.allergens) {
-    const g = Illustration.glyph(a.id);
-    assert(/<(path|circle|ellipse)/.test(g), a.id + " → missing glyph");
-  }
-});
 
 /* ---------- blocs A/B/C/D/F (v0.4) ---------- */
 
@@ -1018,9 +970,7 @@ const Publisher = require(path.join(__dirname, "..", "tools", "publish.js"));
 const RecipePrompt = require(path.join(__dirname, "..", "generation", "recipe-prompt.js"));
 const Validator = require(path.join(__dirname, "..", "generation", "recipe-validator.js"));
 const Images = require(path.join(__dirname, "..", "generation", "images.js"));
-const Stripe = require(path.join(__dirname, "..", "server", "stripe.js"));
 const Server = require(path.join(__dirname, "..", "server", "server.js"));
-const crypto2 = require("crypto");
 let fullCorpus = seedRecipes.concat(importation.imported);
 try { fullCorpus = fullCorpus.concat(readRoot("data/generated/generated-recipes.json")); } catch (e) {}
 
@@ -1192,8 +1142,8 @@ test("images: an unreviewed photo is never published", () => {
   const r = byId["fluffy-pancakes"];
   const emp = Images.fingerprint(r);
   const res = Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data);
-  const sansRevision = { [r.id]: { file: "images/x.webp", fingerprint: emp } };
-  assert.equal(Images.visualFor(r, res, sansRevision, false).type, "illustration");
+  const withoutReview = { [r.id]: { file: "images/x.webp", fingerprint: emp } };
+  assert.equal(Images.visualFor(r, res, withoutReview, false).type, "illustration");
   const withReview = { [r.id]: { file: "images/x.webp", fingerprint: emp, reviewedBy: "François", width: 1664 } };
   assert.equal(Images.visualFor(r, res, withReview, false).type, "photo");
 });
@@ -1242,39 +1192,18 @@ test("images: a manifest outliving its file publishes nothing", () => {
   assert.equal(plan[0].state, "file missing");
 });
 
-/* --- F: entitlements and Stripe --- */
+/* --- F: entitlements --- */
 
 
 
 test("entitlement: a late payment keeps access briefly, then loses it", () => {
-  const hier = new Date(Date.now() - 864e5).toISOString();
+  const yesterday = new Date(Date.now() - 864e5).toISOString();
   const old = new Date(Date.now() - 30 * 864e5).toISOString();
-  assert.equal(Server.subscriptionActive({ subscription: { status: "past_due", periodEnd: hier } }), true);
-  assert.equal(Server.subscriptionActive({ subscription: { status: "past_due", periodEnd: old } }), false);
-  assert.equal(Server.subscriptionActive({ subscription: { status: "ended" } }), false);
+  assert.equal(Server.subscriptionActive({ appleSubscription: { status: "past_due", periodEnd: yesterday } }), true);
+  assert.equal(Server.subscriptionActive({ appleSubscription: { status: "past_due", periodEnd: old } }), false);
+  assert.equal(Server.subscriptionActive({ appleSubscription: { status: "ended" } }), false);
 });
 
-test("stripe: a valid signature passes, a tampered or stale one does not", () => {
-  const body = Buffer.from('{"type":"checkout.session.completed"}');
-  const t = Math.floor(Date.now() / 1000);
-  const sig = crypto2.createHmac("sha256", "whsec_x").update(t + "." + body.toString()).digest("hex");
-  assert.equal(Stripe.verifySignature(body, "t=" + t + ",v1=" + sig, "whsec_x"), true);
-  assert.equal(Stripe.verifySignature(Buffer.from('{"type":"autre"}'), "t=" + t + ",v1=" + sig, "whsec_x"), false);
-  assert.equal(Stripe.verifySignature(body, "t=" + (t - 9999) + ",v1=" + sig, "whsec_x"), false);
-  assert.equal(Stripe.verifySignature(body, "t=" + t + ",v1=" + sig, "mauvais_secret"), false);
-});
-
-test("stripe: subscription statuses translate correctly", () => {
-  const e = (type, o) => Stripe.relevantEvent({ type, data: { object: o } });
-  const base = { customer_email: "a@b.ca", customer: "cus_1" };
-  assert.equal(e("customer.subscription.updated", Object.assign({ status: "active" }, base)).status, "active");
-  assert.equal(e("customer.subscription.updated", Object.assign({ status: "trialing" }, base)).status, "active");
-  assert.equal(e("customer.subscription.updated", Object.assign({ status: "past_due" }, base)).status, "past_due");
-  assert.equal(e("customer.subscription.deleted", base).status, "ended");
-  assert.equal(e("invoice.payment_failed", base).status, "past_due");
-  assert.equal(e("customer.discount.created", base), null);
-  assert.equal(e("checkout.session.completed", { customer_email: null }), null);
-});
 
 /* ---------- automatic cycle (v0.5) ---------- */
 
@@ -1346,9 +1275,9 @@ test("manifest: an automatic review with no vision verdict publishes nothing", (
   const full = { [r.id]: { file: "i.png", fingerprint: emp, width: 1664,
     reviewedBy: "automatic check (test)", verification: { engine: "test", recognized: 3, expected: 5 } } };
   assert.equal(Images.visualFor(r, res, full, false).type, "photo");
-  const sansVerdict = { [r.id]: { file: "i.png", fingerprint: emp, width: 1664,
+  const withoutVerdict = { [r.id]: { file: "i.png", fingerprint: emp, width: 1664,
     reviewedBy: "automatic check (test)" } };
-  assert.equal(Images.visualFor(r, res, sansVerdict, false).type, "illustration");
+  assert.equal(Images.visualFor(r, res, withoutVerdict, false).type, "illustration");
   const nothingSeen = { [r.id]: { file: "i.png", fingerprint: emp, width: 1664,
     reviewedBy: "automatic check (test)", verification: { engine: "test", recognized: 0, expected: 5 } } };
   assert.equal(Images.visualFor(r, res, nothingSeen, false).type, "illustration");
@@ -1371,11 +1300,11 @@ test("agreement: catches the misses a test bake would have revealed", () => {
     steps: ["Mix the flour and the milk.", "Bake at 180 °C for 20 minutes."] }), data);
   assert.equal(liquid.ok, false);
 
-  const sansTemp = Coherence.verify(Object.assign({}, base, {
+  const withoutTemperature = Coherence.verify(Object.assign({}, base, {
     ingredients: [{ id: "wheat_flour", qty: 250, unit: "ml", role: "flour" },
                   { id: "cow_milk", qty: 250, unit: "ml", role: "liquid" }],
     steps: ["Mix the flour and the milk.", "Bake for 20 minutes."] }), data);
-  assert(sansTemp.errors.some((e) => /temperature/.test(e)));
+  assert(withoutTemperature.errors.some((e) => /temperature/.test(e)));
 
   const cru = Coherence.verify(Object.assign({}, base, {
     ingredients: [{ id: "chicken", qty: 300, unit: "g", role: "protein" }, { id: "rice", qty: 250, unit: "ml" }],
@@ -1465,63 +1394,6 @@ test("apple: a notification is read through both signatures, and its type outran
   assert.equal(n("test").ignored, "TEST", "a type that changes nothing is acknowledged, not refused");
 });
 
-/* --- the JS bridge Swift calls, pulled out of the template and exercised here --- */
-
-function loadBridge() {
-  const src = fs.readFileSync(path.join(__dirname, "..", "web", "template.html"), "utf8");
-  const start = src.indexOf("window.evaluerProduitScanne = function");
-  const finish = src.indexOf("/* The native side owns");
-  assert(start !== -1 && finish > start, "the native bridge is missing from the template");
-  const stripAccents = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const allergenName = (id) => { const a = data.base.allergens.find((x) => x.id === id); return a ? a.name.toLowerCase() : id; };
-  const frenchList = (t) => t.length < 2 ? t.join("") : t.slice(0, -1).join(", ") + " et " + t[t.length - 1];
-  return new Function("donnees", "sansAcc", "nomAll", "listeFr",
-    "var window={};" + src.slice(start, finish) + "return window.evaluerProduitScanne;")(data, stripAccents, allergenName, frenchList);
-}
-
-test("scanner: a label holding the avoided allergen returns avoid", () => {
-  const f = loadBridge();
-  const r = f({ texte: "Farine de blé, sucre, lait de vache, beurre, sel", evites: ["milk"] });
-  assert.equal(r.status, "avoid");
-  assert(r.allergensFound.length > 0);
-});
-
-test("scanner: an unrecognised ingredient returns uncertain, never safe", () => {
-  const f = loadBridge();
-  const r = f({ texte: "Riz, gomme xanthane E415, poulet", evites: ["milk"] });
-  assert.equal(r.status, "uncertain");
-  assert(r.unknownIngredients.length > 0);
-  assert(/étiquette/.test(r.message), "the message must point to the label");
-});
-
-test("scanner: apostrophe and case variants are recognised", () => {
-  const f = loadBridge();
-  ["FLOCONS D'AVOINE, BANANE, CANNELLE", "Flocons d avoine, banane, cannelle",
-   "flocons d\u2019avoine, banane, cannelle"].forEach((t) => {
-    assert.equal(f({ texte: t, evites: ["peanut"] }).status, "safe", t);
-  });
-});
-
-test("scanner: soy sauce triggers wheat too, from the catalogue", () => {
-  const f = loadBridge();
-  assert.equal(f({ texte: "Riz, sauce soya, gingembre", evites: ["wheat"] }).status, "avoid");
-  assert.equal(f({ texte: "Riz, sauce soya, gingembre", evites: ["soy"] }).status, "avoid");
-});
-
-test("scanner: a fully recognised label with no avoided allergen is safe", () => {
-  const f = loadBridge();
-  const r = f({ texte: "Banane, pomme, cannelle", evites: ["milk", "egg", "peanut"] });
-  assert.equal(r.status, "safe");
-  assert.equal(r.unknownIngredients.length, 0);
-});
-
-test("iOS: the template hands subscription to StoreKit, no web checkout", () => {
-  const src = fs.readFileSync(path.join(__dirname, "..", "web", "template.html"), "utf8");
-  assert(/if\(SOUS_IOS\)\{ versNatif\("subscription"\); return; \}/.test(src),
-    "the iOS path must bypass Stripe (rule 3.1.1)");
-  const apresIOS = src.slice(src.indexOf('if(SOUS_IOS){ versNatif("subscription"); return; }'));
-  assert(apresIOS.indexOf("api/paiement") > 0, "the Stripe route still exists for the web");
-});
 
 /* ---------- weeks glissantes, notes, classement (v1.0) ---------- */
 
@@ -1753,19 +1625,19 @@ test("server: a token older than the TTL no longer authenticates, a fresh one do
   const S0 = require("../server/server.js");
   const h = S0._hashToken;
   const t = await testServer({
-    accounts: { "x@y.z": { email: "x@y.z", subscription: null } },
+    accounts: { "x@y.z": { email: "x@y.z" } },
     tokens: {
-      [h("vieux")]: { email: "x@y.z", issuedAt: Date.now() - S0._TOKEN_TTL_MS - 1000 },
-      [h("neuf")]: { email: "x@y.z", issuedAt: Date.now() },
+      [h("old")]: { email: "x@y.z", issuedAt: Date.now() - S0._TOKEN_TTL_MS - 1000 },
+      [h("fresh")]: { email: "x@y.z", issuedAt: Date.now() },
       /* A token written in clear, from before hashing, must NOT authenticate:
        * a copy of the file is no longer a copy of every session. */
-      clair: { email: "x@y.z", issuedAt: Date.now() }
+      clear: { email: "x@y.z", issuedAt: Date.now() }
     }
   });
   async function me(tok) { return (await t.call("GET", "/api/me", null, { authorization: "Bearer " + tok })).json.signedIn; }
-  assert.equal(await me("vieux"), false, "expired");
-  assert.equal(await me("neuf"), true, "fresh");
-  assert.equal(await me("clair"), false, "a clear-text token from before hashing still authenticates");
+  assert.equal(await me("old"), false, "expired");
+  assert.equal(await me("fresh"), true, "fresh");
+  assert.equal(await me("clear"), false, "a clear-text token from before hashing still authenticates");
   t.close();
 });
 
@@ -1869,7 +1741,7 @@ test("wall: a free body goes to anyone, a paid body never leaves without a subsc
 
 test("wall: a subscriber reads every body", async () => {
   const t = await testServer({
-    accounts: { "s@b.co": { email: "s@b.co", subscription: { status: "active" } } },
+    accounts: { "s@b.co": { email: "s@b.co", appleSubscription: { status: "active" } } },
     tokens: { [require("../server/server.js")._hashToken("tok")]: { email: "s@b.co", issuedAt: Date.now() } }
   });
   const cat = (await t.call("GET", "/api/catalogue")).json.catalogue;
@@ -2123,8 +1995,8 @@ test("plan: exchanging two recipes keeps every day's count", () => {
   const before = Object.keys(plan).map((d) => plan[d].length);
   swap(plan, "b", "e");                 /* across two days */
   swap(plan, "c", "d");                 /* inside one day */
-  const apres = Object.keys(plan).map((d) => plan[d].length);
-  assert.deepEqual(apres, before, "an exchange changed a day's count");
+  const after = Object.keys(plan).map((d) => plan[d].length);
+  assert.deepEqual(after, before, "an exchange changed a day's count");
   assert.deepEqual(plan[0], ["a", "e"]);
   assert.deepEqual(plan[1], ["d", "c"]);
   assert.deepEqual(plan[2], ["b", "f"]);
@@ -2628,6 +2500,22 @@ test("server: an internal error is logged here and answered without detail", asy
   assert.equal(logged.length, 1, "the failure is logged once");
   assert(!/secret/.test(logged[0]), "the query string reached the log");
   t.close();
+});
+
+test("server: the products seen answer the admin token in the header only", async () => {
+  const before = process.env.ADMIN_TOKEN;
+  process.env.ADMIN_TOKEN = "admin-phrase";
+  const t = await testServer({ accounts: {}, tokens: {} });
+  try {
+    const call = (route, auth) => t.call("GET", route, null, auth ? { authorization: auth } : {});
+    assert.equal((await call("/api/products-seen", "Bearer admin-phrase")).status, 200);
+    assert.equal((await call("/api/products-seen", "Bearer wrong")).status, 404);
+    assert.equal((await call("/api/products-seen")).status, 404);
+    assert.equal((await call("/api/products-seen?key=admin-phrase")).status, 404, "the address no longer carries it");
+  } finally {
+    if (before === undefined) delete process.env.ADMIN_TOKEN; else process.env.ADMIN_TOKEN = before;
+    t.close();
+  }
 });
 
 test("server: one address cannot spend the shared lookup budget alone", async () => {

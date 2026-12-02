@@ -51,8 +51,8 @@ struct RecipesScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         /* Cooking for the wrong child is the worst failure this app has, so
          * the child stays pinned and the content passes under it, through the
-         * system's scroll edge effect from iOS 26. */
-        .scrollingTopBar(height: $barHeight) { ChildTopBar(backed: !Layout.systemScrollEdge) }
+         * system's scroll edge effect. */
+        .scrollingTopBar(height: $barHeight) { ChildTopBar(backed: false) }
         .sheet(isPresented: $showPaywall) { PaywallScreen() }
         .refreshable { await app.sync() }
     }
@@ -621,7 +621,6 @@ private struct DropDayIf: ViewModifier {
 /// A horizontal pan that declines to begin on a vertical touch, so the scroll
 /// view is never contended. A SwiftUI DragGesture cannot decline: it can only
 /// lose a fight it already started, which is what froze the list.
-@available(iOS 18, *)
 private struct HorizontalPan: UIGestureRecognizerRepresentable {
     let onChange: (CGFloat) -> Void
     let onEnd: (CGFloat, CGFloat) -> Void
@@ -693,15 +692,8 @@ private struct CookedSwipe<Content: View>: View {
             .accessibilityAddTraits(.isButton)
     }
 
-    @ViewBuilder
     private var row: some View {
-        if #available(iOS 18, *) {
-            rowBody.gesture(HorizontalPan(onChange: follow, onEnd: release))
-        } else {
-            /* No swipe below iOS 18: a SwiftUI DragGesture here blocks the
-             * scroll, and a frozen list is worse than a missing shortcut. */
-            rowBody
-        }
+        rowBody.gesture(HorizontalPan(onChange: follow, onEnd: release))
     }
 
     /// How far the pill has filled: nothing for the first few points, full
@@ -718,8 +710,8 @@ private struct CookedSwipe<Content: View>: View {
             .background(alignment: .trailing) {
                 if offset < -4 { pill }
             }
-            .onChange(of: fill >= 1) { _, pleine in
-                if pleine { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+            .onChange(of: fill >= 1) { _, full in
+                if full { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
             }
     }
 
@@ -736,16 +728,9 @@ private struct CookedSwipe<Content: View>: View {
             .frame(width: 38, height: 38)
             .background { Circle().fill(.clear).glass(Circle()) }
             .overlay {
-                /* Two stacked tints stand in for Color.mix, which is iOS 18. */
                 Image(systemName: cooked ? "arrow.uturn.backward" : "checkmark")
                     .scaledFont(Type.heading, weight: .semibold)
-                    .foregroundStyle(tint)
-                    .overlay {
-                        Image(systemName: cooked ? "arrow.uturn.backward" : "checkmark")
-                            .scaledFont(Type.heading, weight: .semibold)
-                            .foregroundStyle(Tone.canvas)
-                            .opacity(t)
-                    }
+                    .foregroundStyle(tint.mix(with: Tone.canvas, by: Double(t)))
             }
             .scaleEffect(1 + 0.08 * t)
             .padding(.trailing, 13)

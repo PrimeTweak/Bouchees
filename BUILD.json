@@ -1,5 +1,5 @@
 {
-  "build": 223,
+  "build": 224,
   "date": "2026-12-01",
   "carries": [
     "PHOTOS. A run of 104 photos stopped for one prompt: the convention checker found the framing by keyword and matched 'angle' inside 'flatbread tri-ANGLE-s' — the dish's own name — then reported it as a framing with no distance. The framing is the fourth part of every prompt by construction; the checker reads it there, on word boundaries",
@@ -97,6 +97,13 @@
     "the demo's close button is 44 points, where a bar puts it, with the close role from iOS 26",
     "the IPA workflow kept selecting the newest Xcode and then switched back to the default two steps later; the switch is gone, the build log prints the Xcode and SDK used, and the workflow's French went to English",
     "French left behind by the tooling lot: five names in the Swift checker (one of them never used, removed), three in the tests and one test message",
-    "the admin token is read from ADMIN_TOKEN, as in Germily, on the server and in the monthly cycle; cle-api.txt names it the same way"
+    "the admin token is read from ADMIN_TOKEN, as in Germily, on the server and in the monthly cycle; cle-api.txt names it the same way",
+    "the tab bar no longer shrinks while scrolling; it stays full size on every screen",
+    "the app needs iOS 26: the older tab bar, the hand-drawn glass, the painted top fields and the pre-iOS 18 paths are gone",
+    "the web page, the engine demo and the Stripe checkout are removed with their tests; the App Store is the only subscription source",
+    "ten colour sets that nothing used are removed; Canvas stays for the launch screen",
+    "the monthly cycle names the photos that are really missing, writes the gap report instead of emptying it, and has no dry-run mode left",
+    "two imported recipes were still curated as breakfasts; they are snacks, as in the published pool",
+    "the products-seen list takes the admin token in a Bearer header, compared in constant time, as in Germily"
   ]
 }

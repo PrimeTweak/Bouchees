@@ -41,11 +41,6 @@ struct ReplayDemo: View {
     @State private var step = 0
     @State private var draft = ChildProfile.blank
 
-    private var closeRole: ButtonRole? {
-        if #available(iOS 26, *) { return .close }
-        return nil
-    }
-
     var body: some View {
         ZStack {
             Tone.canvas.ignoresSafeArea()
@@ -57,9 +52,9 @@ struct ReplayDemo: View {
         .animation(.soft(0.28), value: step)
         .onAppear { draft = app.activeProfile }
         /* The system's close button: 44 points, where a bar puts it, with the
-         * close role from iOS 26. A real bar would push the demo down. */
+         * close role. A real bar would push the demo down. */
         .overlay(alignment: .topTrailing) {
-            Button(role: closeRole, action: done) {
+            Button(role: .close, action: done) {
                 Image(systemName: "xmark")
                     .scaledFont(Type.heading, weight: .semibold)
                     .foregroundStyle(Tone.text)

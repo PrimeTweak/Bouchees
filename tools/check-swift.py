@@ -871,9 +871,8 @@ def check():
                                 f"that sizes to its text lets the tab bar rise "
                                 f"into the middle of the screen")
 
-    # `Tab`, `TabView(selection:content:)` and `tabBarMinimizeBehavior` were
-    # written against a project whose deploymentTarget is iOS 17. The table is
-    # what this project actually uses.
+    # The first iOS version of each recent API this project uses. A use above
+    # the deployment target must sit behind an availability gate.
     RECENT_APIS = {
         # symbol            first available
         "Tab(":                     18,
@@ -890,7 +889,7 @@ def check():
         "symbolColorRenderingMode": 26,
     }
 
-    target = 17
+    target = 26
     project = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           "ios", "project.yml")
     if os.path.exists(project):

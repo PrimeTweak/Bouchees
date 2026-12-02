@@ -5,18 +5,8 @@ name: Unsigned IPA (sideload)
 # and XcodeGen builds the project from ios/project.yml.
 # No certificate and no key ever passes through GitHub.
 
-# ON DEMAND ONLY.
-#
-# This used to run on every push to main, which meant a fifteen-minute macOS
-# build for a comment change or a data tweak. The IPA is only worth producing
-# when you actually intend to install one.
-#
-# To build: Actions -> Unsigned IPA (sideload) -> Run workflow.
-#
-# The guards that matter still run on every push, in checks.yml — repository
-# integrity, the engine tests, the Swift sources, cross-module agreement and
-# decoding. Those take under a minute on a Linux runner and catch the class of
-# mistake that costs an evening.
+# On demand only, never on a push: Actions -> Unsigned IPA (sideload) ->
+# Run workflow. The checks run first; a failing one stops the build.
 on:
   workflow_dispatch:
     inputs:
@@ -57,10 +47,8 @@ jobs:
         # phone.
         run: node tests/test.js
 
-      - name: Publish content and build web page
-        run: |
-          node tools/publish.js
-          node web/build.js
+      - name: Publish content
+        run: node tools/publish.js
 
       - name: Bundle resources into the iOS app
         # The JavaScript engine, the safety tables and the catalogue travel

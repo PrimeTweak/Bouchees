@@ -245,29 +245,12 @@ enum Layout {
     static let smallRadius: CGFloat = 5
     static let mediumRadius: CGFloat = 14
     static let cardRadius: CGFloat = 20
-    static let sheetRadius: CGFloat = 30
     static let thumb: CGFloat = 66
     static let thumbRadius: CGFloat = 20
 
-    /// A card that hugs the screen edge: concentric with the device corners
-    /// from iOS 26, the sheet radius before.
-    static var edgeCard: AnyShape {
-        if #available(iOS 26, *) {
-            return AnyShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
-        }
-        return AnyShape(RoundedRectangle(cornerRadius: sheetRadius, style: .continuous))
-    }
-
-    /// A sheet's corners: the system's concentric ones from iOS 26.
-    static var sheetCorners: CGFloat? {
-        if #available(iOS 26, *) { return nil }
-        return sheetRadius
-    }
-
-    /// True from iOS 26, where the system draws the scroll edge effect.
-    static var systemScrollEdge: Bool {
-        if #available(iOS 26, *) { return true }
-        return false
+    /// A card that hugs the screen edge, concentric with the device corners.
+    static var edgeCard: ConcentricRectangle {
+        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
     }
 }
 
@@ -289,49 +272,12 @@ struct Glass: ViewModifier {
     var shape: AnyShape = AnyShape(Capsule())
     var tinted: Bool = false
 
-    @ViewBuilder
+    /// The system material: highlight, shadow, refraction, the user's
+    /// transparency setting, and a spring at the touch point.
     func body(content: Content) -> some View {
-        /* It carries the highlight, the shadow, the illumination and Apple's
-         * own refraction — and, from iOS 27, the user's transparency slider
-         * and the system's consistent corner radius, both applied. */
-        if #available(iOS 26, *) {
-            /* `.interactive()` makes the material illuminate and spring at
-             * the touch point. */
-            content.glassEffect(tinted ? .regular.tint(Tone.brand.opacity(0.14)).interactive()
-                                       : .regular.interactive(),
-                                in: shape)
-        } else {
-            handDrawn(content)
-        }
-    }
-
-    /// The fallback before iOS 26, built the way the comp is.
-    private func handDrawn(_ content: Content) -> some View {
-        content
-            .background(.ultraThinMaterial, in: shape)
-            .overlay {
-                shape
-                    .fill(LinearGradient(
-                        colors: [.white.opacity(0.20), .white.opacity(0.05),
-                                 .white.opacity(0.11)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .blendMode(.plusLighter)
-            }
-            .overlay {
-                /* The specular line on the top edge: without it the material
-                 * reads as frosted plastic rather than glass. */
-                shape.stroke(
-                    LinearGradient(colors: [.white.opacity(0.55),
-                                            .white.opacity(0.14),
-                                            .white.opacity(0.30)],
-                                   startPoint: .top, endPoint: .bottom),
-                    lineWidth: 0.75)
-            }
-            .overlay {
-                if tinted { shape.fill(Tone.brand.opacity(0.10)) }
-            }
-            .shadow(color: .black.opacity(0.42), radius: 17, y: 10)
-            .shadow(color: .black.opacity(0.28), radius: 4, y: 2)
+        content.glassEffect(tinted ? .regular.tint(Tone.brand.opacity(0.14)).interactive()
+                                   : .regular.interactive(),
+                            in: shape)
     }
 }
 
@@ -534,19 +480,13 @@ struct SoftTopBar<Bar: View>: ViewModifier {
             .allowsHitTesting(false)
     }
 
-    /// Reads the scroll offset where the system offers it:
-    /// `onScrollGeometryChange` is iOS 18 and the deployment target is 17.
-    @ViewBuilder
+    /// Reveals the extension as the content scrolls under the bar.
     private func tracked(_ content: Content) -> some View {
-        if #available(iOS 18, *) {
-            content.onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top
-            } action: { _, offset in
-                let next = min(max(offset / travel, 0), 1)
-                if abs(next - reveal) > 0.01 { reveal = next }
-            }
-        } else {
-            content.onAppear { reveal = 1 }
+        content.onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { _, offset in
+            let next = min(max(offset / travel, 0), 1)
+            if abs(next - reveal) > 0.01 { reveal = next }
         }
     }
 }
@@ -572,22 +512,17 @@ extension View {
         modifier(SoftTopBar(bar: bar(), height: height))
     }
 
-    /// The pinned bar of a scrolling screen. From iOS 26 the system draws the
-    /// fade under it, following the transparency and contrast settings;
-    /// `height` receives the bar's height for content that runs beneath it.
-    @ViewBuilder
+    /// The pinned bar of a scrolling screen. The system draws the fade under
+    /// it, following the transparency and contrast settings; `height`
+    /// receives the bar's height for content that runs beneath it.
     func scrollingTopBar<Bar: View>(height: Binding<CGFloat>? = nil,
                                     @ViewBuilder _ bar: () -> Bar) -> some View {
-        if #available(iOS 26, *) {
-            safeAreaBar(edge: .top, spacing: 0) {
-                bar()
-                    .padding(.top, 4)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                        height?.wrappedValue = $0
-                    }
-            }
-        } else {
-            softTopBar(bar)
+        safeAreaBar(edge: .top, spacing: 0) {
+            bar()
+                .padding(.top, 4)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    height?.wrappedValue = $0
+                }
         }
     }
 
@@ -625,8 +560,8 @@ extension View {
 }
 
 extension View {
-    /// Glass, unless something above already supplies it: a toolbar item on
-    /// iOS 26 gets the material from the system.
+    /// Glass, unless something above already supplies it: a toolbar item
+    /// gets the material from the system.
     @ViewBuilder
     func glassIf(_ on: Bool) -> some View {
         if on { self.glass(Capsule()) } else { self }

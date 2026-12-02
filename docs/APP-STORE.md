@@ -21,9 +21,7 @@ Keep one replica and attach a volume mounted at `/data`. Variables:
     ADMIN_TOKEN               the same phrase as in cle-api.txt
 
 Never set `ALLOW_INSECURE_LOGIN`. In production the server refuses to start
-without `DATA_DIR`. The web checkout alone reads `STRIPE_SECRET_KEY`,
-`STRIPE_PRICE`, `STRIPE_WEBHOOK_SECRET` and `BOUCHEES_ORIGIN`; the app uses
-none of them.
+without `DATA_DIR`.
 
 Without BOUCHEES_CONTACT the pages show bonjour@bouchees.ca — make sure that
 address exists, or set the variable.
@@ -124,8 +122,8 @@ review reads as a broken scanner.
   - 4.2 Minimum functionality — the classic risk for an app that looks
     like a site. The answer is a demonstration, not an argument: the
     scanner and offline mode in the first two screenshots and in the notes.
-  - 3.1.1 In-app purchase — no path to a web checkout anywhere. The iOS
-    button calls StoreKit, never Stripe (coded; test it on the device), and
+  - 3.1.1 In-app purchase — no path to a web checkout anywhere. The
+    subscription goes through StoreKit only (test it on the device), and
     no text says "cheaper on our site". Restore must be visible unsubscribed.
   - 1.4.1 Physical safety — an allergy app touches safety. What helps: the
     notices, no promise of diagnosis, and "read the label" whenever an

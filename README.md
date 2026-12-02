@@ -16,14 +16,13 @@ diagnosed allergy, the allergist's plan always takes precedence.
     ingest/         Importing external recipes: lexicon, normalizer, adapters
     generation/     Recipe and image generation, vision check, coherence check
     tools/          Gap report, publishing, rolling weeks, the monthly cycle
-    server/         API, entitlements, ratings, Stripe and Apple verification
+    server/         API, entitlements, ratings and Apple verification
     ios/            The native SwiftUI app
-    web/            The web build of the same engine
-    tests/          103 tests — `node tests/test.js`
+    tests/          The test suite — `node tests/test.js`
 
 ## Everyday commands
 
-    node tests/test.js                    103 tests, run before every push
+    node tests/test.js                    the test suite, run before every push
     node tools/gaps.js                    where recipes are missing
     node tools/cycle.js                   the full monthly cycle
     node tools/weeks.js                   rolling-window status

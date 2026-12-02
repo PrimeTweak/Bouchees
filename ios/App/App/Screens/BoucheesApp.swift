@@ -73,20 +73,8 @@ struct RootView: View {
         }
     }
 
-    /// Three tabs, not five: "Best" was a permanent tab showing "come back
-    /// later" until five people had rated something — expensive in trust for a
-    /// screen that is empty at launch.
-    @ViewBuilder
+    /// Four tabs and the separated search island.
     private var tabs: some View {
-        if #available(iOS 26, *) {
-            modernTabs
-        } else {
-            classicTabs
-        }
-    }
-
-    @available(iOS 26, *)
-    private var modernTabs: some View {
         TabView(selection: $tab) {
             Tab("Recipes", systemImage: "fork.knife", value: 0) {
                 TabStack { RecipesScreen(tab: $tab) }
@@ -109,28 +97,7 @@ struct RootView: View {
                 TabStack { SearchScreen() }
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
-    }
-
-    /// iOS 17 and 18. `tabItem` rather than `Tab`, which is iOS 18.
-    private var classicTabs: some View {
-        TabView(selection: $tab) {
-            TabStack { RecipesScreen(tab: $tab) }
-                .tabItem { Label("Recipes", systemImage: "fork.knife") }
-                .tag(0)
-            TabStack { ShoppingScreen() }
-                .tabItem { Label("Shopping", systemImage: "cart") }
-                .tag(1)
-            TabStack { ScannerScreen(tab: $tab) }
-                .tabItem { Label("Scan", systemImage: "barcode.viewfinder") }
-                .tag(2)
-            TabStack { SettingsScreen() }
-                .tabItem { Label("Family", systemImage: "person.2") }
-                .tag(3)
-            TabStack { SearchScreen() }
-                .tabItem { Label("Search", systemImage: "magnifyingglass") }
-                .tag(4)
-        }
+        .tabBarMinimizeBehavior(.never)
     }
 }
 
@@ -358,7 +325,7 @@ extension EnvironmentValues {
 // MARK: - Zoom from a photo
 
 /// Opens a recipe so that it grows out of the photo that was tapped, the way
-/// Photos and the App Store do (iOS 18 and later; a plain push before).
+/// Photos and the App Store do.
 struct ZoomContext {
     var namespace: Namespace.ID?
     var origin: String?
@@ -390,12 +357,8 @@ private struct ZoomSource: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(iOS 18, *) {
-            if enabled, let space = zoom.namespace {
-                content.matchedTransitionSource(id: id, in: space)
-            } else {
-                content
-            }
+        if enabled, let space = zoom.namespace {
+            content.matchedTransitionSource(id: id, in: space)
         } else {
             content
         }
@@ -409,12 +372,8 @@ private struct ZoomDestination: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(iOS 18, *) {
-            if zoom.origin == id, let space = zoom.namespace {
-                content.navigationTransition(.zoom(sourceID: id, in: space))
-            } else {
-                content
-            }
+        if zoom.origin == id, let space = zoom.namespace {
+            content.navigationTransition(.zoom(sourceID: id, in: space))
         } else {
             content
         }

@@ -2,7 +2,7 @@ name: App
 options:
   bundleIdPrefix: ca.bouchees
   deploymentTarget:
-    iOS: '17.0'
+    iOS: '26.0'
   createIntermediateGroups: true
   generateEmptyDirectories: true
   xcodeVersion: '16.0'
@@ -57,9 +57,6 @@ targets:
         # cut off for the fraction of a second before the first SwiftUI frame.
         # The colour alone matches the canvas and the mark is drawn in
         # LaunchView, with an animation an image cannot have.
-        #
-        # Canvas, not Fond: Tone.canvas is 0xFBF9F6 and Fond is 0xF1F3EC, so
-        # the launch field was a different colour from the screen replacing it.
         UILaunchScreen:
           UIColorName: Canvas
           UIImageRespectsSafeAreaInsets: true

@@ -34,10 +34,6 @@ struct SearchScreen: View {
             .padding(.bottom, 24)
         }
         .background(Tone.canvas.ignoresSafeArea())
-        /* Applied to the scroll view rather than outside the toolbar
-         * modifiers, so the navigation stack still reads the title, the
-         * search field and the clear button from the modifiers below. */
-        .paintedFieldBeforeIOS26()
         /* The system field, not one of ours. `Tab(role: .search)` places it
          * and animates it; declaring another would fight that. */
         /* A way out: `Tab(role: .search)` places the field and animates it,
@@ -124,20 +120,6 @@ struct SearchScreen: View {
                 RecipeRow(recipe: pair.recipe, result: pair.result)
             }
             .buttonStyle(.plain)
-        }
-    }
-}
-
-private extension View {
-    /// From iOS 26 the bar's own scroll edge effect; before, the painted
-    /// field with the bar background hidden so the title floats over it.
-    @ViewBuilder
-    func paintedFieldBeforeIOS26() -> some View {
-        if Layout.systemScrollEdge {
-            self
-        } else {
-            softTopBar { EmptyView() }
-                .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
 }

@@ -7,7 +7,6 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { verifySignature, relevantEvent, createSession } = require("./stripe.js");
 const Apple = require("./apple.js");
 const { TERMS_EN, PRIVACY_EN, TERMS_FR, PRIVACY_FR } = require("./legal-pages.js");
 const Ratings = require("./ratings.js");
@@ -19,7 +18,6 @@ const PORT = process.env.PORT || 8787;
  * persistent disk; elsewhere the files sit beside the server. */
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 const ACCOUNTS_FILE = path.join(DATA_DIR, "accounts.json");
-const SECRET_WEBHOOK = process.env.STRIPE_WEBHOOK_SECRET || "";
 const GRACE_DAYS = 3;   /* access is not cut the second a payment fails */
 
 /* ---------- accounts, kept in one file ---------- */
@@ -44,6 +42,12 @@ function newToken() { return crypto.randomBytes(24).toString("hex"); }
 /* Stored hashed: a copy of accounts.json must not be a copy of every live
  * session. The token itself never rests on the server. */
 function hashToken(token) { return crypto.createHash("sha256").update(String(token)).digest("hex"); }
+/* Compares two secrets without revealing where they differ. */
+function sameSecret(given, expected) {
+  const left = crypto.createHash("sha256").update(String(given)).digest();
+  const right = crypto.createHash("sha256").update(String(expected)).digest();
+  return crypto.timingSafeEqual(left, right);
+}
 /* Ratings are keyed on this rather than the address: the file must not read
  * as a list of parents of allergic children. */
 function hashEmail(email) { return crypto.createHash("sha256").update("bouchees:" + String(email)).digest("hex").slice(0, 32); }
@@ -168,11 +172,10 @@ function activeFrom(a) {
     return Date.now() < new Date(a.periodEnd).getTime() + GRACE_DAYS * 864e5;
   return false;
 }
-/* Two subscription sources, Stripe on the web and Apple on iOS. An
- * account may hold both; either one is enough, and nobody is charged twice. */
+/* The App Store is the only subscription source. */
 function subscriptionActive(account) {
   if (!account) return false;
-  return activeFrom(account.subscription) || activeFrom(account.appleSubscription);
+  return activeFrom(account.appleSubscription);
 }
 /* Entitlement in the pool model: a free recipe goes to everyone, any other
  * body goes to a subscriber only. The catalogue itself is public. */
@@ -532,10 +535,7 @@ const routes = {
     if (!ctx.account) return json(res, 200, { signedIn: false, subscribed: false });
     json(res, 200, {
       signedIn: true, email: ctx.account.email, subscribed: subscriptionActive(ctx.account),
-      subscription: ctx.account.subscription || null,
-      appleSubscription: ctx.account.appleSubscription || null,
-      source: activeFrom(ctx.account.appleSubscription) ? "apple"
-            : activeFrom(ctx.account.subscription) ? "stripe" : null
+      appleSubscription: ctx.account.appleSubscription || null
     });
   },
 
@@ -601,10 +601,11 @@ const routes = {
   },
 
   /* The products found since the seed, for the cycle to fold into the
-   * repository. Keyed on a secret so the list is not a public export. */
+   * repository. Behind the admin token, sent as a Bearer header. */
   "GET /api/products-seen": function (req, res, ctx) {
     const secret = process.env.ADMIN_TOKEN;
-    if (!secret || ctx.url.searchParams.get("key") !== secret) return json(res, 404, { error: "not found" });
+    const given = (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+    if (!secret || !sameSecret(given, secret)) return json(res, 404, { error: "not found" });
     json(res, 200, ProductCache._hits());
   },
 
@@ -629,7 +630,7 @@ const routes = {
     const email = normaliseEmail(body.email);
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json(res, 400, { error: "invalid email" });
     const db = ctx.db;
-    if (!db.accounts[email]) db.accounts[email] = { email: email, createdAt: new Date().toISOString(), subscription: null };
+    if (!db.accounts[email]) db.accounts[email] = { email: email, createdAt: new Date().toISOString() };
     const token = newToken();
     db.tokens[hashToken(token)] = { email: email, issuedAt: Date.now() };
     writeAccounts(db);
@@ -641,54 +642,6 @@ const routes = {
     const key = auth ? hashToken(auth) : "";
     if (key && ctx.db.tokens[key]) { delete ctx.db.tokens[key]; writeAccounts(ctx.db); }
     json(res, 200, { ok: true });
-  },
-
-  /* Opens a checkout session. The secret key stays on the server; the
-   * browser only sees a Stripe URL. */
-  "POST /api/checkout": async function (req, res, ctx) {
-    if (!ctx.account) return json(res, 401, { error: "sign-in required" });
-    if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_PRICE)
-      console.error("checkout: STRIPE_SECRET_KEY or STRIPE_PRICE is not set");
-      return json(res, 503, { error: "checkout unavailable" });
-    const origin = process.env.BOUCHEES_ORIGIN || ("http://localhost:" + PORT);
-    try {
-      const session = await createSession({
-        price: process.env.STRIPE_PRICE,
-        email: ctx.account.email,
-        successUrl: origin + "/?subscription=ok",
-        cancelUrl: origin + "/?subscription=cancelled"
-      });
-      json(res, 200, { url: session.url });
-    } catch (err) { json(res, 502, { error: err.message }); }
-  },
-
-  /* Stripe webhook: the only source of truth on subscription state. Never the
-   * client. The signature is verified before anything is touched. */
-  "POST /api/webhook/stripe": async function (req, res, ctx) {
-    const raw = await rawBody(req);
-    const sig = req.headers["stripe-signature"] || "";
-    /* Refused, not "misconfigured": a 500 that names the missing variable
-     * hands a stranger the shape of the configuration. The reason is logged
-     * server-side only. */
-    if (!SECRET_WEBHOOK) { console.error("stripe webhook: STRIPE_WEBHOOK_SECRET is not set"); return json(res, 401, { error: "signature refused" }); }
-    if (!verifySignature(raw, sig, SECRET_WEBHOOK)) return json(res, 400, { error: "invalid signature" });
-
-    let evt;
-    try { evt = JSON.parse(raw.toString("utf8")); }
-    catch (e) { if (e.status === 413) throw e; return json(res, 400, { error: "invalid JSON" }); }
-
-    const update = relevantEvent(evt);
-    if (!update) return json(res, 200, { ignored: evt.type });
-
-    const email = normaliseEmail(update.email);
-    const db = ctx.db;
-    if (!db.accounts[email]) db.accounts[email] = { email: email, createdAt: new Date().toISOString(), subscription: null };
-    db.accounts[email].subscription = {
-      status: update.status, periodEnd: update.periodEnd,
-      client: update.client, updatedAt: new Date().toISOString()
-    };
-    writeAccounts(db);
-    json(res, 200, { ok: true, email: email, status: update.status });
   }
 };
 

@@ -51,7 +51,7 @@ async function pullProductsSeen() {
   let seed = {};
   try { seed = JSON.parse(fs.readFileSync(seedFile, "utf8")); } catch (e) { seed = {}; }
   try {
-    const r = await fetch(base + "/api/products-seen?key=" + encodeURIComponent(secret));
+    const r = await fetch(base + "/api/products-seen", { headers: { Authorization: "Bearer " + secret } });
     if (!r.ok) { console.log("  products seen: server answered " + r.status + " — skipped"); return; }
     const fresh = await r.json();
     const before = Object.keys(seed).length;
@@ -94,7 +94,8 @@ async function recipeCycle(data, options) {
 
   title("1 · Where recipes are missing");
   const r = Gaps.report(corpus);
-  fs.writeFileSync(path.join(root, "tools", "gap-report.md"), "");
+  fs.writeFileSync(path.join(root, "tools", "gap-report.md"),
+    Gaps.markdown(r.ranking, r.blockers, r.brief, corpus.length) + "\n");
   const briefs = r.brief;
   if (!briefs.length) { console.log("  no gap under the thresholds — nothing to request"); return log; }
   briefs.forEach(function (c) {
@@ -181,7 +182,6 @@ async function recipeCycle(data, options) {
 
   title("5 · Into the pool");
   if (!kept.length) { console.log("  nothing to publish"); return log; }
-  if (options.dry) { console.log("  [dry run] " + kept.length + " recipe(s) would join the pool"); return log; }
 
   let generated = [];
   try { generated = read("data/generated/generated-recipes.json"); } catch (e) {}
@@ -259,7 +259,7 @@ async function cycleImages(data, options) {
    * URL resolves to on the server. Written anywhere else, they gave a silent
    * 404 and the drawing for good. */
   const folder = path.join(root, "images");
-  if (!options.dry) fs.mkdirSync(folder, { recursive: true });
+  fs.mkdirSync(folder, { recursive: true });
 
   title("7 · Generation and verification");
   const toMake = steps.filter(function (p) { return setAside.indexOf(p.id) < 0; });
@@ -378,7 +378,6 @@ async function cycleImages(data, options) {
       console.log("      the app keeps its drawing · look at images/rejected/" + p.id + ".png");
       continue;
     }
-    if (options.dry) { console.log("  ok [dry run] " + p.name); log.accepted++; continue; }
 
     const file = p.file.replace(/\.webp$/, ".png");
     fs.writeFileSync(path.join(root, file), img.bytes);
@@ -403,30 +402,28 @@ async function cycleImages(data, options) {
 
   /* Files on disk the manifest does not know about: leftovers from an
    * interrupted run. Said out loud rather than left to guesswork. */
-  if (!options.dry) {
-    const declared = new Set(Object.values(manifest).map(function (e) { return e.file; }));
-    let orphans = [];
-    try {
-      orphans = fs.readdirSync(folder)
-        .filter(function (f) { return /\.(png|webp|jpg|jpeg)$/i.test(f); })
-        .filter(function (f) { return !declared.has("images/" + f); });
-    } catch (e) {}
-    if (orphans.length) {
-      console.log("\n  " + orphans.length + " image(s) on disk with no vision verdict:");
-      orphans.slice(0, 5).forEach(function (f) { console.log("      " + f); });
-      console.log("  They will NOT be published — an image with no verdict is never shown.");
-      console.log("  Run the cycle again to remake them, or delete them.");
-      log.orphans = orphans;
-    }
+  const declared = new Set(Object.values(manifest).map(function (e) { return e.file; }));
+  let orphans = [];
+  try {
+    orphans = fs.readdirSync(folder)
+      .filter(function (f) { return /\.(png|webp|jpg|jpeg)$/i.test(f); })
+      .filter(function (f) { return !declared.has("images/" + f); });
+  } catch (e) {}
+  if (orphans.length) {
+    console.log("\n  " + orphans.length + " image(s) on disk with no vision verdict:");
+    orphans.slice(0, 5).forEach(function (f) { console.log("      " + f); });
+    console.log("  They will NOT be published — an image with no verdict is never shown.");
+    console.log("  Run the cycle again to remake them, or delete them.");
+    log.orphans = orphans;
   }
   return log;
 }
 
 async function run() {
   const data = loadData();
-  const options = { dry: a("--dry") };
+  const options = {};
   console.log("═".repeat(64));
-  console.log("  Bouchees cycle — " + new Date().toISOString().slice(0, 10) + (options.dry ? "   [DRY RUN]" : ""));
+  console.log("  Bouchees cycle — " + new Date().toISOString().slice(0, 10));
   console.log("═".repeat(64));
 
   let recipeLog = null, imageLog = null;
@@ -437,20 +434,18 @@ async function run() {
   if (recipeLog && recipeLog.noCredit) process.exit(2);
   if (!a("--recipes-only")) imageLog = await cycleImages(data, options);
 
-  if (!options.dry) {
-    title("8 · Republishing");
-    const r = Publisher.publish();
-    const dist = path.join(root, "dist");
-    fs.rmSync(path.join(dist, "batches"), { recursive: true, force: true });
-    fs.mkdirSync(path.join(dist, "recipes"), { recursive: true });
-    fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify(r.manifest, null, 2) + "\n");
-    fs.writeFileSync(path.join(dist, "safety.json"), JSON.stringify(r.safety) + "\n");
-    fs.writeFileSync(path.join(dist, "catalogue.json"), JSON.stringify(r.catalogue) + "\n");
-    Object.keys(r.bodies).forEach(function (id) {
-      fs.writeFileSync(path.join(dist, "recipes", id + ".json"), JSON.stringify(r.bodies[id]) + "\n");
-    });
-    console.log("  pool  " + r.manifest.counts.Meal + " meals, " + r.manifest.counts.Snack + " snacks");
-  }
+  title("8 · Republishing");
+  const r = Publisher.publish();
+  const dist = path.join(root, "dist");
+  fs.rmSync(path.join(dist, "batches"), { recursive: true, force: true });
+  fs.mkdirSync(path.join(dist, "recipes"), { recursive: true });
+  fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify(r.manifest, null, 2) + "\n");
+  fs.writeFileSync(path.join(dist, "safety.json"), JSON.stringify(r.safety) + "\n");
+  fs.writeFileSync(path.join(dist, "catalogue.json"), JSON.stringify(r.catalogue) + "\n");
+  Object.keys(r.bodies).forEach(function (id) {
+    fs.writeFileSync(path.join(dist, "recipes", id + ".json"), JSON.stringify(r.bodies[id]) + "\n");
+  });
+  console.log("  pool  " + r.manifest.counts.Meal + " meals, " + r.manifest.counts.Snack + " snacks");
 
   title("Summary");
   if (recipeLog) console.log("  recipes: " + recipeLog.accepted + " accepted, " + recipeLog.rejected.length + " rejected");
@@ -473,10 +468,8 @@ async function run() {
   const flagged = (recipeLog && recipeLog.toReview.length) || 0;
   if (flagged) console.log("  flagged: " + flagged + " recipe(s) carry a warning");
 
-  if (!options.dry) {
-    write("tools/cycle-log.json", { at: new Date().toISOString(), recipes: recipeLog, images: imageLog });
-    console.log("  log:     tools/cycle-log.json");
-  }
+  write("tools/cycle-log.json", { at: new Date().toISOString(), recipes: recipeLog, images: imageLog });
+  console.log("  log:     tools/cycle-log.json");
 
   /* The three numbers that decide whether a photo reaches the app: they must
    * agree. */
@@ -499,7 +492,7 @@ async function run() {
         const e = man[k];
         if (!(e && e.file && e.reviewedBy)) return;
         entries++;
-        if (!fsx.existsSync(path.join(folder, e.file))) orphans.push(k + " -> " + e.file);
+        if (!fsx.existsSync(path.join(root, e.file))) orphans.push(k + " -> " + e.file);
       });
     } catch (e) { /* none yet */ }
 
