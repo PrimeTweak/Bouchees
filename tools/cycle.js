@@ -27,10 +27,10 @@ const val = (n, d) => { const x = args.find((v) => v.startsWith(n + "=")); retur
 function title(t) { console.log("\n" + t + "\n" + "─".repeat(t.length)); }
 
 /* Products the live server found since the last cycle, folded into the
- * seed the repository ships. Needs BOUCHEES_ADMIN_SECRET in cle-api.txt;
+ * seed the repository ships. Needs ADMIN_TOKEN in cle-api.txt;
  * without it, or offline, the step is skipped and says so. */
 async function pullProductsSeen() {
-  const secret = process.env.BOUCHEES_ADMIN_SECRET;
+  const secret = process.env.ADMIN_TOKEN;
   if (!secret) {
     /* Names the files actually read and what was found in them, so a BOM or
      * a stray space is visible instead of guessed at. */
@@ -42,7 +42,7 @@ async function pullProductsSeen() {
         .filter(Boolean);
       return f + ": " + (names.length ? names.join(", ") : "no NAME=value line");
     });
-    console.log("  products seen: BOUCHEES_ADMIN_SECRET not in the environment — skipped");
+    console.log("  products seen: ADMIN_TOKEN not in the environment — skipped");
     found.forEach(function (v) { console.log("    " + v); });
     return;
   }

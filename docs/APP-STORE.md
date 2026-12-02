@@ -18,7 +18,7 @@ Keep one replica and attach a volume mounted at `/data`. Variables:
     CLIENT_IP_HEADER          x-real-ip — the client's address, set by Railway
     BOUCHEES_CONTACT          your real e-mail address (the legal pages show it)
     BOUCHEES_PRIVACY_OFFICER  your name, e.g. "François Lévesque, founder"
-    BOUCHEES_ADMIN_SECRET     the same phrase as in cle-api.txt
+    ADMIN_TOKEN               the same phrase as in cle-api.txt
 
 Never set `ALLOW_INSECURE_LOGIN`. In production the server refuses to start
 without `DATA_DIR`. The web checkout alone reads `STRIPE_SECRET_KEY`,

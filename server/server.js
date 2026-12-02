@@ -603,7 +603,7 @@ const routes = {
   /* The products found since the seed, for the cycle to fold into the
    * repository. Keyed on a secret so the list is not a public export. */
   "GET /api/products-seen": function (req, res, ctx) {
-    const secret = process.env.BOUCHEES_ADMIN_SECRET;
+    const secret = process.env.ADMIN_TOKEN;
     if (!secret || ctx.url.searchParams.get("key") !== secret) return json(res, 404, { error: "not found" });
     json(res, 200, ProductCache._hits());
   },
