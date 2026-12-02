@@ -41,6 +41,11 @@ struct ReplayDemo: View {
     @State private var step = 0
     @State private var draft = ChildProfile.blank
 
+    private var closeRole: ButtonRole? {
+        if #available(iOS 26, *) { return .close }
+        return nil
+    }
+
     var body: some View {
         ZStack {
             Tone.canvas.ignoresSafeArea()
@@ -51,18 +56,18 @@ struct ReplayDemo: View {
         }
         .animation(.soft(0.28), value: step)
         .onAppear { draft = app.activeProfile }
+        /* The system's close button: 44 points, where a bar puts it, with the
+         * close role from iOS 26. A real bar would push the demo down. */
         .overlay(alignment: .topTrailing) {
-            Button(action: done) {
+            Button(role: closeRole, action: done) {
                 Image(systemName: "xmark")
-                    .scaledFont(Type.secondary, weight: .semibold)
+                    .scaledFont(Type.heading, weight: .semibold)
                     .foregroundStyle(Tone.text)
-                    .frame(width: 34, height: 34)
-                    .tapArea(34)
+                    .frame(width: Layout.tap, height: Layout.tap)
             }
             .buttonStyle(.plain)
             .glass(Circle())
-            .padding(.trailing, Layout.gutter)
-            .padding(.top, 12)
+            .padding(.trailing, 16)
             .accessibilityLabel(Text("Close"))
         }
     }
@@ -198,7 +203,7 @@ private struct DemoCard: View {
                                 .background(.black.opacity(0.62))
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(recipe.name)
                         .scaledFont(Type.heading, weight: .semibold)
@@ -221,7 +226,7 @@ private struct DemoCard: View {
             }
         }
         .padding(13)
-        .card(20)
+        .card()
         .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
         .animation(.soft(0.3), value: result.swapCount)
     }
@@ -355,14 +360,14 @@ private struct AllergenTile: View {
             .frame(maxWidth: .infinity)
             .frame(height: 68)
             .background {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                     .fill(isOn ? AnyShapeStyle(Tone.brandGradient)
                                : AnyShapeStyle(Tone.text.opacity(0.045)))
                     .shadow(color: isOn ? Tone.brandFill.opacity(0.32) : .clear,
                             radius: 10, y: 5)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                     .strokeBorder(isOn ? .clear : Tone.hairline, lineWidth: 1)
             }
             /* A tick, not just a colour: eleven tiles is too many to scan by
@@ -555,8 +560,8 @@ private struct StageRow: View {
             .padding(.horizontal, 15)
             .padding(.vertical, 12)
             .background(selected ? Tone.brandFill : Tone.surface,
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .strokeBorder(selected ? Color.clear : Tone.hairline, lineWidth: 1))
             .foregroundStyle(selected ? Tone.onFill : Tone.text)
         }
@@ -641,9 +646,9 @@ private struct WeekStep: View {
                         if let res = app.adaptPreview(r, for: draft) ?? app.liteResult(for: r, profile: draft) {
                             RecipeVisual(recipe: r, result: res)
                                 .frame(width: 52, height: 52)
-                                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
                         } else {
-                            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                                 .fill(Tone.text.opacity(0.06))
                                 .frame(width: 52, height: 52)
                         }
@@ -678,14 +683,14 @@ private struct WeekStep: View {
                 .scaledFont(Type.caption, weight: .semibold)
                 .foregroundStyle(Tone.onFill)
                 .frame(width: 24, height: 24)
-                .background(Tone.brandFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(Tone.brandFill, in: RoundedRectangle(cornerRadius: Layout.smallRadius, style: .continuous))
             Text(title).scaledFont(Type.secondary, weight: .semibold).foregroundStyle(Tone.text)
             Text(text).scaledFont(Type.note).foregroundStyle(Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Tone.text.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Tone.text.opacity(0.04), in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
     }
 }
 

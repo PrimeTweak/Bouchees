@@ -1,5 +1,5 @@
 {
-  "build": 221,
+  "build": 222,
   "date": "2026-12-01",
   "carries": [
     "PHOTOS. A run of 104 photos stopped for one prompt: the convention checker found the framing by keyword and matched 'angle' inside 'flatbread tri-ANGLE-s' — the dish's own name — then reported it as a framing with no distance. The framing is the fourth part of every prompt by construction; the checker reads it there, on word boundaries",
@@ -88,6 +88,14 @@
     "the data the tools write carries English keys too: the photo manifest (file, fingerprint, width, reviewedBy...), the rejected drafts, the cycle log, the import reports. The 210 manifest entries and 178 rejected drafts were migrated, values included, so no photo has to be remade",
     "four checks that never ran: the agreement checker compared image states against p.etat, a field cycle.js no longer had, so it read nothing; the validator blocked age rules of type 'bloquer' while the tables say 'block'; the web drawing and its allergen glyphs were keyed on the French ids (4 of 92 ingredients and 1 of 11 glyphs matched); the photo prompts' own ingredient names were keyed the same way (4 of 92). All four read the English ids now; 12 of 92 photo-prompt names differ from the catalogue name they fell back to",
     "the vision vocabulary keeps the English words and gains the English for the French it dropped (anchovy, squid, pizza dough, puff pastry, wheat tortilla, whole almonds, sausage slice); it asks the model for foods, dish, readable and uncertainties",
-    "the mango smoothie's servings read '2 verres'; it reads '2 glasses'"
+    "the mango smoothie's servings read '2 verres'; it reads '2 glasses'",
+    "the recipe page gives back the system's back button: the custom chevron hid it, and with it the swipe from the left edge and the long press that lists earlier screens",
+    "Recipes and Search use the system's scroll edge effect from iOS 26, which follows the iOS 27 transparency slider and Increase Contrast; the hero still runs under the child pill, and the pill drops its canvas backing there. Scan, Shopping and Family keep the painted field",
+    "a recipe opened from the week or from tonight's photo zooms out of that photo (iOS 18 and later); opened from anywhere else it is a plain push",
+    "corners follow four sizes, 5, 14, 20 and the capsule, outside Shopping and Family: every button is a capsule, a nested shape takes the outer radius minus its margin, the scan result card and the child picker sheet are concentric with the screen from iOS 26",
+    "the app icon carries its dark and tinted versions, drawn in ios/icon-source and never wired in; the icon file is named in English",
+    "the demo's close button is 44 points, where a bar puts it, with the close role from iOS 26",
+    "the IPA workflow kept selecting the newest Xcode and then switched back to the default two steps later; the switch is gone, the build log prints the Xcode and SDK used, and the workflow's French went to English",
+    "French left behind by the tooling lot: five names in the Swift checker (one of them never used, removed), three in the tests and one test message"
   ]
 }

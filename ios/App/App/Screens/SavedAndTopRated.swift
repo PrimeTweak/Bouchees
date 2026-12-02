@@ -152,7 +152,7 @@ struct RankRow: View {
 
             RecipeVisual(recipe: recipe, result: result)
                 .frame(width: 76, height: 62)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(recipe.name)
@@ -174,7 +174,7 @@ struct RankRow: View {
         }
         .padding(11)
         .background(Tone.surface,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Rank \(rank). \(recipe.name).")
     }
@@ -226,7 +226,7 @@ struct RatingBlock: View {
         .padding(17)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Tone.surface,
-                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    in: RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
     }
 }
 

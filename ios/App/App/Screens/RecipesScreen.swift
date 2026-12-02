@@ -16,6 +16,10 @@ struct RecipesScreen: View {
      * owning a destination. */
     @Environment(\.navigate) private var navigate
     @State private var showPaywall = false
+    @Environment(\.recipeZoom) private var zoom
+    /// The pinned bar's height: the hero runs beneath it, as it did under the
+    /// painted field.
+    @State private var barHeight: CGFloat = 0
 
     private var profile: ChildProfile { app.activeProfile }
     private var tally: AppState.ProfileTally { app.tally(for: profile) }
@@ -27,6 +31,7 @@ struct RecipesScreen: View {
                  * floats over it. Everything after it is ordinary content
                  * and must clear the status bar on its own. */
                 hero
+                    .padding(.top, -barHeight)
                 /* The shelves sit above the week. */
                 shelves
                 weekHeader
@@ -43,17 +48,11 @@ struct RecipesScreen: View {
             .padding(.bottom, 16)
         }
         .background(Tone.canvas.ignoresSafeArea())
-        /* No `ignoresSafeArea` here any more: this ensures legibility of
-         * overlapping content in the bars." That is the scroll edge effect,
-         * and it is free — but only for a scroll view that sits UNDER a bar. */
         .toolbar(.hidden, for: .navigationBar)
-        /* In a family with two children on different profiles, cooking for
-         * the wrong one is the worst failure this app has — so it is pinned,
-         * and the content passes under it. */
-        /* A fade, not a band: now the bar falls off downward and the photo
-         * lightens upward over the same distance; where they overlap there is
-         * no edge. */
-        .softTopBar { ChildTopBar() }
+        /* Cooking for the wrong child is the worst failure this app has, so
+         * the child stays pinned and the content passes under it, through the
+         * system's scroll edge effect from iOS 26. */
+        .scrollingTopBar(height: $barHeight) { ChildTopBar(backed: !Layout.systemScrollEdge) }
         .sheet(isPresented: $showPaywall) { PaywallScreen() }
         .refreshable { await app.sync() }
     }
@@ -66,7 +65,7 @@ struct RecipesScreen: View {
     @ViewBuilder
     private var hero: some View {
         if let h = heroPair {
-            Button { navigate(.recipe(h.recipe.id)) } label: {
+            Button { zoom.open(h.recipe.id) } label: {
                 ZStack(alignment: .bottomLeading) {
                                         /* When there is no photo, do not pretend: blown up to 430
                      * it reads as a flat beige polygon — worse than no
@@ -93,6 +92,7 @@ struct RecipesScreen: View {
                     /* Without this the transparent drawing paints over the
                      * whole page — the beige smears behind the list. */
                     .clipped()
+                    .zoomSource(h.recipe.id)
 
                     LinearGradient(
                         /* Dark to the bottom of the photo. Fading to the
@@ -200,7 +200,7 @@ struct RecipesScreen: View {
                     .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
                     .background(Tone.brandGradient,
-                                in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                in: RoundedRectangle(cornerRadius: Layout.smallRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .scaledFont(Type.caption, weight: .semibold)
@@ -217,9 +217,9 @@ struct RecipesScreen: View {
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Tone.text.opacity(0.04),
-                        in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                     .strokeBorder(Tone.hairline, lineWidth: 1)
             }
             .contentShape(.rect)
@@ -292,7 +292,7 @@ struct RecipesScreen: View {
                 dayBody(dayIndex, dishes: dishes, slot: slot)
             }
             .environment(\.rowCanvas, Tone.today)
-            .background(Tone.today, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Tone.today, in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
             .overlay { highlight(dayIndex) }
             /* The zone is the block itself: taken after the top padding it
              * reached ten points into the day above. */
@@ -345,7 +345,7 @@ struct RecipesScreen: View {
     @ViewBuilder
     private func highlight(_ dayIndex: Int) -> some View {
         if targetedDay == dayIndex {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .fill(Tone.brand.opacity(0.10))
                 .allowsHitTesting(false)
         }
@@ -376,9 +376,9 @@ struct RecipesScreen: View {
         if pair.recipe.hasBody {
             CookedSwipe(recipe: pair.recipe,
                         cooked: app.cooked.contains(pair.recipe.id),
-                        open: { navigate(.recipe(pair.recipe.id)) }) {
+                        open: { zoom.open(pair.recipe.id) }) {
                 RecipeRow(recipe: pair.recipe, result: pair.result,
-                          cooked: app.cooked.contains(pair.recipe.id))
+                          cooked: app.cooked.contains(pair.recipe.id), zoomable: true)
                     /* Only the current week can be rearranged. A parent does
                      * not reorder a week they cannot open. */
                     .modifier(DraggableIf(active: slot.offset == 0,
@@ -442,9 +442,9 @@ private struct EmptyDay: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Tone.text.opacity(0.03),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .strokeBorder(Tone.hairline, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
         }
     }
@@ -531,10 +531,10 @@ extension RecipesScreen {
                  * reads as a hole rather than an offer, and it crushed the
                  * meal chips right below it. */
                 .background {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
                         .fill(Tone.upsellField)
                         .overlay {
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
                                 .strokeBorder(Tone.brand.opacity(0.18), lineWidth: 1)
                         }
                 }
@@ -795,7 +795,7 @@ private struct ExchangeIf: ViewModifier {
             content
                 .overlay {
                     if targeted == recipe.id {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                             .fill(Tone.brand.opacity(0.12))
                             .allowsHitTesting(false)
                     }
@@ -831,7 +831,7 @@ private struct DraggableIf: ViewModifier {
                     RecipeRow(recipe: recipe, result: result)
                         .frame(width: 260)
                         .background(Tone.cardTop,
-                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
 
                 }
         } else {
@@ -849,6 +849,8 @@ struct RecipeRow: View {
     /// subscribe for.
     var locked: Bool = false
     var cooked: Bool = false
+    /// The photo the recipe zooms out of when it opens.
+    var zoomable: Bool = false
 
     var body: some View {
         HStack(spacing: 15) {
@@ -871,6 +873,7 @@ struct RecipeRow: View {
              * not as an intention. A snack is told apart by its warm field
              * and its subtitle. */
             .frame(width: Layout.thumb, height: Layout.thumb)
+            .zoomSource(recipe.id, enabled: zoomable && !locked)
             .background(recipe.isSnack ? Tone.swap.opacity(0.10) : .clear,
                         in: RoundedRectangle(cornerRadius: Layout.thumbRadius, style: .continuous))
                 .shadow(color: .black.opacity(recipe.isSnack ? 0.12 : 0.2), radius: 7, y: 4)

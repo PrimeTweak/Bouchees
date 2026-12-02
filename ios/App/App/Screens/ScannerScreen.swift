@@ -438,8 +438,7 @@ struct ProductSheet: View {
                             .foregroundStyle(background)
                             .frame(maxWidth: .infinity)
                             .frame(height: Layout.tapTarget)
-                            .background(.white, in: RoundedRectangle(cornerRadius: 13,
-                                                                     style: .continuous))
+                            .background(.white, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -453,7 +452,7 @@ struct ProductSheet: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: Layout.tapTarget)
                         .overlay {
-                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            Capsule()
                                 .strokeBorder(Tone.onFill2, lineWidth: 1)
                         }
                         .contentShape(.rect)
@@ -470,11 +469,11 @@ struct ProductSheet: View {
         /* Opaque: a fill that lets the camera through can fall under 4.5:1
          * behind white text over a bright shelf. */
         .background {
-            RoundedRectangle(cornerRadius: Layout.sheetRadius, style: .continuous)
+            Layout.edgeCard
                 .fill(background)
                 .overlay {
-                    RoundedRectangle(cornerRadius: Layout.sheetRadius, style: .continuous)
-                        .strokeBorder(.white.opacity(0.28), lineWidth: 0.75)
+                    Layout.edgeCard
+                        .stroke(.white.opacity(0.28), lineWidth: 0.75)
                 }
         }
         .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
@@ -748,9 +747,9 @@ struct ProductDetailSheet: View {
             .background(
                 LinearGradient(colors: [Tone.no.opacity(0.09), Tone.no.opacity(0.04)],
                                startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                     .strokeBorder(Tone.no.opacity(0.18), lineWidth: 1)
             }
             .padding(.horizontal, Layout.gutter)
@@ -779,9 +778,9 @@ struct ProductDetailSheet: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
             .background(Tone.yes.opacity(0.06),
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                     .strokeBorder(Tone.yes.opacity(0.14), lineWidth: 1)
             }
             .padding(.horizontal, Layout.gutter)
@@ -826,9 +825,9 @@ struct ProductDetailSheet: View {
                     .padding(.bottom, 12)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .strokeBorder(Tone.hairline, lineWidth: 1)
         }
         .padding(.horizontal, Layout.gutter)
@@ -912,12 +911,12 @@ struct ProductDetailSheet: View {
 private struct PackageThumb: View {
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .fill(LinearGradient(colors: [Tone.cardTop, Tone.cardBottom],
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
 
             VStack(spacing: 7) {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                RoundedRectangle(cornerRadius: Layout.smallRadius, style: .continuous)
                     .fill(Tone.text.opacity(0.1))
                     .frame(height: 20)
 
@@ -935,7 +934,7 @@ private struct PackageThumb: View {
         }
         .frame(width: 58, height: 72)
         .overlay {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .strokeBorder(Tone.hairline, lineWidth: 1)
         }
     }

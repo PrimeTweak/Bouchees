@@ -26,6 +26,10 @@ struct CookingContextHeader: View {
     /// needed two taps.
     var ownGlass: Bool = true
 
+    /// A canvas backing under the glass. Not needed over the system's scroll
+    /// edge effect, which already softens what passes beneath.
+    var backed: Bool = true
+
     @Environment(AppState.self) private var app
     /* The sheet is not ours to own: so the first tap set the flag, the view
      * was recreated, the fresh state came back false, and the sheet never
@@ -59,10 +63,9 @@ struct CookingContextHeader: View {
             .padding(.vertical, ownGlass ? 8 : 2)
             .contentShape(Capsule())
         }
-        /* A canvas backing under the glass, for this pill only: regular
-         * glass refracts what scrolls beneath it, and a row title read
-         * through the child's name. */
-        .background { if ownGlass { Capsule().fill(Tone.canvas.opacity(0.88)) } }
+        /* Regular glass refracts what scrolls beneath it, and a row title
+         * read through the child's name. */
+        .background { if ownGlass && backed { Capsule().fill(Tone.canvas.opacity(0.88)) } }
         .glassIf(ownGlass)
         .buttonStyle(.plain)
         .accessibilityLabel("\(title). \(subtitle). Tap to switch.")
@@ -229,9 +232,9 @@ struct SearchSheet: View {
         /* Raised, not sunken. A white field on the canvas reads as the thing
          * typed into; a grey well reads as a disabled row. */
         .background(Tone.cardTop,
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .strokeBorder(Tone.hairline, lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.04), radius: 3, y: 1)
@@ -347,6 +350,8 @@ struct SearchSheet: View {
 struct ChildTopBar: View {
     @Environment(AppState.self) private var app
     @State private var expanded = false
+    /// Passed to the pill: false over the system's scroll edge effect.
+    var backed: Bool = true
 
     /// The pill never yields its place. A sync message is a one-word chip
     /// beside it; a tap unfolds the full text under the row for a moment.
@@ -381,7 +386,7 @@ struct ChildTopBar: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(message))
                 }
-                CookingContextHeader(compact: true)
+                CookingContextHeader(compact: true, backed: backed)
             }
             if expanded, let message = app.syncMessage {
                 Text(message)
@@ -461,7 +466,7 @@ private struct DayTile: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 7)
         .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .fill(selected ? AnyShapeStyle(Tone.text)
                                : AnyShapeStyle(Tone.text.opacity(0.042)))
         }
@@ -539,12 +544,12 @@ private struct WeekTile: View {
         .padding(.vertical, 8)
         .padding(.horizontal, 6)
         .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .fill(selected ? AnyShapeStyle(Tone.text)
                                : AnyShapeStyle(Tone.text.opacity(0.045)))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .strokeBorder(selected ? .clear : Tone.hairline, lineWidth: 1)
         }
         .contentShape(.rect)

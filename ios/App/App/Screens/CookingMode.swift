@@ -106,7 +106,7 @@ struct CookingMode: View {
                 .frame(height: 130)
                 .frame(maxWidth: .infinity)
                 .clipped()
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
                 .padding(.top, 24)
         }
     }
@@ -142,11 +142,11 @@ struct CookingMode: View {
             }
             .padding(17)
             .background {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
                     .fill(LinearGradient(colors: [Tone.swap.opacity(0.13), Tone.swap.opacity(0.045)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
                             .strokeBorder(Tone.swap.opacity(0.24), lineWidth: 1)
                     }
             }
@@ -187,7 +187,7 @@ struct CookingMode: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 18)
-            .card(24)
+            .card()
         }
     }
 
@@ -200,8 +200,7 @@ struct CookingMode: View {
                     .scaledFont(Type.heading, weight: .semibold)
                     .foregroundStyle(Tone.text2)
                     .frame(width: 74, height: 58)
-                    .background(Tone.text.opacity(0.055),
-                                in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .background(Tone.text.opacity(0.055), in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Back"))

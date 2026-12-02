@@ -4,7 +4,6 @@
 import SwiftUI
 
 struct RecipeDetailScreen: View {
-    @Environment(\.dismiss) private var dismiss
     @State private var cooking = false
     @State private var showAbout = false
     @State private var openRule: AdaptedIngredient?
@@ -14,13 +13,9 @@ struct RecipeDetailScreen: View {
 
     @Environment(AppState.self) private var app
 
-
     /// The photo runs to the top of the screen and the content scrolls
     /// beneath the floating controls. No opaque navigation bar: a gradient
     /// keeps the status bar legible, which is the platform's own pattern.
-    /* As a safeAreaInset on a ScrollView that also carries
-     * `.ignoresSafeArea(edges: .top)`, they were drawn in the right place but
-     * outside their parent's hit region — so neither back nor favourite */
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -97,29 +92,15 @@ struct RecipeDetailScreen: View {
          * and it no longer collides with the tab bar — which is hidden here,
          * as it is in any app once inside a detail. */
         .safeAreaInset(edge: .bottom) { startButton }
-        /* The cause was never layout: on iOS 26 a glass container inside the
-         * toolbar area intercepts touches, and `hitTest:` on it returns
-         * itself, so an overlay drawn there receives nothing. */
+        /* Back is the system's own button, with the swipe from the edge and
+         * the long press. Save sits in the toolbar too: on iOS 26 an overlay
+         * drawn in the bar area receives no touch. */
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.left")
-                        .scaledFont(Type.heading, weight: .semibold)
-                        /* Ink, like the bookmark beside it: brand red is for
-                         * what the parent acts on, not for going back. */
-                        .foregroundStyle(Tone.text)
-                }
-                .accessibilityLabel("Back")
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 SaveButton(recipe: recipe)
             }
         }
         .toolbarBackground(.hidden, for: .navigationBar)
-        /* The system draws its own back button as soon as a screen is pushed.
-         * Adding a ToolbarItem beside it gave two — mine and the platform's,
-         * side by side. */
-        .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showAbout) { AboutScreen() }
         .sheet(item: $openRule) { item in
             SubstitutionRuleSheet(item: item)
@@ -211,7 +192,7 @@ struct RecipeDetailScreen: View {
                     .padding(13)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(a.level.color.opacity(0.08),
-                                in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -319,9 +300,9 @@ struct RecipeDetailScreen: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Tone.text.opacity(0.035),
-                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                     .strokeBorder(Tone.hairline, lineWidth: 0.5)
             }
             .contentShape(.rect)
@@ -351,9 +332,9 @@ struct RecipeDetailScreen: View {
             .padding(17)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Tone.text.opacity(0.04),
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                     .strokeBorder(Tone.hairline, lineWidth: 1)
             }
         }

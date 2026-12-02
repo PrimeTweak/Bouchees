@@ -149,11 +149,23 @@ private struct TabStack<Content: View>: View {
     /// wins.
     @State private var sheet: AppSheet?
 
+    /// The recipe opened from its photo, which zooms out of it; nil for a
+    /// push from anywhere else.
+    @Namespace private var zoomSpace
+    @State private var zoomOrigin: String?
+
     var body: some View {
         NavigationStack(path: $path) {
             content().destinations()
         }
-        .environment(\.navigate, NavigateAction { route in path.append(route) })
+        .environment(\.navigate, NavigateAction { route in
+            zoomOrigin = nil
+            path.append(route)
+        })
+        .environment(\.recipeZoom, ZoomContext(namespace: zoomSpace, origin: zoomOrigin) { id in
+            zoomOrigin = id
+            path.append(Route.recipe(id))
+        })
         .environment(\.presentSheet, PresentSheetAction(show: { shown in sheet = shown }))
         .sheet(item: $sheet) { shown in
             switch shown {
@@ -183,6 +195,7 @@ private struct RouteDestination: View {
             if let pair = app.pairFor(for: id) {
                 RecipeDetailScreen(recipe: pair.recipe, result: pair.result,
                                    firstName: app.activeProfile.firstName)
+                    .modifier(ZoomDestination(id: id))
             } else {
                 /* A saved or linked recipe can leave the catalogue between
                  * two batches. Said, rather than a blank page. */
@@ -311,9 +324,9 @@ struct AgePicker: View {
                 .padding(.top, 10)
         }
         .padding(13)
-        .background(Tone.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Tone.surface, in: RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Layout.mediumRadius, style: .continuous)
                 .strokeBorder(Tone.text.opacity(0.1), lineWidth: 1.5)
         }
         .accessibilityElement(children: .contain)
@@ -339,6 +352,72 @@ extension EnvironmentValues {
     var navigate: NavigateAction {
         get { self[NavigateKey.self] }
         set { self[NavigateKey.self] = newValue }
+    }
+}
+
+// MARK: - Zoom from a photo
+
+/// Opens a recipe so that it grows out of the photo that was tapped, the way
+/// Photos and the App Store do (iOS 18 and later; a plain push before).
+struct ZoomContext {
+    var namespace: Namespace.ID?
+    var origin: String?
+    var open: (String) -> Void = { _ in }
+}
+
+private struct ZoomKey: EnvironmentKey {
+    static let defaultValue = ZoomContext()
+}
+
+extension EnvironmentValues {
+    var recipeZoom: ZoomContext {
+        get { self[ZoomKey.self] }
+        set { self[ZoomKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Marks the photo a recipe zooms out of.
+    func zoomSource(_ id: String, enabled: Bool = true) -> some View {
+        modifier(ZoomSource(id: id, enabled: enabled))
+    }
+}
+
+private struct ZoomSource: ViewModifier {
+    let id: String
+    let enabled: Bool
+    @Environment(\.recipeZoom) private var zoom
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            if enabled, let space = zoom.namespace {
+                content.matchedTransitionSource(id: id, in: space)
+            } else {
+                content
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// The recipe page, zooming in only when it was opened from its photo.
+private struct ZoomDestination: ViewModifier {
+    let id: String
+    @Environment(\.recipeZoom) private var zoom
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            if zoom.origin == id, let space = zoom.namespace {
+                content.navigationTransition(.zoom(sourceID: id, in: space))
+            } else {
+                content
+            }
+        } else {
+            content
+        }
     }
 }
 

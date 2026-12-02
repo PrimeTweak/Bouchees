@@ -796,8 +796,6 @@ def check():
     # and initialisers, never free calls inside a file.
     for path_, (_, code) in sources.items():
         filename = os.path.basename(path_)
-        prives = set(re.findall(r"\n\s*private func (\w+)\s*\(", code))
-        # every name that was private in this file at some point in the chain
         for m in re.finditer(r"(?<![.\w])(\w+)\s*\(", code):
             ident = m.group(1)
             if ident[0].isupper() or len(ident) < 4:
@@ -823,6 +821,7 @@ def check():
                        "selector", "keyPath", "available", "file", "line",
                        "navigationDestination", "toolbar", "searchable",
                        "overlay", "background", "padding", "frame",
+                       "safeAreaBar",
                        "canImport", "available", "compiler", "targetEnvironment",
                        "swift", "os", "arch"):
                 continue
@@ -883,6 +882,10 @@ def check():
         "glassEffect":              26,
         "GlassEffectContainer":     26,
         "scrollEdgeEffect":         26,
+        "safeAreaBar":              26,
+        "ConcentricRectangle":      26,
+        "matchedTransitionSource":  18,
+        "navigationTransition":     18,
         "backgroundExtensionEffect": 26,
         "symbolColorRenderingMode": 26,
     }
@@ -1018,7 +1021,7 @@ def check():
 
     problems += non_exhaustive_switches()
     problems += comments_off_rule()
-    problems += tailles_fixes()
+    problems += fixed_sizes()
     problems += viewbuilder_with_return()
     problems += await_in_autoclosure()
     problems += double_view_builder()
@@ -1051,7 +1054,7 @@ def custom_views_not_found():
     for path in swift_paths:
         declared_names |= set(re.findall(r"\b(?:struct|class|enum|actor|typealias|protocol)\s+([A-Z]\w+)",
                                    open(path, encoding="utf-8").read()))
-    cadres = set("""Text Image Button VStack HStack ZStack LazyVStack LazyHStack LazyVGrid LazyHGrid GridItem
+    frameworks = set("""Text Image Button VStack HStack ZStack LazyVStack LazyHStack LazyVGrid LazyHGrid GridItem
         ScrollView List Section Group ForEach NavigationStack NavigationLink Spacer Divider Circle Capsule
         Rectangle RoundedRectangle Color LinearGradient RadialGradient AngularGradient Path Toggle Picker
         TextField SecureField Label ProgressView Link Menu EmptyView AnyView AnyShape GeometryReader
@@ -1067,7 +1070,8 @@ def custom_views_not_found():
         Measurement UnitVolume UnitMass AnyShapeStyle Material ImageRenderer Symbol ProposedViewSize
         Alert Sheet Toolbar ToolbarItem ToolbarItemGroup KeyboardShortcut EventModifiers
         Tab TabSection Table TableColumn Chart NavigationSplitView Grid GridRow ViewThatFits
-        AsyncImage VideoPlayer Map Marker Annotation ColorPicker Gauge SearchField""".split())
+        AsyncImage VideoPlayer Map Marker Annotation ColorPicker Gauge SearchField
+        ConcentricRectangle""".split())
     out = []
     for path in swift_paths:
         # Line comments first, without DOTALL — with it, the first // ate the
@@ -1078,7 +1082,7 @@ def custom_views_not_found():
         code = re.sub(r'"(?:[^"\\]|\\.)*"', '""', code)
         for m in re.finditer(r"(?<![\w.])([A-Z]\w+)\s*\(\s*\w+\s*:", code):
             ident = m.group(1)
-            if ident in declared_names or ident in cadres:
+            if ident in declared_names or ident in frameworks:
                 continue
             if ident.startswith(("UI", "NS", "CG", "CA", "AV", "SK", "UN", "CF", "OS")):
                 continue
@@ -1158,7 +1162,7 @@ def viewbuilder_with_return():
     return out
 
 
-def tailles_fixes():
+def fixed_sizes():
     """A font size that does not scale with Dynamic Type."""
     out = []
     for path in swift_files():
@@ -1228,14 +1232,14 @@ def non_exhaustive_switches():
                         break
                 body_lines += src[i]
                 i += 1
-            cas = set()
+            cases = set()
             for c in re.finditer(r"^\s*case\s+([A-Za-z_][\w,\s]*)$", body_lines, re.M):
-                for nom_cas in c.group(1).split(","):
-                    nom_cas = nom_cas.strip()
-                    if nom_cas and "(" not in nom_cas:
-                        cas.add(nom_cas)
-            if len(cas) >= 2:
-                enums.setdefault(ident, set()).update(cas)
+                for case_name in c.group(1).split(","):
+                    case_name = case_name.strip()
+                    if case_name and "(" not in case_name:
+                        cases.add(case_name)
+            if len(cases) >= 2:
+                enums.setdefault(ident, set()).update(cases)
 
     def strip_keeping_lines(src):
         """Blanks strings and comments without losing a single newline, so a

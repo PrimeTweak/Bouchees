@@ -993,8 +993,8 @@ test("illustration: the image CHANGES when the recipe adapts", () => {
 test("illustration: a dropped ingredient leaves the image", () => {
   const r = byId["turkey-and-apple-meatballs"];
   const withIt = Illustration.dish(Engine.adaptRecipe(r, { allergens: [], ageMonths: 24 }, data), data.catalogue, r.category);
-  const sans = Illustration.dish(Engine.adaptRecipe(r, { allergens: ["mustard"], ageMonths: 24 }, data), data.catalogue, r.category);
-  assert.notEqual(withIt, sans);
+  const without = Illustration.dish(Engine.adaptRecipe(r, { allergens: ["mustard"], ageMonths: 24 }, data), data.catalogue, r.category);
+  assert.notEqual(withIt, without);
 });
 
 test("illustration: every catalogue ingredient has a colour and a shape", () => {
@@ -1007,7 +1007,7 @@ test("illustration: every catalogue ingredient has a colour and a shape", () => 
 test("illustration: every allergen family has its glyph", () => {
   for (const a of data.base.allergens) {
     const g = Illustration.glyph(a.id);
-    assert(/<(path|circle|ellipse)/.test(g), a.id + " → glyphe manquant");
+    assert(/<(path|circle|ellipse)/.test(g), a.id + " → missing glyph");
   }
 });
 
@@ -2178,8 +2178,8 @@ test("photos: every published card ships with a thumbnail, and both files answer
    * repository shipped none, because only a Mac script made them. */
   const cat = read("../dist/catalogue.json");
   const withIt = cat.filter((c) => c.image);
-  const sans = withIt.filter((c) => !c.thumb);
-  assert.equal(sans.length, 0, "published without a thumbnail: " + sans.map((c) => c.id).join(", "));
+  const missing = withIt.filter((c) => !c.thumb);
+  assert.equal(missing.length, 0, "published without a thumbnail: " + missing.map((c) => c.id).join(", "));
   withIt.forEach((c) => {
     assert(fs.existsSync(path.join(__dirname, "..", c.image)), c.id + ": photo file missing");
     assert(fs.existsSync(path.join(__dirname, "..", c.thumb)), c.id + ": thumbnail file missing");
@@ -2239,19 +2239,19 @@ test("server: twenty parents scanning the same product at once share one lookup"
   t.S._OffBudget._reset(); t.S._ProductCache._reset();
   const http = require("http");
   const fetchBefore = global.fetch;
-  let sorties = 0;
+  let outbound = 0;
   global.fetch = async () => {
-    sorties++;
+    outbound++;
     await new Promise((r) => setTimeout(r, 30));
     return { status: 200, headers: { get: () => "application/json" },
              json: async () => ({ status: 1, product: { product_name: "Cheerios", ingredients_text: "Whole grain oats." } }) };
   };
-  const un = () => new Promise((r) => http.get({ port: t.port, path: "/api/product?code=065633130111" }, (x) => { x.resume(); x.on("end", () => r(x.statusCode)); }));
-  const codes = await Promise.all(Array.from({ length: 20 }, un));
+  const scanOnce = () => new Promise((r) => http.get({ port: t.port, path: "/api/product?code=065633130111" }, (x) => { x.resume(); x.on("end", () => r(x.statusCode)); }));
+  const codes = await Promise.all(Array.from({ length: 20 }, scanOnce));
   t.close();
   global.fetch = fetchBefore;
   assert(codes.every((c) => c === 200), "a parent got " + codes.find((c) => c !== 200));
-  assert.equal(sorties, 1, "twenty identical scans made " + sorties + " outbound calls");
+  assert.equal(outbound, 1, "twenty identical scans made " + outbound + " outbound calls");
 });
 
 test("server: a product carries the Open Food Facts attribution, cached or fresh", async () => {
@@ -2275,10 +2275,10 @@ test("importer: a document with no licence field is quarantined, never imported"
    * labelled team-written templates as third-party data and nearly cost
    * four recipes at the legal audit. */
   const doc = readRoot("ingest/sources/mealdb-fixture.json");
-  const sans = Object.assign({}, doc); delete sans.license;
+  const unlicensed = Object.assign({}, doc); delete unlicensed.license;
   const tmp = path.join(require("os").tmpdir(), "bouchees-nolicence-" + process.pid);
   fs.mkdirSync(tmp, { recursive: true });
-  fs.writeFileSync(path.join(tmp, "mealdb-fixture.json"), JSON.stringify(sans));
+  fs.writeFileSync(path.join(tmp, "mealdb-fixture.json"), JSON.stringify(unlicensed));
   const r = importAll({ sourcesFolder: tmp });
   assert.equal(r.imported.length, 0, "imported without a licence");
   assert(r.quarantine.some((q) => q.reason === "licence missing"), r.quarantine.map((q) => q.reason).join(","));

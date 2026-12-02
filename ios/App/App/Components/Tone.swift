@@ -240,10 +240,35 @@ enum Layout {
     /// The veil that keeps the status bar legible over an image.
     static let topVeil: CGFloat = 150
 
+    /// Four corner sizes: small (5), medium (14), large (20) and the capsule.
+    /// A shape nested in another takes the outer radius minus the margin.
+    static let smallRadius: CGFloat = 5
+    static let mediumRadius: CGFloat = 14
     static let cardRadius: CGFloat = 20
     static let sheetRadius: CGFloat = 30
     static let thumb: CGFloat = 66
     static let thumbRadius: CGFloat = 20
+
+    /// A card that hugs the screen edge: concentric with the device corners
+    /// from iOS 26, the sheet radius before.
+    static var edgeCard: AnyShape {
+        if #available(iOS 26, *) {
+            return AnyShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
+        }
+        return AnyShape(RoundedRectangle(cornerRadius: sheetRadius, style: .continuous))
+    }
+
+    /// A sheet's corners: the system's concentric ones from iOS 26.
+    static var sheetCorners: CGFloat? {
+        if #available(iOS 26, *) { return nil }
+        return sheetRadius
+    }
+
+    /// True from iOS 26, where the system draws the scroll edge effect.
+    static var systemScrollEdge: Bool {
+        if #available(iOS 26, *) { return true }
+        return false
+    }
 }
 
 extension View {
@@ -264,11 +289,8 @@ struct Glass: ViewModifier {
     var shape: AnyShape = AnyShape(Capsule())
     var tinted: Bool = false
 
-    /* No `glassEffect` below the compiler check: the runner builds with
-     * Xcode 16.4, whose SDK is iOS 18.5. */
     @ViewBuilder
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
         /* It carries the highlight, the shadow, the illumination and Apple's
          * own refraction — and, from iOS 27, the user's transparency slider
          * and the system's consistent corner radius, both applied. */
@@ -281,12 +303,9 @@ struct Glass: ViewModifier {
         } else {
             handDrawn(content)
         }
-        #else
-        handDrawn(content)
-        #endif
     }
 
-    /// The fallback for the iOS 18.5 SDK, built the way the comp is.
+    /// The fallback before iOS 26, built the way the comp is.
     private func handDrawn(_ content: Content) -> some View {
         content
             .background(.ultraThinMaterial, in: shape)
@@ -429,11 +448,11 @@ private struct PrimaryButtonBody: View {
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .background {
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
+                Capsule()
                     .fill(isEnabled ? AnyShapeStyle(Tone.brandGradient)
                                     : AnyShapeStyle(Tone.text.opacity(0.08)))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 19, style: .continuous)
+                        Capsule()
                             .strokeBorder(.white.opacity(isEnabled ? 0.32 : 0), lineWidth: 0.75)
                     }
             }
@@ -551,6 +570,25 @@ extension View {
     func softTopBar<Bar: View>(height: CGFloat = 112,
                                @ViewBuilder _ bar: () -> Bar) -> some View {
         modifier(SoftTopBar(bar: bar(), height: height))
+    }
+
+    /// The pinned bar of a scrolling screen. From iOS 26 the system draws the
+    /// fade under it, following the transparency and contrast settings;
+    /// `height` receives the bar's height for content that runs beneath it.
+    @ViewBuilder
+    func scrollingTopBar<Bar: View>(height: Binding<CGFloat>? = nil,
+                                    @ViewBuilder _ bar: () -> Bar) -> some View {
+        if #available(iOS 26, *) {
+            safeAreaBar(edge: .top, spacing: 0) {
+                bar()
+                    .padding(.top, 4)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                        height?.wrappedValue = $0
+                    }
+            }
+        } else {
+            softTopBar(bar)
+        }
     }
 
     /// The same field, upside down, behind a pinned footer: the gradient and
