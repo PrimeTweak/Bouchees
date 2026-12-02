@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version (empty = MARKETING_VERSION in ios/project.yml)"
+        description: "Version (empty = current version)"
         type: string
         default: ""
 

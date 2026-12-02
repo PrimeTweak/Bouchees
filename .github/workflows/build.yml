@@ -14,7 +14,7 @@ on:
           - Release
         default: Debug
       version:
-        description: "Version, Release only (empty = MARKETING_VERSION in ios/project.yml)"
+        description: "Version, Release only (empty = current version)"
         type: string
         default: ""
       bundle_id:
@@ -160,6 +160,7 @@ jobs:
       # xcodebuild prints its errors first and hundreds of command lines after, so the
       # errors are pulled out of the log before the result is acted on.
       - name: Build
+        id: build
         run: |
           set -o pipefail
           xcodebuild \
@@ -181,6 +182,18 @@ jobs:
             echo "::error::Build failed, see the errors above."
             exit 1
           fi
+
+      # Only when the build fails: every Swift file is checked at once, so all the errors
+      # show in a single run.
+      - name: List Swift errors
+        if: ${{ failure() && steps.build.outcome == 'failure' }}
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun swiftc -typecheck -parse-as-library -sdk "$sdk" \
+            -target "arm64-apple-ios$IOS_MIN" -swift-version 5 \
+            -module-name Bouchees $(find ios/App/App -name '*.swift') > typecheck.log 2>&1 || true
+          echo "===== $(grep -c ' error: ' typecheck.log || true) error(s) ====="
+          grep ' error: ' typecheck.log | sort -u || true
 
       # zip, as in the builds that install: ditto --sequesterRsrc adds a __MACOSX folder.
       - name: Package IPA
