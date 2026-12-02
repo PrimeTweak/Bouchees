@@ -495,10 +495,6 @@
 "NO " = "SANS ";
 "SAFE FOR ALL" = "POUR TOUS";
 "NEED A SWAP" = "AVEC ÉCHANGE";
-"At %lld months, " = "À %lld mois, ";
-"%lld more recipes open up." = "%lld recettes de plus s'ouvrent.";
-"Every age rule is behind them. " = "Toutes les règles d'âge sont passées. ";
-"Nothing left to unlock." = "Plus rien à débloquer.";
 "%lld of %lld" = "%lld sur %lld";
 "Remove this child" = "Retirer cet enfant";
 "The week and the shopping list will be rebuilt for the children who remain." = "La semaine et la liste d'épicerie seront refaites pour les enfants qui restent.";
@@ -562,7 +558,5 @@
 "Sunday" = "Dimanche";
 "In the cart" = "Dans le panier";
 "%@ and %lld more" = "%@ et %lld autres";
-"recipes safe today" = "recettes sûres aujourd'hui";
 "Cooked this week" = "Cuisinées cette semaine";
 "Each child gets their own safe list." = "Chaque enfant a sa propre liste de recettes sûres.";
-"%lld mo" = "%lld mois";

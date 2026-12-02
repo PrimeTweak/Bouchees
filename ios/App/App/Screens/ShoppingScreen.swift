@@ -27,10 +27,13 @@ struct ShoppingScreen: View {
     /// exception asked for.
     @State private var dayFilter = false
 
+    /// The aisle the chips narrowed the list to; nil shows them all.
+    @State private var aisleFilter: String?
+
     /// The staples — salt, oil, baking powder — sit in their own group at
     /// the end, "Check the pantry", rather than among the things to buy.
     private var byAisle: [(aisle: String, items: [ShoppingItem])] {
-        let groups = Dictionary(grouping: items) { $0.staple == true ? "staples" : $0.aisle }
+        let groups = Dictionary(grouping: items) { Self.group(of: $0) }
         return Self.aisleOrder.compactMap { a in
             guard let list = groups[a], !list.isEmpty else { return nil }
             return (a, list)
@@ -43,44 +46,60 @@ struct ShoppingScreen: View {
     /// What is actually bought: everything but the staples.
     private var toBuy: [ShoppingItem] { items.filter { $0.staple != true } }
 
-    /// Ticked items, in list order.
-    private var inCart: [ShoppingItem] { items.filter { checked.contains($0.id) } }
+    /// The chosen aisle while it is still on the list: picking another day
+    /// can empty it, and the list then falls back to every aisle.
+    private var activeFilter: String? {
+        guard let f = aisleFilter, byAisle.contains(where: { $0.aisle == f }) else { return nil }
+        return f
+    }
+
+    private var shownAisles: [(aisle: String, items: [ShoppingItem])] {
+        guard let f = activeFilter else { return byAisle }
+        return byAisle.filter { $0.aisle == f }
+    }
+
+    /// Ticked items of the aisles on screen, in list order.
+    private var inCart: [ShoppingItem] {
+        items.filter { checked.contains($0.id) && (activeFilter == nil || Self.group(of: $0) == activeFilter) }
+    }
+
+    private static func group(of item: ShoppingItem) -> String {
+        item.staple == true ? "staples" : item.aisle
+    }
 
     var body: some View {
         ScrollView {
-            ScrollViewReader { proxy in
-                VStack(alignment: .leading, spacing: 0) {
-                    header
+            VStack(alignment: .leading, spacing: 0) {
+                header
 
-                    scopePicker
-                        .padding(.horizontal, Layout.gutter)
-                        .padding(.top, 20)
+                scopePicker
+                    .padding(.horizontal, Layout.gutter)
+                    .padding(.top, 20)
 
-                    /* Shown only in day mode. */
-                    if dayFilter {
-                        weekStrip
-                            .transition(.move(edge: .top).combined(with: .opacity))
-                    }
-                    progress
-                    if byAisle.count > 1 {
-                        aisleChips(proxy)
-                    }
-                    ForEach(byAisle, id: \.aisle) { group in
-                        aisleSection(group)
-                    }
-                    if !inCart.isEmpty {
-                        cartGroup
-                    }
-
-                    if items.isEmpty {
-                        EmptyState(symbol: "cart",
-                                   title: "Nothing to buy yet",
-                                   message: "This week's recipes will fill the list.")
-                            .padding(.top, 60)
-                    }
+                /* Shown only in day mode. */
+                if dayFilter {
+                    weekStrip
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                .padding(.bottom, 24)
+                progress
+                if byAisle.count > 1 {
+                    aisleChips
+                }
+                ForEach(shownAisles, id: \.aisle) { group in
+                    aisleSection(group)
+                }
+                if !inCart.isEmpty {
+                    cartGroup
+                }
+
+                if items.isEmpty {
+                    EmptyState(symbol: "cart",
+                               title: "Nothing to buy yet",
+                               message: "This week's recipes will fill the list.")
+                        .padding(.top, 60)
+                }
             }
+            .padding(.bottom, 24)
         }
         .background(Tone.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -196,41 +215,54 @@ struct ShoppingScreen: View {
         toBuy.isEmpty ? 0 : CGFloat(toBuy.filter { checked.contains($0.id) }.count) / CGFloat(toBuy.count)
     }
 
-    /// One chip per aisle: a tap opens it and brings it under the bar.
-    private func aisleChips(_ proxy: ScrollViewProxy) -> some View {
+    /// "All", then one chip per aisle: a chip narrows the list to its aisle.
+    private var aisleChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 7) {
+                chip(nil, symbol: "list.bullet", label: "All",
+                     done: items.filter { checked.contains($0.id) }.count, total: items.count)
                 ForEach(byAisle, id: \.aisle) { group in
-                    let tone = Self.aisleTone(group.aisle)
-                    Button {
-                        aisleOpened[group.aisle] = true
-                        withAnimation(.soft(0.35)) {
-                            proxy.scrollTo(group.aisle, anchor: UnitPoint(x: 0.5, y: 0.14))
-                        }
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: Self.aisleSymbol(group.aisle))
-                                .foregroundStyle(tone)
-                            Text(Self.aisleLabel(group.aisle))
-                            Text("\(group.items.filter { checked.contains($0.id) }.count)/\(group.items.count)")
-                                .monospacedDigit()
-                                .foregroundStyle(Tone.text2)
-                        }
-                        .scaledFont(Type.caption, weight: .semibold)
-                        .foregroundStyle(Tone.text)
-                        .padding(.horizontal, 11)
-                        .frame(height: 32)
-                        .background(tone.opacity(0.11), in: Capsule())
-                        .tapArea(32, .vertical)
-                    }
-                    .buttonStyle(.plain)
+                    chip(group.aisle, symbol: Self.aisleSymbol(group.aisle),
+                         label: Self.aisleLabel(group.aisle),
+                         done: group.items.filter { checked.contains($0.id) }.count,
+                         total: group.items.count)
                 }
             }
             .padding(.horizontal, Layout.gutter)
         }
         .scrollClipDisabled()
         .padding(.top, 16)
+    }
+
+    private func chip(_ aisle: String?, symbol: String, label: LocalizedStringKey,
+                      done: Int, total: Int) -> some View {
+        let on = activeFilter == aisle
+        let tone = aisle.map(Self.aisleTone) ?? Tone.text2
+        let selected = Self.selectedStyle(aisle)
+        return Button {
+            withAnimation(.soft(0.25)) {
+                aisleFilter = aisle
+                if let aisle { aisleOpened[aisle] = true }
+            }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .foregroundStyle(on ? selected.ink : tone)
+                Text(label)
+                Text(verbatim: "\(done)/\(total)")
+                    .monospacedDigit()
+                    .foregroundStyle(on ? selected.ink : Tone.text2)
+            }
+            .scaledFont(Type.caption, weight: .semibold)
+            .foregroundStyle(on ? selected.ink : Tone.text)
+            .padding(.horizontal, 11)
+            .frame(height: 32)
+            .background(on ? selected.fill : tone.opacity(0.11), in: Capsule())
+            .tapArea(32, .vertical)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isSelected] : [])
     }
 
     /// A count per aisle, and a way to shut it: "1/6" tells a parent when
@@ -270,7 +302,6 @@ struct ShoppingScreen: View {
         }
         .buttonStyle(.plain)
         .padding(.top, 14)
-        .id(group.aisle)
 
         if open && !left.isEmpty {
             rows(left)
@@ -401,6 +432,17 @@ struct ShoppingScreen: View {
         case "protein": return Tone.brand
         case "pantry": return Tone.swap
         default: return Tone.text2
+        }
+    }
+
+    /// A selected chip: the aisle's dark fill under white, or the ink under
+    /// the canvas for "All" and the neutral aisles.
+    private static func selectedStyle(_ a: String?) -> (fill: Color, ink: Color) {
+        switch a ?? "" {
+        case "produce": return (Tone.yesFill, Tone.onFill)
+        case "protein": return (Tone.brandFill, Tone.onFill)
+        case "pantry": return (Tone.swapFill, Tone.onFill)
+        default: return (Tone.text, Tone.canvas)
         }
     }
 

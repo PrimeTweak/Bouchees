@@ -22,7 +22,8 @@ const REQUIRED = [
   "generation/text-engines.js", "generation/image-engines.js",
   "tests/test.js", "tests/fixtures/apple-receipts.json", "ios/project.yml", "ios/App/App/Info.plist",
   "ios/App/App/App.entitlements",
-  ".github/workflows/ipa.yml"
+  "tools/bundle-resources.sh", "CHANGELOG.md",
+  ".github/workflows/build.yml", ".github/workflows/release.yml"
 ];
 
 /* Folders with a known floor. Fewer files than this means one was replaced

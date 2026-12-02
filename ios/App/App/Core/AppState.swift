@@ -709,29 +709,16 @@ final class AppState {
     /// The figures the Family tab shows: all computed from what the app
     /// already knows, nothing estimated.
     struct ChildFigures: Sendable {
-        var safeToday = 0          /* recipes this child can eat, adapted or not */
         var asIsThisWeek = 0
         var adaptedThisWeek = 0
         var cookedThisWeek = 0
         var plannedThisWeek = 0
-        var nextMilestone: Int?    /* months */
-        var unlockedAtMilestone = 0
         /// Monday first: one flag per dish of the day, true once cooked.
         var cookedByDay: [[Bool]] = []
     }
 
-    /// The ages, in months, at which the age rules open new recipes.
-    static let milestones = [6, 9, 12, 24, 48]
-
     func figures(for profile: ChildProfile) -> ChildFigures {
         var f = ChildFigures()
-        f.safeToday = servablePool(for: profile).count
-        if let next = Self.milestones.first(where: { $0 > profile.ageMonths }) {
-            var older = profile
-            older.ageMonths = next
-            f.nextMilestone = next
-            f.unlockedAtMilestone = max(0, servablePool(for: older).count - f.safeToday)
-        }
         /* This week's split, from the cards' matrices so a locked body still
          * counts. Only the active child has a plan; the others get the
          * week the sequence would give them. */

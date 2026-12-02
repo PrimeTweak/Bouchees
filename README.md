@@ -20,6 +20,20 @@ diagnosed allergy, the allergist's plan always takes precedence.
     ios/            The native SwiftUI app
     tests/          The test suite — `node tests/test.js`
 
+## Build
+
+Actions → **Build Bouchées** → Run workflow.
+
+- **Debug**: unsigned IPA in the `debug` draft release
+- **Release** (default branch only): unsigned IPA in a draft release to publish
+
+Actions → **Release Bouchées to TestFlight** signs the app and sends it to TestFlight, then
+adds the draft release. Setup is in `docs/APP-STORE.md`.
+
+Release and TestFlight ask for the version; left empty, it is `MARKETING_VERSION` in
+`ios/project.yml`. The build number is the commit count. Release notes are the version's
+section in `CHANGELOG.md`.
+
 ## Everyday commands
 
     node tests/test.js                    the test suite, run before every push

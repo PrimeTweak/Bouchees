@@ -132,10 +132,12 @@ review reads as a broken scanner.
 
 ## 7. The binary
 
-  - A Release build signed with your distribution profile (ipa.yml builds;
-    App Store signing needs a distribution certificate and an App Store
-    provisioning profile, not ad hoc).
-  - Version 1.0.0 (1) — ios/project.yml.
+  - Actions → Release Bouchées to TestFlight builds, signs and uploads it.
+    It needs four repository secrets: APPLE_TEAM_ID, ASC_KEY_ID,
+    ASC_ISSUER_ID and ASC_KEY_P8 (an App Store Connect API key with the
+    Admin role, which cloud-managed signing needs).
+  - The version is typed at launch, or MARKETING_VERSION in ios/project.yml
+    when left empty; the build number is the commit count.
   - TestFlight first: install, open the scanner, buy in the sandbox,
     restore, airplane mode. If one fails, the cause is in App Store Connect.
 

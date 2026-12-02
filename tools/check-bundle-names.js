@@ -1,14 +1,14 @@
-/* Bundled resource names: does the Swift ask for what the workflow copies?
- * node tools/check-bundle-names.js WHY THIS EXISTS */
+/* Bundled resource names: does the Swift ask for what tools/bundle-resources.sh copies?
+ * node tools/check-bundle-names.js */
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const root = path.join(__dirname, "..");
 
-/* What the workflow copies into the bundle. */
-const workflow = fs.readFileSync(path.join(root, ".github/workflows/ipa.yml"), "utf8");
+/* What the script copies into the bundle. */
+const script = fs.readFileSync(path.join(root, "tools/bundle-resources.sh"), "utf8");
 const copied = new Set();
-for (const m of workflow.matchAll(/cp\s+((?:\S+\s+)+)"\$R\/"/g)) {
+for (const m of script.matchAll(/cp\s+((?:\S+\s+)+)"\$R\/"/g)) {
   for (const f of m[1].trim().split(/\s+/)) copied.add(path.basename(f));
 }
 
@@ -43,11 +43,11 @@ walk(swiftDir);
 const missing = [...asked].filter((f) => !copied.has(f));
 if (!missing.length) {
   console.log("Bundled names match — the Swift asks for " + asked.size +
-              " file(s), the workflow copies all of them.");
+              " file(s), the bundle script copies all of them.");
   process.exit(0);
 }
 console.error("\nTHE APP ASKS FOR FILES THE BUILD DOES NOT BUNDLE");
 missing.forEach((f) => console.error("  x " + f));
-console.error("\nThe workflow copies: " + [...copied].sort().join(", "));
+console.error("\nThe bundle script copies: " + [...copied].sort().join(", "));
 console.error("This fails at first launch, not at build time.\n");
 process.exit(1);

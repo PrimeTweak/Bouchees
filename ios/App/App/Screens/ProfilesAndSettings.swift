@@ -647,8 +647,8 @@ private struct Segment: View {
 
 // MARK: - Family cards
 
-/// One child: what they avoid, what they can eat today, how the week is
-/// going, and what the next milestone opens up.
+/// One child, kept short so a family of five still fits: what they avoid,
+/// this week's split, and what has been cooked.
 private struct ChildCard: View {
     let profile: ChildProfile
     let index: Int
@@ -671,7 +671,6 @@ private struct ChildCard: View {
             if !allergens.isEmpty {
                 allergenChips
             }
-            safeToday
             if figures.asIsThisWeek + figures.adaptedThisWeek > 0 {
                 weekSplit
             }
@@ -679,8 +678,6 @@ private struct ChildCard: View {
                 Divider().overlay(Tone.hairline).padding(.horizontal, -16)
                 cookedTracker
             }
-            Divider().overlay(Tone.hairline).padding(.horizontal, -16)
-            growthPath
         }
         .padding(16)
         .card()
@@ -725,19 +722,6 @@ private struct ChildCard: View {
                 .frame(height: 28)
                 .background(Tone.no.opacity(0.09), in: Capsule())
             }
-        }
-    }
-
-    private var safeToday: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Text("\(figures.safeToday)")
-                .scaledFont(Type.display, design: .rounded)
-                .kerning(-0.8)
-                .monospacedDigit()
-                .foregroundStyle(Tone.text)
-            Text("recipes safe today")
-                .scaledFont(Type.secondary)
-                .foregroundStyle(Tone.text2)
         }
     }
 
@@ -820,75 +804,6 @@ private struct ChildCard: View {
         .padding(.top, 2)
         .padding(.bottom, 5)
         .background(today ? Tone.today : Color.clear, in: Capsule())
-    }
-
-    /// Where this child sits between two milestones, in steps from the first.
-    private var position: CGFloat {
-        let stops = AppState.milestones
-        let age = profile.ageMonths
-        guard let next = stops.firstIndex(where: { $0 > age }) else { return CGFloat(stops.count - 1) }
-        guard next > 0 else { return 0 }
-        let low = stops[next - 1], high = stops[next]
-        return CGFloat(next - 1) + CGFloat(age - low) / CGFloat(high - low)
-    }
-
-    private func stopDot(_ m: Int) -> some View {
-        let reached = m <= profile.ageMonths
-        let ring: Color = m == figures.nextMilestone ? Tone.brand
-                        : (reached ? Color.clear : Tone.text.opacity(0.25))
-        return Circle()
-            .fill(reached ? Tone.brand : Tone.cardTop)
-            .overlay { Circle().strokeBorder(ring, lineWidth: 2) }
-            .frame(width: 11, height: 11)
-    }
-
-    private func stopLabel(_ m: Int) -> some View {
-        let next = m == figures.nextMilestone
-        return Text(String(format: String(localized: "%lld mo"), m))
-            .scaledFont(Type.label, weight: next ? .bold : .regular)
-            .foregroundStyle(next ? Tone.brand : Tone.text3)
-            .fixedSize()
-    }
-
-    /// The age milestones on a line, this child placed between two of them.
-    private var growthPath: some View {
-        let stops = AppState.milestones
-        return VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { geo in
-                let step = (geo.size.width - 16) / CGFloat(stops.count - 1)
-                ZStack(alignment: .topLeading) {
-                    Capsule().fill(Tone.hairline)
-                        .frame(width: geo.size.width - 16, height: 3)
-                        .position(x: geo.size.width / 2, y: 9)
-                    Capsule().fill(Tone.brand)
-                        .frame(width: position * step, height: 3)
-                        .position(x: 8 + position * step / 2, y: 9)
-                    ForEach(Array(stops.enumerated()), id: \.offset) { i, m in
-                        stopDot(m).position(x: 8 + CGFloat(i) * step, y: 9)
-                        stopLabel(m).position(x: 8 + CGFloat(i) * step, y: 30)
-                    }
-                    Circle().fill(Tone.brand)
-                        .frame(width: 18, height: 18)
-                        .overlay { Circle().strokeBorder(Tone.cardTop, lineWidth: 3) }
-                        .shadow(color: Tone.brand.opacity(0.35), radius: 4, y: 2)
-                        .position(x: 8 + position * step, y: 9)
-                }
-            }
-            .frame(height: 40)
-            .accessibilityHidden(true)
-
-            if let m = figures.nextMilestone, figures.unlockedAtMilestone > 0 {
-                (Text(String(format: String(localized: "At %lld months, "), m)).foregroundStyle(Tone.text)
-                    + Text(String(format: String(localized: "%lld more recipes open up."),
-                                  figures.unlockedAtMilestone))
-                        .fontWeight(.semibold).foregroundStyle(Tone.brand))
-                    .scaledFont(Type.secondary)
-            } else if figures.nextMilestone == nil {
-                (Text(String(localized: "Every age rule is behind them. ")).foregroundStyle(Tone.text)
-                    + Text(String(localized: "Nothing left to unlock.")).foregroundStyle(Tone.text2))
-                    .scaledFont(Type.secondary)
-            }
-        }
     }
 }
 

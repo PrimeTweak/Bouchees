@@ -1,0 +1,239 @@
+name: Build Bouchées
+run-name: ${{ inputs.build }} · ${{ github.ref_name }}
+
+# An unsigned IPA for sideloading: Feather signs it with your certificate, and no
+# certificate or key passes through GitHub.
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "What to build"
+        type: choice
+        options:
+          - Debug
+          - Release
+        default: Debug
+      version:
+        description: "Version, Release only (empty = MARKETING_VERSION in ios/project.yml)"
+        type: string
+        default: ""
+      bundle_id:
+        description: "Bundle identifier (empty = ca.bouchees.app)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.build }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      # The whole history, without file contents: the build number is the commit count.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      # Release takes the version typed at launch, or MARKETING_VERSION when left empty;
+      # Debug always reads ios/project.yml. The build number is the commit count.
+      - name: Read version
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          version=$(sed -nE "s/^[[:space:]]*MARKETING_VERSION:[[:space:]]*['\"]?([^'\"[:space:]]+).*/\1/p" ios/project.yml | head -1)
+          typed=$(printf '%s' "$VERSION_INPUT" | tr -d '[:space:]')
+          if [ "${{ inputs.build }}" = "Release" ] && [ -n "$typed" ]; then
+            version="${typed#v}"
+          fi
+          if ! echo "$version" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
+            echo "::error::'$version' is not a version like 1.2.0."
+            exit 1
+          fi
+          ios=$(sed -nE "s/^[[:space:]]*iOS:[[:space:]]*['\"]?([0-9.]+)['\"]?[[:space:]]*$/\1/p" ios/project.yml | head -1)
+          if [ -z "$ios" ]; then
+            echo "::error::No deployment target in ios/project.yml."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "IOS_MIN=$ios" >> "$GITHUB_ENV"
+          echo "BUILD=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+
+      # A release is built from the default branch only, never twice for the same version,
+      # and only once CHANGELOG.md has a section for it.
+      - name: Check release
+        if: ${{ inputs.build == 'Release' }}
+        run: |
+          branch="${{ github.event.repository.default_branch }}"
+          if [ "${{ github.ref_name }}" != "$branch" ]; then
+            echo "::error::Releases are built from $branch only."
+            exit 1
+          fi
+          if gh api "repos/${{ github.repository }}/releases/tags/v$VERSION" > /dev/null 2>&1; then
+            echo "::error::Version $VERSION is already released. Type another version."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::The tag v$VERSION already exists. Type another version."
+            exit 1
+          fi
+          awk -v v="$VERSION" '$0 == "## " v {found = 1; next} found && /^## / {exit} found {print}' \
+            CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no section for $VERSION."
+            exit 1
+          fi
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # A folder dropped in the Finder replaces rather than merges: a missing file is
+      # named here instead of failing thirty minutes into the build.
+      - name: Check repository integrity
+        run: node tools/check-repo.js
+
+      # A failing test produces no IPA.
+      - name: Run engine tests
+        run: node tests/test.js
+
+      - name: Publish content
+        run: node tools/publish.js
+
+      - name: Bundle resources
+        run: sh tools/bundle-resources.sh
+
+      # The Swift loads bundled files by name: a renamed file builds and installs,
+      # then fails at first launch.
+      - name: Check bundled resource names
+        run: node tools/check-bundle-names.js
+
+      # Not a compiler: missing symbols, duplicate types and absent assets, in two seconds.
+      - name: Check Swift sources
+        run: python3 tools/check-swift.py
+
+      # Two modules that must use the same word, renamed on one side only.
+      - name: Check cross-module agreement
+        run: node tools/check-agreement.js
+
+      # A Swift field the JSON does not carry compiles, installs and fails at first launch.
+      - name: Check Swift decodes the real JSON
+        run: node tools/check-decoding.js
+
+      # The SDK decides which Liquid Glass the app gets, so the newest Xcode is used,
+      # not the image's default.
+      - name: Select the newest Xcode
+        run: |
+          newest=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$newest" ]; then
+            sudo xcode-select -s "$newest/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # For a Feather profile that is not a wildcard.
+      - name: Custom bundle identifier
+        if: ${{ inputs.bundle_id != '' }}
+        env:
+          BUNDLE_ID: ${{ inputs.bundle_id }}
+        run: |
+          sed -i '' "s|PRODUCT_BUNDLE_IDENTIFIER: .*|PRODUCT_BUNDLE_IDENTIFIER: ${BUNDLE_ID}|" ios/project.yml
+          echo "Bundle identifier: ${BUNDLE_ID}"
+
+      - name: Generate the Xcode project
+        run: |
+          cd ios
+          xcodegen generate --spec project.yml
+
+      # xcodebuild prints its errors first and hundreds of command lines after, so the
+      # errors are pulled out of the log before the result is acted on.
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD" \
+            clean build 2>&1 | tee build.log | tail -60 || true
+          echo "======== errors ========"
+          grep -E "error:" build.log | head -40 || echo "(none matched)"
+          if grep -q "BUILD FAILED" build.log; then
+            echo "::error::Build failed, see the errors above."
+            exit 1
+          fi
+
+      # zip, as in the builds that install: ditto --sequesterRsrc adds a __MACOSX folder.
+      - name: Package IPA
+        run: |
+          app=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          if [ -z "$app" ]; then echo "::error::No app was produced."; exit 1; fi
+          suffix=""
+          if [ "${{ inputs.build }}" = "Debug" ]; then suffix="$suffix-debug"; fi
+          ipa="out/Bouchees-$VERSION-$BUILD$suffix.ipa"
+          mkdir -p out/Payload
+          cp -R "$app" out/Payload/
+          (cd out && zip -qry "${ipa#out/}" Payload && rm -rf Payload)
+          echo "IPA=$ipa" >> "$GITHUB_ENV"
+          ls -l out
+
+      - name: Check IPA
+        run: |
+          plist=$(unzip -Z1 "$IPA" | grep -E '^Payload/[^/]+\.app/Info\.plist$' | head -1)
+          unzip -p "$IPA" "$plist" > ipa-info.plist
+          shown=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' ipa-info.plist)
+          number=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' ipa-info.plist)
+          if [ "$shown" != "$VERSION" ] || [ "$number" != "$BUILD" ]; then
+            echo "::error::The IPA says $shown ($number), expected $VERSION ($BUILD)."
+            exit 1
+          fi
+          if ! unzip -Z1 "$IPA" | grep -q '/Bundled/engine\.js$'; then
+            echo "::error::The bundled engine is missing from the IPA."
+            exit 1
+          fi
+
+      - name: Publish debug draft
+        if: ${{ inputs.build == 'Debug' }}
+        run: |
+          for id in $(gh api "repos/${{ github.repository }}/releases" --paginate \
+                        --jq '.[] | select(.draft and .tag_name == "debug") | .id'); do
+            gh api -X DELETE "repos/${{ github.repository }}/releases/$id"
+          done
+          gh release create debug "$IPA" --draft --target "${{ github.sha }}" \
+            --title "Bouchées $VERSION · debug" --notes "Build $BUILD · iOS $IOS_MIN or later"
+
+      - name: Publish release draft
+        if: ${{ inputs.build == 'Release' }}
+        run: |
+          for id in $(gh api "repos/${{ github.repository }}/releases" --paginate \
+                        --jq ".[] | select(.draft and .tag_name == \"v$VERSION\") | .id"); do
+            gh api -X DELETE "repos/${{ github.repository }}/releases/$id"
+          done
+          {
+            echo "Build $BUILD · iOS $IOS_MIN or later"
+            echo
+            echo "## What's new"
+            echo
+            cat notes.md
+          } > body.md
+          gh release create "v$VERSION" "$IPA" --draft --target "${{ github.sha }}" \
+            --title "Bouchées $VERSION" --notes-file body.md
