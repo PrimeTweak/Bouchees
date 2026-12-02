@@ -716,9 +716,12 @@ final class AppState {
         var plannedThisWeek = 0
         var nextMilestone: Int?    /* months */
         var unlockedAtMilestone = 0
+        /// Monday first: one flag per dish of the day, true once cooked.
+        var cookedByDay: [[Bool]] = []
     }
 
-    private static let milestones = [6, 9, 12, 24, 48]
+    /// The ages, in months, at which the age rules open new recipes.
+    static let milestones = [6, 9, 12, 24, 48]
 
     func figures(for profile: ChildProfile) -> ChildFigures {
         var f = ChildFigures()
@@ -732,15 +735,18 @@ final class AppState {
         /* This week's split, from the cards' matrices so a locked body still
          * counts. Only the active child has a plan; the others get the
          * week the sequence would give them. */
-        let week: [Recipe] = profile.id == activeProfile.id
-            ? weekRecipes
-            : weekPreview(for: profile, days: 7).flatMap(\.recipes)
+        let isActive = profile.id == activeProfile.id
+        let days: [[Recipe]] = isActive
+            ? (0..<7).map { recipes(on: $0) }
+            : weekPreview(for: profile, days: 7).map(\.recipes)
+        let week = days.flatMap { $0 }
+        f.cookedByDay = days.map { day in day.map { isActive && cooked.contains($0.id) } }
         for r in week {
             guard let v = liteResult(for: r, profile: profile) else { continue }
             f.plannedThisWeek += 1
             if v.status == .asIs { f.asIsThisWeek += 1 } else if v.status == .adapted { f.adaptedThisWeek += 1 }
         }
-        if profile.id == activeProfile.id { f.cookedThisWeek = week.filter { cooked.contains($0.id) }.count }
+        if isActive { f.cookedThisWeek = week.filter { cooked.contains($0.id) }.count }
         return f
     }
 

@@ -15,6 +15,9 @@ struct ShoppingScreen: View {
     @State private var aisleOpened: [String: Bool] = [:]
     @State private var loaded = false
 
+    /// The ticked items, folded at the bottom until asked for.
+    @State private var cartOpen = false
+
     /// The whole week, or one day when the strip is narrowed.
     private var items: [ShoppingItem] {
         dayFilter ? app.shoppingList(on: app.selectedDay) : app.shoppingList
@@ -40,88 +43,49 @@ struct ShoppingScreen: View {
     /// What is actually bought: everything but the staples.
     private var toBuy: [ShoppingItem] { items.filter { $0.staple != true } }
 
+    /// Ticked items, in list order.
+    private var inCart: [ShoppingItem] { items.filter { checked.contains($0.id) } }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                header
+            ScrollViewReader { proxy in
+                VStack(alignment: .leading, spacing: 0) {
+                    header
 
-                /* The space the pill left behind: twelve go to the picker,
-                 * ten to the gap above it, eight below — and the rest stays
-                 * empty. */
-                scopePicker
-                    .padding(.horizontal, Layout.gutter)
-                    .padding(.top, 24)
-
-                /* Shown only in day mode. */
-                if dayFilter {
-                    weekStrip
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                progress
-                ForEach(byAisle, id: \.aisle) { group in
-                    /* A count per aisle, and a way to shut it: "1/6" tells a
-                     * parent when they can leave the aisle, which is the only
-                     * question being asked while standing in one. */
-                    let open = isOpen(group)
-                    Button {
-                        withAnimation(.soft(0.28)) {
-                            aisleOpened[group.aisle] = !open
-                        }
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: Self.aisleSymbol(group.aisle))
-                                .scaledFont(Type.micro, weight: .medium)
-                                .foregroundStyle(Tone.text2)
-                                .frame(width: 20, height: 20)
-                                .background(Tone.text.opacity(0.055),
-                                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            Text(Self.aisleLabel(group.aisle)).eyebrow()
-                            Spacer(minLength: 0)
-                            Text("\(group.items.filter { checked.contains($0.id) }.count)/\(group.items.count)")
-                                .scaledFont(Type.micro, weight: .semibold)
-                                .foregroundStyle(Tone.text3)
-                            Image(systemName: "chevron.right")
-                                .scaledFont(Type.micro, weight: .semibold)
-                                .foregroundStyle(Tone.text3)
-                                .rotationEffect(.degrees(open ? 90 : 0))
-                        }
-                        .frame(height: Layout.tapTarget)
+                    scopePicker
                         .padding(.horizontal, Layout.gutter)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 8)
+                        .padding(.top, 20)
 
-                    if open {
-                        ForEach(group.items) { item in
-                            ShoppingRow(item: item,
-                                        done: checked.contains(item.id)) {
-                                toggle(item)
-                            }
-                            if item.id != group.items.last?.id {
-                                Divider().overlay(Tone.hairline)
-                                    .padding(.leading, Layout.gutter + 35)
-                            }
-                        }
-                        .transition(.opacity)
+                    /* Shown only in day mode. */
+                    if dayFilter {
+                        weekStrip
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                    progress
+                    if byAisle.count > 1 {
+                        aisleChips(proxy)
+                    }
+                    ForEach(byAisle, id: \.aisle) { group in
+                        aisleSection(group)
+                    }
+                    if !inCart.isEmpty {
+                        cartGroup
+                    }
+
+                    if items.isEmpty {
+                        EmptyState(symbol: "cart",
+                                   title: "Nothing to buy yet",
+                                   message: "This week's recipes will fill the list.")
+                            .padding(.top, 60)
                     }
                 }
-
-                if items.isEmpty {
-                    EmptyState(symbol: "cart",
-                               title: "Nothing to buy yet",
-                               message: "This week's recipes will fill the list.")
-                        .padding(.top, 60)
-                }
+                .padding(.bottom, 24)
             }
-            .padding(.bottom, 24)
         }
         .background(Tone.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        /* The same bar as recipes: that is what lets the title sit at
-         * `padding(.top, 8)` and land at the same height as Settings, while
-         * the pill still shows top-trailing and stays there through the */
+        /* The same bar as recipes: the title sits at the height of Family,
+         * and the child pill stays top-trailing while the list scrolls. */
         .softTopBar { ChildTopBar() }
         .onAppear {
             guard !loaded else { return }
@@ -132,10 +96,6 @@ struct ShoppingScreen: View {
 
     // MARK: - Pieces
 
-
-    /// Pinned, it held the bar for a screen whose whole purpose is the list
-    /// below it. The pill now rides in the floating top bar, which is an
-    /// overlay: it does not push.
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Shopping")
@@ -162,92 +122,243 @@ struct ShoppingScreen: View {
     @ViewBuilder
     private var weekStrip: some View {
         @Bindable var e = app
-        /* 20, the same gap the progress card takes under the picker in week
-         * mode. It ran at 4, then at 12; both made the strip read as glued to
-         * the control above rather than as the next row on the screen. */
         DayStrip(selected: $e.selectedDay,
                  counts: (0..<7).map { app.recipes(on: $0).count })
             .padding(.horizontal, Layout.gutter)
             .padding(.top, 20)
     }
 
-    /// Scope first, then which day: two segments rather than one toggle: a
-    /// button that changes its own label never says what the next tap will do.
+    /// Scope first, then which day: two segments rather than one toggle, in
+    /// the system's own control.
     private var scopePicker: some View {
-        HStack(spacing: 3) {
-            ForEach([false, true], id: \.self) { byDay in
-                Button {
-                    withAnimation(.soft(0.26)) {
-                        dayFilter = byDay
-                    }
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                } label: {
-                    Text(byDay ? "By day" : "Whole week")
-                        .scaledFont(Type.secondary, weight: .semibold)
-                        .foregroundStyle(dayFilter == byDay ? Tone.canvas : Tone.text2)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: Layout.tapTarget)
-                        .background(dayFilter == byDay ? AnyShapeStyle(Tone.text)
-                                                       : AnyShapeStyle(Color.clear),
-                                    in: Capsule())
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-            }
+        Picker("Shopping list", selection: $dayFilter.animation(.soft(0.26))) {
+            Text("Whole week").tag(false)
+            Text("By day").tag(true)
         }
-        .padding(3)
-        .background(Tone.text.opacity(0.05), in: Capsule())
+        .pickerStyle(.segmented)
+        .controlSize(.large)
+        .onChange(of: dayFilter) {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
     }
 
     /// What is LEFT, not what is done: standing at the door of a shop, the
-    /// question is how much is left to find — the number already in the basket
-    /// is the one visible by looking down.
+    /// question is how much is left to find. The ring says how far along.
     private var progress: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text("\(toBuy.filter { !checked.contains($0.id) }.count)")
-                    .scaledFont(Type.display)
-                    .kerning(-0.6)
-                    .foregroundStyle(Tone.text)
-                    .contentTransition(.numericText())
-                Text("left to buy")
-                    .scaledFont(Type.caption, weight: .semibold)
-                    .foregroundStyle(Tone.text)
-                Spacer(minLength: 0)
-                Text(String(format: String(localized: "%lld in the cart"),
-                            toBuy.filter { checked.contains($0.id) }.count))
-                    .scaledFont(Type.micro)
-                    .foregroundStyle(Tone.text2)
+        let left = toBuy.filter { !checked.contains($0.id) }.count
+        return HStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .stroke(Tone.text.opacity(0.07), lineWidth: 8)
+                Circle()
+                    .trim(from: 0, to: ratio)
+                    .stroke(Tone.brand, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text(Double(ratio), format: .percent.precision(.fractionLength(0)))
+                    .scaledFont(Type.caption, weight: .bold, design: .rounded)
+                    .foregroundStyle(Tone.brand)
                     .contentTransition(.numericText())
             }
+            .frame(width: 60, height: 60)
 
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Tone.text.opacity(0.08))
-                    Capsule()
-                        .fill(Tone.brandGradient)
-                        .frame(width: geo.size.width * ratio)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text("\(left)")
+                        .scaledFont(Type.display, design: .rounded)
+                        .kerning(-0.6)
+                        .foregroundStyle(Tone.text)
+                        .contentTransition(.numericText())
+                    Text("left to buy")
+                        .scaledFont(Type.body, weight: .semibold)
+                        .foregroundStyle(Tone.text)
                 }
+                Label {
+                    Text(String(format: String(localized: "%lld in the cart"),
+                                toBuy.count - left))
+                } icon: {
+                    Image(systemName: "cart")
+                }
+                .scaledFont(Type.caption)
+                .foregroundStyle(Tone.text3)
+                .contentTransition(.numericText())
             }
-            .frame(height: 5)
-            .padding(.top, 9)
+            Spacer(minLength: 0)
         }
-        .padding(13)
-        .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Tone.text.opacity(0.035))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Tone.hairline, lineWidth: 1)
-                }
-        }
-        .padding(.horizontal, Layout.gutter)
-        .padding(.top, 20)
+        .padding(16)
+        .card()
+        .shadow(color: .black.opacity(0.06), radius: 14, y: 6)
+        .padding(.horizontal, 16)
+        .padding(.top, 18)
         .animation(.soft(0.3), value: checked.count)
     }
 
     private var ratio: CGFloat {
         toBuy.isEmpty ? 0 : CGFloat(toBuy.filter { checked.contains($0.id) }.count) / CGFloat(toBuy.count)
+    }
+
+    /// One chip per aisle: a tap opens it and brings it under the bar.
+    private func aisleChips(_ proxy: ScrollViewProxy) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                ForEach(byAisle, id: \.aisle) { group in
+                    let tone = Self.aisleTone(group.aisle)
+                    Button {
+                        aisleOpened[group.aisle] = true
+                        withAnimation(.soft(0.35)) {
+                            proxy.scrollTo(group.aisle, anchor: UnitPoint(x: 0.5, y: 0.14))
+                        }
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: Self.aisleSymbol(group.aisle))
+                                .foregroundStyle(tone)
+                            Text(Self.aisleLabel(group.aisle))
+                            Text("\(group.items.filter { checked.contains($0.id) }.count)/\(group.items.count)")
+                                .monospacedDigit()
+                                .foregroundStyle(Tone.text2)
+                        }
+                        .scaledFont(Type.caption, weight: .semibold)
+                        .foregroundStyle(Tone.text)
+                        .padding(.horizontal, 11)
+                        .frame(height: 32)
+                        .background(tone.opacity(0.11), in: Capsule())
+                        .tapArea(32, .vertical)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, Layout.gutter)
+        }
+        .scrollClipDisabled()
+        .padding(.top, 16)
+    }
+
+    /// A count per aisle, and a way to shut it: "1/6" tells a parent when
+    /// they can leave the aisle. Ticked items leave for the cart group.
+    @ViewBuilder
+    private func aisleSection(_ group: (aisle: String, items: [ShoppingItem])) -> some View {
+        let open = isOpen(group)
+        let left = group.items.filter { !checked.contains($0.id) }
+        let tone = Self.aisleTone(group.aisle)
+        Button {
+            withAnimation(.soft(0.28)) {
+                aisleOpened[group.aisle] = !open
+            }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: Self.aisleSymbol(group.aisle))
+                    .scaledFont(Type.caption, weight: .semibold)
+                    .foregroundStyle(tone)
+                    .frame(width: 26, height: 26)
+                    .background(tone.opacity(0.13),
+                                in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                Text(Self.aisleLabel(group.aisle)).eyebrow()
+                Spacer(minLength: 0)
+                Text("\(group.items.count - left.count)/\(group.items.count)")
+                    .scaledFont(Type.caption, weight: .semibold)
+                    .monospacedDigit()
+                    .foregroundStyle(Tone.text3)
+                Image(systemName: "chevron.right")
+                    .scaledFont(Type.caption, weight: .semibold)
+                    .foregroundStyle(Tone.text3)
+                    .rotationEffect(.degrees(open ? 90 : 0))
+            }
+            .frame(height: Layout.tapTarget)
+            .padding(.horizontal, Layout.gutter)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 14)
+        .id(group.aisle)
+
+        if open && !left.isEmpty {
+            rows(left)
+                .transition(.opacity)
+        }
+    }
+
+    /// The rows of one group on a card, each with the photos of the dishes
+    /// it goes into.
+    private func rows(_ list: [ShoppingItem], done: Bool = false) -> some View {
+        let byName = Dictionary(app.weekRecipes.map { ($0.name, $0) },
+                                uniquingKeysWith: { first, _ in first })
+        return VStack(spacing: 0) {
+            ForEach(list) { item in
+                ShoppingRow(item: item, done: done, dishes: dishes(of: item, in: byName)) {
+                    toggle(item)
+                }
+                if item.id != list.last?.id {
+                    Divider().overlay(Tone.hairline)
+                        .padding(.leading, 53)
+                }
+            }
+        }
+        .card()
+        .padding(.horizontal, 16)
+    }
+
+    /// The week's dishes an item goes into, matched by name.
+    private func dishes(of item: ShoppingItem,
+                        in byName: [String: Recipe]) -> [(recipe: Recipe, result: AdaptedRecipe)] {
+        item.recipes.compactMap { name in
+            guard let r = byName[name], let v = app.resultFor(r) else { return nil }
+            return (recipe: r, result: v)
+        }
+    }
+
+    /// Ticked items leave their aisle for one folded group at the bottom:
+    /// the list shrinks to what is still to find.
+    private var cartGroup: some View {
+        VStack(spacing: 0) {
+            Button {
+                withAnimation(.soft(0.28)) { cartOpen.toggle() }
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark")
+                        .scaledFont(Type.label, weight: .bold)
+                        .foregroundStyle(Tone.onFill)
+                        .frame(width: 24, height: 24)
+                        .background(Tone.brandFill, in: Circle())
+                    Text("In the cart")
+                        .scaledFont(Type.body, weight: .semibold)
+                        .foregroundStyle(Tone.text)
+                    Text(cartPreview)
+                        .scaledFont(Type.caption)
+                        .foregroundStyle(Tone.text3)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .scaledFont(Type.caption, weight: .semibold)
+                        .foregroundStyle(Tone.text3)
+                        .rotationEffect(.degrees(cartOpen ? 90 : 0))
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: Layout.tapTarget + 6)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+
+            if cartOpen {
+                rows(inCart, done: true)
+                    .padding(.horizontal, -16)
+                    .padding(.bottom, 4)
+                    .transition(.opacity)
+            }
+        }
+        .background(Tone.text.opacity(0.045),
+                    in: RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.top, 22)
+    }
+
+    /// "Mango, Onion and 5 more".
+    private var cartPreview: String {
+        let names = inCart.map(\.name)
+        let shown = names.prefix(2).joined(separator: ", ")
+        guard names.count > 2 else { return shown }
+        return String(format: String(localized: "%@ and %lld more"), shown, names.count - 2)
     }
 
     /// Whether an aisle shows its rows: a hand-set answer wins, in both
@@ -261,9 +372,8 @@ struct ShoppingScreen: View {
         withAnimation(.soft(0.2)) {
             if checked.contains(item.id) { checked.remove(item.id) }
             else { checked.insert(item.id) }
-            /* A hand-opened aisle stayed open for the whole session, so the
-             * last tick never folded it. Ticking clears the hand-set answer:
-             * the aisle follows its own state again, and folds when done. */
+            /* Ticking clears a hand-set answer: the aisle follows its own
+             * state again, and folds when done. */
             aisleOpened[item.aisle] = nil
         }
         app.saveCheckedItems(checked)
@@ -280,6 +390,17 @@ struct ShoppingScreen: View {
         case "staples": return "checkmark.seal"
         case "frozen": return "snowflake"
         default: return "bag.fill"
+        }
+    }
+
+    /// The aisle's colour, from the app's palette: it tints the symbol and
+    /// its chip, never the words.
+    private static func aisleTone(_ a: String) -> Color {
+        switch a {
+        case "produce": return Tone.yes
+        case "protein": return Tone.brand
+        case "pantry": return Tone.swap
+        default: return Tone.text2
         }
     }
 
@@ -301,6 +422,8 @@ struct ShoppingScreen: View {
 private struct ShoppingRow: View {
     let item: ShoppingItem
     let done: Bool
+    /// The week's dishes this ingredient goes into, for their photos.
+    var dishes: [(recipe: Recipe, result: AdaptedRecipe)] = []
     let tap: () -> Void
 
     var body: some View {
@@ -309,7 +432,7 @@ private struct ShoppingRow: View {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             tap()
         } label: {
-            HStack(alignment: .top, spacing: 13) {
+            HStack(spacing: 13) {
                 checkbox
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -318,12 +441,6 @@ private struct ShoppingRow: View {
                         .foregroundStyle(done ? Tone.text3 : Tone.text)
                         .strikethrough(done, color: Tone.text3)
                         .multilineTextAlignment(.leading)
-
-                    if !item.quantityLabel.isEmpty {
-                        Text(item.quantityLabel)
-                            .scaledFont(Type.caption, design: .monospaced)
-                            .foregroundStyle(Tone.text2)
-                    }
 
                     /* The reason, where the parent needs it: in front of the
                      * shelf, not back in the recipe. */
@@ -344,35 +461,65 @@ private struct ShoppingRow: View {
                     /* Why there is so much of it, and what is lost by
                      * skipping it. */
                     if item.recipes.count > 1 {
-                        Text(item.recipes.joined(separator: " · "))
-                            .scaledFont(Type.label)
-                            .foregroundStyle(Tone.text3)
-                            .lineLimit(1)
+                        recipeLine
                     }
                 }
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
+
+                if !item.quantityLabel.isEmpty {
+                    Text(item.quantityLabel)
+                        .scaledFont(Type.secondary, weight: .semibold)
+                        .monospacedDigit()
+                        .foregroundStyle(done ? Tone.text3 : Tone.text2)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Tone.text.opacity(0.055), in: Capsule())
+                        .fixedSize()
+                }
             }
-            .padding(.horizontal, Layout.gutter)
-            .padding(.vertical, 11)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(done ? [.isSelected] : [])
     }
 
-    /// 24pt, drawn in text2 so the outline clears AA; the whole row is the
-    /// target, and a tick fills in the verdict green.
+    /// The dishes' photos, overlapping, then their names — or their count
+    /// once the names no longer fit on one line.
+    private var recipeLine: some View {
+        HStack(spacing: 6) {
+            HStack(spacing: -6) {
+                ForEach(Array(dishes.prefix(3).enumerated()), id: \.offset) { _, dish in
+                    RecipeVisual(recipe: dish.recipe, result: dish.result, compact: true)
+                        .frame(width: 18, height: 18)
+                        .clipShape(Circle())
+                        .overlay { Circle().strokeBorder(Tone.cardTop, lineWidth: 1.5) }
+                }
+            }
+            .accessibilityHidden(true)
+            Text(item.recipes.count > 2
+                 ? String(format: String(localized: "%lld recipes"), item.recipes.count)
+                 : item.recipes.joined(separator: " · "))
+                .scaledFont(Type.caption)
+                .foregroundStyle(Tone.text3)
+                .lineLimit(1)
+        }
+    }
+
+    /// 24pt and round, drawn in text2 so the outline clears AA; the whole
+    /// row is the target, and a tick fills in the brand, like the ring.
     private var checkbox: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            Circle()
                 .strokeBorder(done ? .clear : Tone.text2, lineWidth: 1.8)
             if done {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Tone.yesFill)
+                Circle()
+                    .fill(Tone.brandFill)
                 Image(systemName: "checkmark")
                     .scaledFont(Type.label, weight: .bold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Tone.onFill)
             }
         }
         .frame(width: 24, height: 24)

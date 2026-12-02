@@ -280,7 +280,6 @@
 "Everyone" = "Everyone";
 "Auto" = "Auto";
 "Auto follows your iPhone, including the switch at sunset." = "Auto follows your iPhone, including the switch at sunset.";
-"%lld allergens" = "%lld allergens";
 "Weeks ahead" = "Weeks ahead";
 "Refresh" = "Refresh";
 "Never" = "Never";
@@ -498,14 +497,10 @@
 "NO " = "NO ";
 "SAFE FOR ALL" = "SAFE FOR ALL";
 "NEED A SWAP" = "NEED A SWAP";
-"SAFE TODAY" = "SAFE TODAY";
-"AS IS" = "AS IS";
-"ADAPTED" = "ADAPTED";
 "At %lld months, " = "At %lld months, ";
 "%lld more recipes open up." = "%lld more recipes open up.";
 "Every age rule is behind them. " = "Every age rule is behind them. ";
 "Nothing left to unlock." = "Nothing left to unlock.";
-"Cooked this week: " = "Cooked this week: ";
 "%lld of %lld" = "%lld of %lld";
 "Remove this child" = "Remove this child";
 "The week and the shopping list will be rebuilt for the children who remain." = "The week and the shopping list will be rebuilt for the children who remain.";
@@ -567,3 +562,9 @@
 "Friday" = "Friday";
 "Saturday" = "Saturday";
 "Sunday" = "Sunday";
+"In the cart" = "In the cart";
+"%@ and %lld more" = "%@ and %lld more";
+"recipes safe today" = "recipes safe today";
+"Cooked this week" = "Cooked this week";
+"Each child gets their own safe list." = "Each child gets their own safe list.";
+"%lld mo" = "%lld mo";

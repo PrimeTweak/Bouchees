@@ -1,5 +1,5 @@
 {
-  "build": 224,
+  "build": 225,
   "date": "2026-12-01",
   "carries": [
     "PHOTOS. A run of 104 photos stopped for one prompt: the convention checker found the framing by keyword and matched 'angle' inside 'flatbread tri-ANGLE-s' — the dish's own name — then reported it as a framing with no distance. The framing is the fourth part of every prompt by construction; the checker reads it there, on word boundaries",
@@ -104,6 +104,11 @@
     "ten colour sets that nothing used are removed; Canvas stays for the launch screen",
     "the monthly cycle names the photos that are really missing, writes the gap report instead of emptying it, and has no dry-run mode left",
     "two imported recipes were still curated as breakfasts; they are snacks, as in the published pool",
-    "the products-seen list takes the admin token in a Bearer header, compared in constant time, as in Germily"
+    "the products-seen list takes the admin token in a Bearer header, compared in constant time, as in Germily",
+    "Shopping: the system's segmented control, a progress ring, aisle chips that jump to their aisle, rows on cards with round checks, and ticked items folded into an 'In the cart' group",
+    "Shopping: the quantity sits in a pill beside the name, so the name no longer repeats ('2', not '2 apples') and 'carrot (cooked)s' is gone",
+    "Shopping: an ingredient used by several dishes shows their photos, then their names or their count",
+    "Family: each child's card shows the allergens as chips, the safe count in large, this week in two colours, a seven-day cooking tracker and the age milestones on a line; 'Add a child' is a dashed card",
+    "the allergen glyph takes the colour of its surroundings instead of always drawing in the primary ink"
   ]
 }

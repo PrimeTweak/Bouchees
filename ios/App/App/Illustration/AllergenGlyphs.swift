@@ -1,5 +1,4 @@
 // A glyph is recognised at a glance in a grid; a word has to be read.
-// Glyphes.swift
 
 import SwiftUI
 
@@ -10,7 +9,7 @@ struct AllergenGlyph: View {
     var body: some View {
         Canvas { context, _ in
             let path = Self.path(identifier, in: CGSize(width: size, height: size))
-            context.stroke(path, with: .color(.primary),
+            context.stroke(path, with: .foreground,
                             style: StrokeStyle(lineWidth: size * 0.075,
                                                lineCap: .round, lineJoin: .round))
         }

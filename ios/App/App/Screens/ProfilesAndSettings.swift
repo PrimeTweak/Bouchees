@@ -226,21 +226,38 @@ struct SettingsScreen: View {
                 /* Straight to this child's editor: the list in between
                  * repeated the children and offered "add" a second time. */
                 Button { editing = p } label: {
-                    ChildCard(profile: p, index: i, figures: app.figures(for: p), summary: childSummary(p))
+                    ChildCard(profile: p, index: i, figures: app.figures(for: p),
+                              allergens: p.allergens.map { (id: $0, name: app.allergenName($0)) })
                 }
                 .buttonStyle(.plain)
-                .padding(.bottom, 8)
+                .padding(.bottom, 12)
             }
             /* A new profile, and a new id, on every tap: a shared one made the
              * second child added replace the first. */
             Button { editing = ChildProfile(name: "", ageMonths: 9, allergens: []) } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus").scaledFont(Type.secondary, weight: .semibold)
-                    Text("Add a child").scaledFont(Type.secondary, weight: .semibold)
+                HStack(spacing: 12) {
+                    Image(systemName: "plus")
+                        .scaledFont(Type.heading, weight: .semibold)
+                        .foregroundStyle(Tone.brand)
+                        .frame(width: 40, height: 40)
+                        .background(Tone.brand.opacity(0.10), in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Add a child")
+                            .scaledFont(Type.body, weight: .semibold)
+                            .foregroundStyle(Tone.brand)
+                        Text("Each child gets their own safe list.")
+                            .scaledFont(Type.caption)
+                            .foregroundStyle(Tone.text2)
+                    }
+                    Spacer(minLength: 0)
                 }
-                .foregroundStyle(Tone.brand)
-                .padding(.vertical, 4)
-                .tapArea(26, .vertical)
+                .padding(14)
+                .background {
+                    RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
+                        .strokeBorder(Tone.text.opacity(0.18),
+                                      style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                }
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
         }
@@ -356,13 +373,6 @@ struct SettingsScreen: View {
             .card()
         }
         .padding(.top, 20)
-    }
-
-    private func childSummary(_ p: ChildProfile) -> String {
-        let n = p.allergens.count
-        if n == 0 { return Format.age(p.ageMonths) }
-        return Format.age(p.ageMonths) + " · " +
-            String(format: String(localized: "%lld allergens"), n)
     }
 }
 
@@ -637,63 +647,247 @@ private struct Segment: View {
 
 // MARK: - Family cards
 
-/// One child, with the figures the app already knows about them.
+/// One child: what they avoid, what they can eat today, how the week is
+/// going, and what the next milestone opens up.
 private struct ChildCard: View {
     let profile: ChildProfile
     let index: Int
     let figures: AppState.ChildFigures
-    let summary: String
+    let allergens: [(id: String, name: String)]
 
     /* Brand, amber, green, in order of adding: told apart at a glance. Fills,
      * so the white initial holds 5:1 in both appearances. */
     private var avatar: Color { [Tone.brandFill, Tone.swapFill, Tone.yesFill][index % 3] }
 
+    /// Monday first, in the phone's language.
+    private static let initials: [String] = {
+        let s = Calendar.current.veryShortStandaloneWeekdaySymbols
+        return (0..<7).map { s[($0 + 1) % 7] }
+    }()
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 10) {
-                Text(String(profile.firstName.prefix(1)).uppercased())
-                    .scaledFont(Type.body, weight: .bold)
-                    .foregroundStyle(Tone.onFill)
-                    .frame(width: 36, height: 36)
-                    .background(avatar, in: Circle())
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(profile.firstName).scaledFont(Type.body, weight: .semibold).foregroundStyle(Tone.text)
-                    Text(summary).scaledFont(Type.caption).foregroundStyle(Tone.text2)
-                }
-                Spacer(minLength: 6)
-                Image(systemName: "chevron.right").scaledFont(Type.caption, weight: .semibold).foregroundStyle(Tone.text3)
+        VStack(alignment: .leading, spacing: 14) {
+            identity
+            if !allergens.isEmpty {
+                allergenChips
             }
-            HStack(spacing: 6) {
-                Figure(value: figures.safeToday, label: String(localized: "SAFE TODAY"), tone: Tone.text)
-                Figure(value: figures.asIsThisWeek, label: String(localized: "AS IS"), tone: Tone.yes)
-                Figure(value: figures.adaptedThisWeek, label: String(localized: "ADAPTED"), tone: Tone.swap)
-            }
-            if let m = figures.nextMilestone, figures.unlockedAtMilestone > 0 {
-                line("arrow.up", Tone.brand,
-                      String(format: String(localized: "At %lld months, "), m),
-                      String(format: String(localized: "%lld more recipes open up."), figures.unlockedAtMilestone))
-            } else if figures.nextMilestone == nil {
-                line("checkmark", Tone.yes, String(localized: "Every age rule is behind them. "),
-                      String(localized: "Nothing left to unlock."))
+            safeToday
+            if figures.asIsThisWeek + figures.adaptedThisWeek > 0 {
+                weekSplit
             }
             if figures.plannedThisWeek > 0 {
-                line("checkmark", Tone.text3, String(localized: "Cooked this week: "),
-                      String(format: String(localized: "%lld of %lld"), figures.cookedThisWeek, figures.plannedThisWeek))
+                Divider().overlay(Tone.hairline).padding(.horizontal, -16)
+                cookedTracker
             }
+            Divider().overlay(Tone.hairline).padding(.horizontal, -16)
+            growthPath
         }
-        .padding(13)
+        .padding(16)
         .card()
+        .shadow(color: .black.opacity(0.06), radius: 14, y: 6)
     }
 
-    private func line(_ symbol: String, _ tone: Color, _ lead: String, _ rest: String) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: symbol)
-                .scaledFont(Type.label)
-                .foregroundStyle(tone)
-                .frame(width: 24, height: 24)
-                .background(tone.opacity(0.10), in: Circle())
-            (Text(lead).foregroundStyle(Tone.text) + Text(rest).foregroundStyle(Tone.text2))
+    private var identity: some View {
+        HStack(spacing: 12) {
+            Text(String(profile.firstName.prefix(1)).uppercased())
+                .scaledFont(Type.title, design: .rounded)
+                .foregroundStyle(Tone.onFill)
+                .frame(width: 52, height: 52)
+                .background(avatar.gradient, in: Circle())
+                .shadow(color: avatar.opacity(0.35), radius: 8, y: 4)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(profile.firstName)
+                    .scaledFont(Type.title)
+                    .foregroundStyle(Tone.text)
+                Text(Format.age(profile.ageMonths))
+                    .scaledFont(Type.body)
+                    .foregroundStyle(Tone.text2)
+            }
+            Spacer(minLength: 6)
+            Image(systemName: "chevron.right")
+                .scaledFont(Type.caption, weight: .semibold)
+                .foregroundStyle(Tone.text3)
+        }
+    }
+
+    /// What this child avoids, with the glyphs the onboarding uses.
+    private var allergenChips: some View {
+        WrappingRow(spacing: 6, lineSpacing: 6) {
+            ForEach(allergens, id: \.id) { a in
+                HStack(spacing: 5) {
+                    AllergenGlyph(identifier: a.id, size: 14)
+                    Text(a.name)
+                        .scaledFont(Type.caption, weight: .semibold)
+                        .lineLimit(1)
+                }
+                .foregroundStyle(Tone.no)
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(Tone.no.opacity(0.09), in: Capsule())
+            }
+        }
+    }
+
+    private var safeToday: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text("\(figures.safeToday)")
+                .scaledFont(Type.display, design: .rounded)
+                .kerning(-0.8)
+                .monospacedDigit()
+                .foregroundStyle(Tone.text)
+            Text("recipes safe today")
                 .scaledFont(Type.secondary)
+                .foregroundStyle(Tone.text2)
+        }
+    }
+
+    /// This week in two colours: served as is, and adapted.
+    private var weekSplit: some View {
+        let asIs = figures.asIsThisWeek
+        let adapted = figures.adaptedThisWeek
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Text("This week")
+                    .scaledFont(Type.caption, weight: .semibold)
+                    .foregroundStyle(Tone.text)
+                Text(String(format: String(localized: "%lld recipes"), asIs + adapted))
+                    .scaledFont(Type.caption)
+                    .foregroundStyle(Tone.text3)
+            }
+            GeometryReader { geo in
+                let gap: CGFloat = asIs > 0 && adapted > 0 ? 3 : 0
+                let unit = (geo.size.width - gap) / CGFloat(asIs + adapted)
+                HStack(spacing: gap) {
+                    Capsule().fill(Tone.yes).frame(width: unit * CGFloat(asIs))
+                    Capsule().fill(Tone.swap).frame(width: unit * CGFloat(adapted))
+                }
+            }
+            .frame(height: 10)
+            HStack(spacing: 14) {
+                legend(asIs, "as is", Tone.yes)
+                legend(adapted, "adapted", Tone.swapInk)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func legend(_ n: Int, _ label: LocalizedStringKey, _ tone: Color) -> some View {
+        (Text(verbatim: "\(n) ").fontWeight(.bold).foregroundStyle(tone)
+            + Text(label).foregroundStyle(Tone.text2))
+            .scaledFont(Type.caption)
+    }
+
+    /// Seven days, a dot per dish, filled once it is cooked; today stands out.
+    private var cookedTracker: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Cooked this week")
+                    .scaledFont(Type.body, weight: .semibold)
+                    .foregroundStyle(Tone.text)
+                Spacer(minLength: 6)
+                Text(String(format: String(localized: "%lld of %lld"),
+                            figures.cookedThisWeek, figures.plannedThisWeek))
+                    .scaledFont(Type.body, weight: .bold, design: .rounded)
+                    .foregroundStyle(Tone.brand)
+            }
+            .accessibilityElement(children: .combine)
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { d in
+                    dayColumn(d).frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func dayColumn(_ d: Int) -> some View {
+        let today = d == WeekDay.today
+        let dishes = d < figures.cookedByDay.count ? figures.cookedByDay[d] : []
+        return VStack(spacing: 4) {
+            Text(Self.initials[d])
+                .scaledFont(Type.label, weight: today ? .bold : .regular)
+                .foregroundStyle(today ? Tone.text : Tone.text3)
+            ForEach(Array(dishes.enumerated()), id: \.offset) { _, cooked in
+                Circle()
+                    .fill(cooked ? Tone.brand : Color.clear)
+                    .overlay {
+                        if !cooked { Circle().strokeBorder(Tone.text.opacity(0.2), lineWidth: 1.5) }
+                    }
+                    .frame(width: 11, height: 11)
+            }
+        }
+        .padding(.horizontal, 7)
+        .padding(.top, 2)
+        .padding(.bottom, 5)
+        .background(today ? Tone.today : Color.clear, in: Capsule())
+    }
+
+    /// Where this child sits between two milestones, in steps from the first.
+    private var position: CGFloat {
+        let stops = AppState.milestones
+        let age = profile.ageMonths
+        guard let next = stops.firstIndex(where: { $0 > age }) else { return CGFloat(stops.count - 1) }
+        guard next > 0 else { return 0 }
+        let low = stops[next - 1], high = stops[next]
+        return CGFloat(next - 1) + CGFloat(age - low) / CGFloat(high - low)
+    }
+
+    private func stopDot(_ m: Int) -> some View {
+        let reached = m <= profile.ageMonths
+        let ring: Color = m == figures.nextMilestone ? Tone.brand
+                        : (reached ? Color.clear : Tone.text.opacity(0.25))
+        return Circle()
+            .fill(reached ? Tone.brand : Tone.cardTop)
+            .overlay { Circle().strokeBorder(ring, lineWidth: 2) }
+            .frame(width: 11, height: 11)
+    }
+
+    private func stopLabel(_ m: Int) -> some View {
+        let next = m == figures.nextMilestone
+        return Text(String(format: String(localized: "%lld mo"), m))
+            .scaledFont(Type.label, weight: next ? .bold : .regular)
+            .foregroundStyle(next ? Tone.brand : Tone.text3)
+            .fixedSize()
+    }
+
+    /// The age milestones on a line, this child placed between two of them.
+    private var growthPath: some View {
+        let stops = AppState.milestones
+        return VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { geo in
+                let step = (geo.size.width - 16) / CGFloat(stops.count - 1)
+                ZStack(alignment: .topLeading) {
+                    Capsule().fill(Tone.hairline)
+                        .frame(width: geo.size.width - 16, height: 3)
+                        .position(x: geo.size.width / 2, y: 9)
+                    Capsule().fill(Tone.brand)
+                        .frame(width: position * step, height: 3)
+                        .position(x: 8 + position * step / 2, y: 9)
+                    ForEach(Array(stops.enumerated()), id: \.offset) { i, m in
+                        stopDot(m).position(x: 8 + CGFloat(i) * step, y: 9)
+                        stopLabel(m).position(x: 8 + CGFloat(i) * step, y: 30)
+                    }
+                    Circle().fill(Tone.brand)
+                        .frame(width: 18, height: 18)
+                        .overlay { Circle().strokeBorder(Tone.cardTop, lineWidth: 3) }
+                        .shadow(color: Tone.brand.opacity(0.35), radius: 4, y: 2)
+                        .position(x: 8 + position * step, y: 9)
+                }
+            }
+            .frame(height: 40)
+            .accessibilityHidden(true)
+
+            if let m = figures.nextMilestone, figures.unlockedAtMilestone > 0 {
+                (Text(String(format: String(localized: "At %lld months, "), m)).foregroundStyle(Tone.text)
+                    + Text(String(format: String(localized: "%lld more recipes open up."),
+                                  figures.unlockedAtMilestone))
+                        .fontWeight(.semibold).foregroundStyle(Tone.brand))
+                    .scaledFont(Type.secondary)
+            } else if figures.nextMilestone == nil {
+                (Text(String(localized: "Every age rule is behind them. ")).foregroundStyle(Tone.text)
+                    + Text(String(localized: "Nothing left to unlock.")).foregroundStyle(Tone.text2))
+                    .scaledFont(Type.secondary)
+            }
         }
     }
 }

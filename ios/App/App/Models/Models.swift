@@ -441,27 +441,14 @@ struct ShoppingItem: Codable, Identifiable, Hashable, Sendable {
 
     var id: String { name.lowercased() }
 
-    /// "375 ml", or "1 unit + 250 ml" when the units do not add up.
-    /// "2 apples", not "2 unit": a counted ingredient reads as what it is.
+    /// "375 ml", "2", or "250 ml + 4" when the units do not add up. A counted
+    /// ingredient is a bare number: its name sits right beside it.
     var quantityLabel: String {
         quantities.map { q in
-            if q.unit.isEmpty { return Format.number(q.value) }
-            if q.unit == "unit" { return "\(Format.number(q.value)) \(Self.plural(name, q.value))" }
-            return "\(Format.number(q.value)) \(q.unit)"
+            q.unit.isEmpty || q.unit == "unit" ? Format.number(q.value)
+                                                : "\(Format.number(q.value)) \(q.unit)"
         }
         .joined(separator: " + ")
-    }
-
-    /// A plain English plural, enough for a produce aisle.
-    static func plural(_ name: String, _ n: Double) -> String {
-        let w = name.lowercased()
-        guard n != 1 else { return w }
-        if w.hasSuffix("s") || w.hasSuffix("x") { return w }
-        if w.hasSuffix("o") { return w + "es" }
-        if w.hasSuffix("y"), let before = w.dropLast().last, !"aeiou".contains(before) {
-            return String(w.dropLast()) + "ies"
-        }
-        return w + "s"
     }
 }
 
