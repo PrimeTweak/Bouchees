@@ -30,10 +30,9 @@ env:
   TZ: America/Toronto
 
 jobs:
-  construire:
-    # macos-15 ships Xcode 16.4 — SDK iOS 18.5, no glassEffect. The newer
-    # image carries Xcode 26, which is where native Liquid Glass lives.
-    # `latest` follows GitHub as they roll images forward.
+  build:
+    # `latest` follows GitHub as they roll images forward; the newest Xcode
+    # on the image is selected below, not the image's default.
     runs-on: macos-latest
     timeout-minutes: 30
 
@@ -54,8 +53,8 @@ jobs:
         run: node tools/check-repo.js
 
       - name: Run engine tests before building
-        # Si les tests tombent, aucun IPA n'est produit. Un moteur cassé qui
-        # part sur un téléphone, c'est exactement ce qu'on empêche.
+        # A failing test produces no IPA: a broken engine never reaches a
+        # phone.
         run: node tests/test.js
 
       - name: Publish content and build web page
@@ -95,9 +94,8 @@ jobs:
         run: node tools/check-bundle-names.js
 
       - name: Check Swift sources
-        # Pas un compilateur : attrape les symboles manquants, les types en
-        # double, les assets absents. Deux secondes ici évitent quinze minutes
-        # de build pour une faute qu'on peut voir sans Xcode.
+        # Not a compiler: catches missing symbols, duplicate types and absent
+        # assets in two seconds, before a fifteen-minute build.
         run: python3 tools/check-swift.py
 
       - name: Check cross-module agreement
@@ -113,15 +111,8 @@ jobs:
         # is wrong on its own — they simply disagree.
         run: node tools/check-decoding.js
 
-      # THE NEWEST XCODE ON THE RUNNER, NOT THE DEFAULT.
-      #
-      # The default is 16.4, whose SDK is iOS 18.5 — no `glassEffect`, no
-      # native Liquid Glass. Apple said at WWDC26 that the iOS 27 refinements
-      # apply AUTOMATICALLY to apps built against the framework, so the single
-      # highest-value change here is compiling with a newer SDK.
-      #
-      # If none is installed the step reports it and the build continues on
-      # the default; the code compiles either way.
+      # The newest Xcode on the runner, not the default: the SDK decides which
+      # Liquid Glass the app gets. The build step prints the version it used.
       - name: Select the newest Xcode
         run: |
           ls /Applications | grep -i '^Xcode' || true
@@ -136,13 +127,13 @@ jobs:
         run: brew install xcodegen
 
       - name: Custom bundle identifier
-        # Si ton profil Feather n'est pas en wildcard, lance le workflow à la
-        # main (Actions -> Run workflow) en donnant ton identifiant.
+        # For a Feather profile that is not a wildcard, run the workflow by
+        # hand (Actions -> Run workflow) with your identifier.
         if: ${{ github.event.inputs.bundle_id != '' }}
         run: |
           BID="${{ github.event.inputs.bundle_id }}"
           sed -i '' "s|PRODUCT_BUNDLE_IDENTIFIER: .*|PRODUCT_BUNDLE_IDENTIFIER: ${BID}|" ios/project.yml
-          echo "Bundle identifier : ${BID}"
+          echo "Bundle identifier: ${BID}"
 
       - name: Generate the Xcode project
         run: |
@@ -150,12 +141,12 @@ jobs:
           xcodegen generate --spec project.yml
           ls -la App.xcodeproj
 
-      - name: Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app
-
       - name: Build
         run: |
           set -o pipefail
+          echo "======== Xcode and SDK used ========"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
           xcodebuild \
             -project ios/App.xcodeproj \
             -scheme App \
@@ -197,19 +188,19 @@ jobs:
         run: |
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
           if [ -z "$APP" ]; then echo "No .app was produced — see the previous step"; exit 1; fi
-          mkdir -p sortie/Payload
-          cp -R "$APP" sortie/Payload/
-          cd sortie && zip -qry Bouchees-unsigned.ipa Payload && cd ..
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out && zip -qry Bouchees-unsigned.ipa Payload && cd ..
           # A zip stores times WITHOUT a zone; the Finder reads the number as
           # local. upload-artifact rewraps the file and does not read TZ, so
           # the stamp has to be set here, shifted so the Finder shows Montreal.
-          touch -t "$(TZ=America/Toronto date +%Y%m%d%H%M.%S | cut -d. -f1)" sortie/Bouchees-unsigned.ipa
-          ls -lh sortie/Bouchees-unsigned.ipa
-          echo "horodatage pose : $(TZ=America/Toronto date '+%Y-%m-%d %H:%M %Z')"
+          touch -t "$(TZ=America/Toronto date +%Y%m%d%H%M.%S | cut -d. -f1)" out/Bouchees-unsigned.ipa
+          ls -lh out/Bouchees-unsigned.ipa
+          echo "timestamp set: $(TZ=America/Toronto date '+%Y-%m-%d %H:%M %Z')"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: Bouchees-unsigned-ipa
-          path: sortie/Bouchees-unsigned.ipa
+          path: out/Bouchees-unsigned.ipa
           retention-days: 30
