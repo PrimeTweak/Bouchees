@@ -17,10 +17,6 @@ on:
         description: "Version, Release only (empty = current version)"
         type: string
         default: ""
-      bundle_id:
-        description: "Bundle identifier (empty = ca.bouchees.app)"
-        type: string
-        default: ""
 
 permissions:
   contents: write
@@ -142,15 +138,6 @@ jobs:
 
       - name: Install XcodeGen
         run: brew install xcodegen
-
-      # For a Feather profile that is not a wildcard.
-      - name: Custom bundle identifier
-        if: ${{ inputs.bundle_id != '' }}
-        env:
-          BUNDLE_ID: ${{ inputs.bundle_id }}
-        run: |
-          sed -i '' "s|PRODUCT_BUNDLE_IDENTIFIER: .*|PRODUCT_BUNDLE_IDENTIFIER: ${BUNDLE_ID}|" ios/project.yml
-          echo "Bundle identifier: ${BUNDLE_ID}"
 
       - name: Generate the Xcode project
         run: |
