@@ -189,7 +189,7 @@ jobs:
           if [ -z "$app" ]; then echo "::error::No app was produced."; exit 1; fi
           suffix=""
           if [ "${{ inputs.build }}" = "Debug" ]; then suffix="$suffix-debug"; fi
-          ipa="out/Bouchees-$VERSION-$BUILD$suffix.ipa"
+          ipa="out/Bouchees-$VERSION$suffix.ipa"
           mkdir -p out/Payload
           cp -R "$app" out/Payload/
           (cd out && zip -qry "${ipa#out/}" Payload && rm -rf Payload)
@@ -219,7 +219,7 @@ jobs:
             gh api -X DELETE "repos/${{ github.repository }}/releases/$id"
           done
           gh release create debug "$IPA" --draft --target "${{ github.sha }}" \
-            --title "Bouchées $VERSION · debug" --notes "Build $BUILD · iOS $IOS_MIN or later"
+            --title "Bouchées $VERSION · debug" --notes "iOS $IOS_MIN or later"
 
       - name: Publish release draft
         if: ${{ inputs.build == 'Release' }}
@@ -229,7 +229,7 @@ jobs:
             gh api -X DELETE "repos/${{ github.repository }}/releases/$id"
           done
           {
-            echo "Build $BUILD · iOS $IOS_MIN or later"
+            echo "iOS $IOS_MIN or later"
             echo
             echo "## What's new"
             echo

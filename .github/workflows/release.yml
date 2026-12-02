@@ -207,14 +207,14 @@ jobs:
       - name: Keep the signed IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Bouchees-appstore-${{ env.VERSION }}-${{ env.BUILD }}
+          name: Bouchees-appstore-${{ env.VERSION }}
           path: ${{ env.IPA }}
 
       # One draft per version: an existing draft keeps its files and gets the new notes.
       - name: Publish release draft
         run: |
           {
-            echo "Build $BUILD · iOS $IOS_MIN or later"
+            echo "iOS $IOS_MIN or later"
             echo
             echo "## What's new"
             echo
