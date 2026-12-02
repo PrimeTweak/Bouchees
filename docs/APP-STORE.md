@@ -132,7 +132,7 @@ review reads as a broken scanner.
 
 ## 7. The binary
 
-  - Actions → Release Bouchées to TestFlight builds, signs and uploads it.
+  - Actions → TestFlight Bouchées builds, signs and uploads it.
     It needs four repository secrets: APPLE_TEAM_ID, ASC_KEY_ID,
     ASC_ISSUER_ID and ASC_KEY_P8 (an App Store Connect API key with the
     Admin role, which cloud-managed signing needs).

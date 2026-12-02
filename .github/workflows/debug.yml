@@ -1,95 +1,57 @@
-name: Build Bouchées
-run-name: ${{ inputs.build }} · ${{ github.ref_name }}
+name: Debug Bouchées
+run-name: Debug · ${{ github.ref_name }}
 
-# An unsigned IPA for sideloading: Feather signs it with your certificate, and no
-# certificate or key passes through GitHub.
+# An unsigned IPA for sideloading: Feather signs it on the device, and no certificate or
+# key passes through GitHub.
 on:
   workflow_dispatch:
-    inputs:
-      build:
-        description: "What to build"
-        type: choice
-        options:
-          - Debug
-          - Release
-        default: Debug
-      version:
-        description: "Version, Release only (empty = current version)"
-        type: string
-        default: ""
 
 permissions:
   contents: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.build }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: macos-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     env:
-      GH_TOKEN: ${{ github.token }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
 
     steps:
       # The whole history, without file contents: the build number is the commit count.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           filter: blob:none
 
-      # Release takes the version typed at launch, or MARKETING_VERSION when left empty;
-      # Debug always reads ios/project.yml. The build number is the commit count.
+      # The version in ios/project.yml. The build number is the commit count.
       - name: Read version
-        env:
-          VERSION_INPUT: ${{ inputs.version }}
         run: |
           version=$(sed -nE "s/^[[:space:]]*MARKETING_VERSION:[[:space:]]*['\"]?([^'\"[:space:]]+).*/\1/p" ios/project.yml | head -1)
-          typed=$(printf '%s' "$VERSION_INPUT" | tr -d '[:space:]')
-          if [ "${{ inputs.build }}" = "Release" ] && [ -n "$typed" ]; then
-            version="${typed#v}"
-          fi
-          if ! echo "$version" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
-            echo "::error::'$version' is not a version like 1.2.0."
+          version="${version#[vV]}"
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            echo "::error::Version \"$version\" must look like 1, 1.2 or 1.2.3."
             exit 1
           fi
-          ios=$(sed -nE "s/^[[:space:]]*iOS:[[:space:]]*['\"]?([0-9.]+)['\"]?[[:space:]]*$/\1/p" ios/project.yml | head -1)
-          if [ -z "$ios" ]; then
+          ios_min=$(sed -nE "s/^[[:space:]]*iOS:[[:space:]]*['\"]?([0-9.]+)['\"]?[[:space:]]*$/\1/p" ios/project.yml | head -1)
+          if [ -z "$ios_min" ]; then
             echo "::error::No deployment target in ios/project.yml."
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "IOS_MIN=$ios" >> "$GITHUB_ENV"
-          echo "BUILD=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
-
-      # A release is built from the default branch only, never twice for the same version,
-      # and only once CHANGELOG.md has a section for it.
-      - name: Check release
-        if: ${{ inputs.build == 'Release' }}
-        run: |
-          branch="${{ github.event.repository.default_branch }}"
-          if [ "${{ github.ref_name }}" != "$branch" ]; then
-            echo "::error::Releases are built from $branch only."
-            exit 1
-          fi
-          if gh api "repos/${{ github.repository }}/releases/tags/v$VERSION" > /dev/null 2>&1; then
-            echo "::error::Version $VERSION is already released. Type another version."
-            exit 1
-          fi
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
-            echo "::error::The tag v$VERSION already exists. Type another version."
-            exit 1
-          fi
-          awk -v v="$VERSION" '$0 == "## " v {found = 1; next} found && /^## / {exit} found {print}' \
-            CHANGELOG.md > notes.md
-          if ! grep -q '[^[:space:]]' notes.md; then
-            echo "::error::CHANGELOG.md has no section for $VERSION."
-            exit 1
-          fi
+          echo "IOS_MIN=$ios_min" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
 
       - name: Install Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
 
@@ -125,13 +87,25 @@ jobs:
       - name: Check Swift decodes the real JSON
         run: node tools/check-decoding.js
 
-      # The SDK decides which Liquid Glass the app gets, so the newest Xcode is used,
-      # not the image's default.
+      # The newest Xcode that is not a beta: the SDK decides which Liquid Glass the app gets,
+      # and App Store Connect refuses a beta build. Links to an Xcode are skipped.
       - name: Select the newest Xcode
         run: |
-          newest=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
-          if [ -n "$newest" ]; then
-            sudo xcode-select -s "$newest/Contents/Developer"
+          best=""
+          best_version=""
+          for app in /Applications/Xcode*.app; do
+            if [ -L "$app" ]; then continue; fi
+            case "$app" in *[Bb]eta*) continue ;; esac
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2> /dev/null || true)
+            if [ -z "$version" ] || [ "$version" = "$best_version" ]; then continue; fi
+            newest=$(printf '%s\n%s\n' "$best_version" "$version" | sort -t . -k1,1n -k2,2n -k3,3n | tail -1)
+            if [ -z "$best" ] || [ "$newest" = "$version" ]; then
+              best="$app"
+              best_version="$version"
+            fi
+          done
+          if [ -n "$best" ]; then
+            sudo xcode-select -s "$best/Contents/Developer"
           fi
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
@@ -149,7 +123,6 @@ jobs:
       - name: Build
         id: build
         run: |
-          set -o pipefail
           xcodebuild \
             -project ios/App.xcodeproj \
             -scheme App \
@@ -161,10 +134,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             ONLY_ACTIVE_ARCH=NO \
             MARKETING_VERSION="$VERSION" \
-            CURRENT_PROJECT_VERSION="$BUILD" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             clean build 2>&1 | tee build.log | tail -60 || true
           echo "======== errors ========"
-          grep -E "error:" build.log | head -40 || echo "(none matched)"
+          if grep -E "error:" build.log > build-errors.log; then
+            head -40 build-errors.log
+          else
+            echo "(none matched)"
+          fi
           if grep -q "BUILD FAILED" build.log; then
             echo "::error::Build failed, see the errors above."
             exit 1
@@ -185,10 +162,9 @@ jobs:
       # zip, as in the builds that install: ditto --sequesterRsrc adds a __MACOSX folder.
       - name: Package IPA
         run: |
-          app=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          app=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit)
           if [ -z "$app" ]; then echo "::error::No app was produced."; exit 1; fi
-          suffix=""
-          if [ "${{ inputs.build }}" = "Debug" ]; then suffix="$suffix-debug"; fi
+          suffix="-debug"
           ipa="out/Bouchees-$VERSION$suffix.ipa"
           mkdir -p out/Payload
           cp -R "$app" out/Payload/
@@ -198,42 +174,31 @@ jobs:
 
       - name: Check IPA
         run: |
-          plist=$(unzip -Z1 "$IPA" | grep -E '^Payload/[^/]+\.app/Info\.plist$' | head -1)
+          plist=$(grep -m 1 -E '^Payload/[^/]+\.app/Info\.plist$' <<< "$(unzip -Z1 "$IPA")")
           unzip -p "$IPA" "$plist" > ipa-info.plist
           shown=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' ipa-info.plist)
           number=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' ipa-info.plist)
-          if [ "$shown" != "$VERSION" ] || [ "$number" != "$BUILD" ]; then
-            echo "::error::The IPA says $shown ($number), expected $VERSION ($BUILD)."
+          if [ "$shown" != "$VERSION" ] || [ "$number" != "$BUILD_NUMBER" ]; then
+            echo "::error::The IPA says $shown ($number), expected $VERSION ($BUILD_NUMBER)."
             exit 1
           fi
-          if ! unzip -Z1 "$IPA" | grep -q '/Bundled/engine\.js$'; then
+          if ! grep -q '/Bundled/engine\.js$' <<< "$(unzip -Z1 "$IPA")"; then
             echo "::error::The bundled engine is missing from the IPA."
             exit 1
           fi
 
+      # The test build is a draft on the debug tag, replaced at each build. A draft creates no
+      # tag; it names the default branch, so GitHub never refuses it for a workflow change.
       - name: Publish debug draft
-        if: ${{ inputs.build == 'Debug' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          for id in $(gh api "repos/${{ github.repository }}/releases" --paginate \
-                        --jq '.[] | select(.draft and .tag_name == "debug") | .id'); do
-            gh api -X DELETE "repos/${{ github.repository }}/releases/$id"
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+                        --jq '.[] | select(.tag_name == "debug") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done
-          gh release create debug "$IPA" --draft --target "${{ github.sha }}" \
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/debug" > /dev/null 2>&1; then
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/debug"
+          fi
+          gh release create debug "$IPA" --draft --target "$DEFAULT_BRANCH" \
             --title "Bouchées $VERSION · debug" --notes "iOS $IOS_MIN or later"
-
-      - name: Publish release draft
-        if: ${{ inputs.build == 'Release' }}
-        run: |
-          for id in $(gh api "repos/${{ github.repository }}/releases" --paginate \
-                        --jq ".[] | select(.draft and .tag_name == \"v$VERSION\") | .id"); do
-            gh api -X DELETE "repos/${{ github.repository }}/releases/$id"
-          done
-          {
-            echo "iOS $IOS_MIN or later"
-            echo
-            echo "## What's new"
-            echo
-            cat notes.md
-          } > body.md
-          gh release create "v$VERSION" "$IPA" --draft --target "${{ github.sha }}" \
-            --title "Bouchées $VERSION" --notes-file body.md

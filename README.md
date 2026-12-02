@@ -22,17 +22,16 @@ diagnosed allergy, the allergist's plan always takes precedence.
 
 ## Build
 
-Actions → **Build Bouchées** → Run workflow.
+Actions → **Debug Bouchées** or **Release Bouchées** → Run workflow.
 
-- **Debug**: unsigned IPA in the `debug` draft release
-- **Release** (default branch only): unsigned IPA in a draft release to publish
+- **Debug Bouchées**: unsigned IPA in the `debug` draft release
+- **Release Bouchées** (default branch only): unsigned IPA in a draft release to publish
 
-Actions → **Release Bouchées to TestFlight** signs the app and sends it to TestFlight, then
+Actions → **TestFlight Bouchées** signs the app and sends it to TestFlight, then
 adds the draft release. Setup is in `docs/APP-STORE.md`.
 
-Release and TestFlight ask for the version; left empty, it is `MARKETING_VERSION` in
-`ios/project.yml`. The build number is the commit count. Release notes are the version's
-section in `CHANGELOG.md`.
+Release and TestFlight ask for the version and the changelog, its items separated by `;`.
+Debug uses `MARKETING_VERSION` in `ios/project.yml`. The build number is the commit count.
 
 ## Everyday commands
 
